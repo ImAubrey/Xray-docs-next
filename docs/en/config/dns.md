@@ -78,7 +78,8 @@ If the domain currently being queried:
     "clientIp": "1.2.3.4",
     "queryStrategy": "UseIP",
     "disableCache": false,
-    "serveStale": false,
+    "cacheSize": 8388608,
+    "optimisticCache": true,
     "serveExpiredTTL": 0,
     "disableFallback": false,
     "disableFallbackIfMatch": false,
@@ -213,17 +214,29 @@ The sub-item query for the Netflix domain returns an empty response due to the c
 
 This does not affect `localhost` DNS (system DNS), which always follows Golang's DNS caching behavior (cgo and pure go may differ slightly).
 
+> `cacheSize`: number
+
+Total DNS cache size limit in bytes. Default is `8388608` (8 MiB).
+
+This limit is shared by both the domain resolution cache (domain -> IP) and the reverse lookup cache (IP -> domain). When the limit is reached, expired entries are cleared first (including entries whose optimistic-cache window has also expired), then older entries continue to be evicted.
+
+> `optimisticCache`: true | false
+
+`true` enables DNS optimistic caching. Defaults to `true` (enabled by default).
+
+This switch applies to both domain resolution cache (domain -> IP) and reverse lookup cache (IP -> domain), and is only effective when caching is enabled (i.e., constrained by `disableCache`).
+
 > `serveStale`: true | false
 
-`true` enables DNS optimistic caching. Defaults to `false` (not enabled).
+Compatibility field. Its behavior is the same as `optimisticCache`. Default is `true`.
 
-Only effective when the server has DNS caching enabled (i.e., this option is constrained by `disableCache`).
+If both `optimisticCache` and `serveStale` are set, `optimisticCache` takes precedence.
 
 > `serveExpiredTTL`: number
 
 Validity period for optimistic caching in seconds. Defaults to 0, meaning it never expires.
 
-If the server has caching enabled and optimistic caching is turned on: when the cache has expired but the optimistic cache has not, the stale DNS record in the cache is returned immediately, and the cache is refreshed in the background. This can reduce latency.
+If caching is enabled and optimistic caching is on: when a cache entry is expired but still within the optimistic-cache window, the stale record is returned immediately and refreshed in the background. This applies to both domain -> IP and IP -> domain reverse cache and can reduce latency.
 
 > `disableFallback`: true | false
 
@@ -352,6 +365,8 @@ Note: It is always constrained by the global `queryStrategy`.
 > `clientIP`: [string]
 
 > `disableCache`: true | false
+
+> `optimisticCache`: true | false
 
 > `serveStale`: true | false
 

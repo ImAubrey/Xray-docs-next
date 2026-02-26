@@ -15,6 +15,7 @@
   "tlsSettings": {},
   "realitySettings": {},
   "rawSettings": {},
+  "axpathSettings": {},
   "xhttpSettings": {},
   "kcpSettings": {},
   "grpcSettings": {},
@@ -26,7 +27,6 @@
     "tcpFastOpen": false,
     "tproxy": "off",
     "domainStrategy": "AsIs",
-    "happyEyeballs": {},
     "dialerProxy": "",
     "acceptProxyProtocol": false,
     "tcpKeepAliveInterval": 0,
@@ -41,7 +41,7 @@
 }
 ```
 
-> `network`: "raw" | "xhttp" | "kcp" | "grpc" | "ws" | "httpupgrade" | "hysteria"
+> `network`: "raw" | "axpath" | "xhttp" | "kcp" | "grpc" | "ws" | "httpupgrade" | "hysteria"
 
 连接的数据流所使用的传输方式类型，默认值为 `"raw"`。
 
@@ -73,6 +73,10 @@ Reality 是目前最安全的传输加密方案, 且外部看来流量类型和�
 > `rawSettings`: [RawObject](./transports/raw.md)
 
 当前连接的 RAW 配置，仅当此连接使用 RAW 时有效。
+
+> `axpathSettings`: [AXPathObject](./transports/axpath.md)
+
+当前连接的 AXPath 配置，仅当此连接使用 AXPath 时有效。
 
 > `xhttpSettings`: [XHTTP: Beyond REALITY](https://github.com/XTLS/Xray-core/discussions/4113)
 
@@ -627,7 +631,6 @@ OCSP 装订更新间隔，单位为秒，默认值为 0. 任意非 0 值将启�
   "tcpFastOpen": false,
   "tproxy": "off",
   "domainStrategy": "AsIs",
-  "happyEyeballs": {},
   "dialerProxy": "",
   "acceptProxyProtocol": false,
   "tcpKeepAliveInterval": 0,
@@ -741,7 +744,7 @@ OCSP 装订更新间隔，单位为秒，默认值为 0. 任意非 0 值将启�
 
 > `dialerProxy`: ""
 
-一个出站代理的标识。当值不为空时，将使用指定的 outbound 发出连接。 此选项可用于支持底层传输方式的链式转发。
+一个 destination 的标识（outbound 或 balancer）。当值不为空时，将解析并使用该 destination 发出连接。此选项可用于支持底层传输方式的链式转发。
 
 ::: danger
 此选项与 ProxySettingsObject.Tag 不兼容
@@ -865,41 +868,3 @@ PS: 如果有正常上网的域名流量被 AsIs 的 freedom 出站送过来，�
 
 当 type 指定为 int 时需要使用十进制数字。
 
-> `happyEyeballs`: [HappyEyeballsObject](#happyeyeballsobject)
-
-RFC-8305 实现的 happyEyeballs，仅适用于 TCP。当目标为域名时对它们竞速并选择第一个成功的返回，仅当 `Sockopt.domainStrategy` 被设置为非 `AsIs` 时生效。
-
-注意：`UseIPv4v6` / `ForceIPv4v6` 会使可用的 IP 列表被缩减到仅剩 IPv4，仅查询失败时才会回退查询 IPv6。不推荐这么用。建议使用 UseIP / ForceIP 配合 `HappyEyeballs.interleave`。
-
-::: warning
-使用这个功能时不要使用 `Freedom` 出站的 `domainStrategy`, 这会导致 `Sockopt` 只能看到被替换完毕的 IP.
-:::
-
-#### HappyEyeballsObject
-
-```json
-"happyEyeballs": {
-    "tryDelayMs": 250,
-    "prioritizeIPv6": false,
-    "interleave": 1,
-    "maxConcurrentTry": 4
-}
-```
-
-> `tryDelayMs`: number
-
-每个竞速请求发起时间的间隔，单位毫秒，默认为0(代表禁用该功能)，推荐值为 250.
-
-> `prioritizeIPv6`: bool
-
-排序 IP 时首个 IP 的类型，默认为 false (即 IPv4 会被排在第一个)
-
-> `interleave`: number
-
-RFC-8305 中的 "First Address Family count", 默认值为 1. 它定义了对不同IP版本进行排序时的交错行为。
-
-比如等待 dial 的 IP 队列会被排序为 46464646 (设置为1) 44664466 (设置为2) (6 代表 IPv6 地址, 4 代表 IPv4 地址).
-
-> `maxConcurrentTry`: number
-
-最大并发数量，用于防止解析出的IP过多且均未成功时候核心也对这些IP产生大量连接。默认为4, 设置为0代表禁用 happyEyeballs.

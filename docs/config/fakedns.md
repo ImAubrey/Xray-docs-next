@@ -8,28 +8,32 @@ FakeDNS 有可能会污染本地 DNS，导致 Xray 关闭后“无法访问网�
 
 ## FakeDNSObject
 
-`FakeDNSObject` 对应配置文件的 `fakedns` 项。
+`FakeDNSObject` 对应配置文件的 `fakeDns` 项。
 
 ```json
 {
-  "ipPool": "198.18.0.0/16",
-  "poolSize": 65535
+  "fakeDns": {
+    "ipPool": "198.18.0.0/15",
+    "poolSize": 65535
+  }
 }
 ```
 
-`FakeDnsObject` 亦可配置为一个包含多个 FakeIP Pool 的数组。当收到 DNS 查询请求时，FakeDNS 会返回一组同时由多个 FakeIP Pool 得到的一组 FakeIP。
+`FakeDNSObject` 亦可配置为一个包含多个 FakeIP Pool 的数组。当收到 DNS 查询请求时，FakeDNS 会返回一组同时由多个 FakeIP Pool 得到的一组 FakeIP。
 
 ```json
-[
-  {
-    "ipPool": "198.18.0.0/15",
-    "poolSize": 65535
-  },
-  {
-    "ipPool": "fc00::/18",
-    "poolSize": 65535
-  }
-]
+{
+  "fakeDns": [
+    {
+      "ipPool": "198.18.0.0/15",
+      "poolSize": 65535
+    },
+    {
+      "ipPool": "fc00::/18",
+      "poolSize": 65535
+    }
+  ]
+}
 ```
 
 > `ipPool`: CIDR
@@ -45,7 +49,7 @@ FakeDNS 将使用此选项指定的 IP 块分配地址。
 :::
 
 ::: tip
-若配置文件中 `dns` 项设置了 `fakedns` 但配置文件没有设置 `FakeDnsObject`，Xray 会根据 DNS 组件的 `queryStrategy` 来初始化 `FakeDnsObject`。
+若配置文件中 `dns` 项设置了 `fakedns` 但配置文件没有设置 `FakeDNSObject`（`fakeDns`），Xray 会根据 DNS 组件的 `queryStrategy` 来初始化 `FakeDNSObject`。
 
 `queryStrategy` 为 `UseIP` 时，初始化的 FakeIP Pool 相当于
 

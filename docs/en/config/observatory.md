@@ -1,15 +1,17 @@
 # Observatory
 
-The Observatory component uses HTTPing to probe the connection status of outbound proxies. The observation results can be used by other components, such as the Load Balancer. Currently, there are two types: [observatory](#observatoryobject) (Background Connection Observatory) and [burstObservatory](#burstobservatoryobject) (Burst Connection Observatory). Choose one according to your needs.
+The Observatory component probes outbound connectivity via HTTP or TCP connect. The observation results can be used by other components such as the Load Balancer.
 
 ## ObservatoryObject
 
 ```json
 {
   "subjectSelector": ["outbound"],
-  "probeUrl": "https://www.google.com/generate_204",
-  "probeInterval": "10s",
-  "enableConcurrency": false
+  "testUrl": "https://connectivitycheck.gstatic.com/generate_204",
+  "interval": "10s",
+  "failed": 2,
+  "failedInterval": "2s",
+  "tcping": false
 }
 ```
 
@@ -17,81 +19,27 @@ The Observatory component uses HTTPing to probe the connection status of outboun
 
 An array of strings, where each string is used for prefix matching against outbound proxy tags. Given the following outbound proxy tags: `[ "a", "ab", "c", "ba" ]`, `"subjectSelector": ["a"]` will match `[ "a", "ab" ]`.
 
-> `probeUrl`: string
+> `testUrl`: string
 
-The URL used to probe the connection status of the outbound proxy.
-
-> `probeInterval`: string
-
-The interval for initiating probes. The time format is number + unit, such as `"10s"`, `"2h45m"`. Supported time units are `ns`, `us`, `ms`, `s`, `m`, `h`, corresponding to nanoseconds, microseconds, milliseconds, seconds, minutes, and hours respectively.
-
-Note that since the request interval is fixed, periodic fixed requests might lead to behavioral fingerprinting. Using protocols with multiplexing or enabling `mux` can alleviate this issue.
-
-> `enableConcurrency`: true | false
-
-- `true`: Probe all matched outbound proxies concurrently. Pauses for the time set in `probeInterval` after all are completed.
-- `false`: Probe matched outbound proxies one by one. Pauses for the time set in `probeInterval` after each outbound proxy is probed.
-
-## BurstObservatoryObject
-
-```json
-{
-  "subjectSelector": ["outbound"],
-  "pingConfig": {}
-}
-```
-
-> `subjectSelector`: \[ string \]
-
-An array of strings, where each string is used for prefix matching against outbound proxy tags. Given the following outbound proxy tags: `[ "a", "ab", "c", "ba" ]`, `"subjectSelector": ["a"]` will match `[ "a", "ab" ]`.
-
-> `pingConfig`: [PingConfigObject](#pingconfigobject)
-
-### PingConfigObject
-
-```json
-{
-  // For each outbound, probe 2 times within 10 minutes; specific probe times are random.
-  // If they all fail, it will be marked as a faulty node within 10 ~ 20 minutes.
-  // After failure, a single successful probe will mark it as a healthy node; at slowest, it takes 10 minutes.
-  "destination": "https://connectivitycheck.gstatic.com/generate_204",
-  "connectivity": "",
-  "interval": "5m",
-  "sampling": 2,
-  "timeout": "30s"
-}
-```
-
-> `destination`: string
-
-The URL used to probe the connection status of the outbound proxy. This URL should return an HTTP 204 success status code.
-
-> `connectivity`: string
-
-The URL used to check local network connectivity. This URL should return an HTTP 204 success status code.
-
-An empty string indicates no local network connectivity check.
-
-This probe is executed only when the `destination` probe fails. This makes the cause of network failure clearer in the logs.
-
-Note: In transparent proxy mode, this request might be captured by the transparent proxy and re-enter Xray for routing (depending on your configuration). You need to use extra means to ensure it is not captured by the transparent proxy, such as bypassing based on the URL IP, or using cgroup/pid routing to completely prevent Xray's requests from being captured. Alternatively, you can choose a URL that matches a direct connection rule and allow this request to be captured by the transparent proxy.
+The URL used for probing. In HTTP mode, any response counts as success and the HTTP status code is ignored.  
+In TCP mode, host:port is derived from this URL for a TCP connect probe (http -> 80, https -> 443). You can also provide a direct `host:port`.
 
 > `interval`: string
 
-The expected **average** probe interval for each outbound proxy.
+Probe interval per outbound. The time format is number + unit, such as `"10s"`, `"2h45m"`. Supported time units are `ns`, `us`, `ms`, `s`, `m`, `h`.
 
-The time format is number + unit, such as `"10s"`, `"2h45m"`. Supported time units are `ns`, `us`, `ms`, `s`, `m`, `h`, corresponding to nanoseconds, microseconds, milliseconds, seconds, minutes, and hours respectively.
+> `failed`: number
 
-> `sampling`: number
+Mark the outbound as down after this many consecutive failures.
 
-The number of recent probe results to keep.
+> `failedInterval`: string
 
-> `timeout`: string
+The interval between retries after the first failure. When consecutive failures reach `failed`, the outbound is marked down and will be re-checked on the next `interval`. Any success immediately marks it up.
 
-Probe timeout. Format is the same as `interval` above.
+> `tcping`: true | false
+
+Enable TCP ping mode. When `true`, a TCP connect probe is used; when `false`, HTTP GET is used.
 
 ::: tip
-The working principle of Burst Observatory is to immediately schedule probe tasks for each matched outbound at every `interval` \* `sampling` (hereinafter referred to as the probe cycle). However, within each task's cycle, the probe is executed at a random time. This means compared to `observatory` (Background Connection Observatory), the fingerprint of this detector is less obvious. But if `interval` is set too small, or `sampling` is too large causing frequent probing, the fingerprint will be more obvious.
-
-`interval` and `sampling` jointly affect the sensitivity of failover and recovery. When a node fails probes continuously, it takes at fastest 1 probe cycle to mark the node as faulty, and at slowest 2 probe cycles. Recovering from failure requires one successful probe, which depends on the probe density; at slowest, it takes 1 probe cycle.
+Compatibility fields: `probeURL` can be used as an alias of `testUrl`, `probeInterval` as an alias of `interval`. `failedInterval` can also be written as `failed-interval`.
 :::

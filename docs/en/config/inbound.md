@@ -38,7 +38,7 @@ The solution is not to listen on `0.0.0.0` but to listen on the specific IP addr
 
 Supports Unix domain sockets in absolute path format, such as `"/dev/shm/domain.socket"`. You can add `@` at the beginning to represent [abstract](https://www.man7.org/linux/man-pages/man7/unix.7.html), and `@@` for abstract with padding.
 
-When filling in a Unix domain socket, `port` and `allocate` will be ignored. The protocol can currently be VLESS, VMess, or Trojan, and applies only to TCP-based underlying transports, such as `tcp`, `websocket`, `grpc`. UDP-based transports like `mkcp` are not supported.
+When filling in a Unix domain socket, `port` and `allocate` will be ignored. The protocol can currently be VLESS, VMess, or Trojan, and applies only to TCP-based underlying transports, such as `tcp`, `axpath`, `websocket`, `grpc`. UDP-based transports like `mkcp` are not supported.
 
 When filling in a Unix domain socket, you can use the format `"/dev/shm/domain.socket,0666"`, i.e., adding a comma and access permission indicators after the socket, to specify the access permissions of the socket. This can be used to solve socket permission issues that occur by default.
 
@@ -54,9 +54,13 @@ When only one port is specified, Xray will listen for inbound connections on thi
 
 Note that listening on a port is a relatively expensive operation. Listening on a port range that is too large may cause a significant increase in resource usage or even cause Xray to fail to work properly. Generally speaking, problems may begin to appear when the number of listening ports approaches four digits. If you need to use a very large range, please consider using iptables for redirection instead of setting it here.
 
-> `protocol`: "dokodemo-door" | "http" | "shadowsocks" | "socks" | "vless" | "vmess" | "trojan" | "wireguard"
+> `protocol`: "tunnel" | "dokodemo-door" | "http" | "shadowsocks" | "mixed" | "socks" | "vless" | "vmess" | "trojan" | "wireguard"
 
 Connection protocol name. See the list of available [Inbound Protocols](./inbounds/) on the left.
+
+::: tip
+`tunnel` is an alias of `dokodemo-door`; `mixed` is an alias of `socks`.
+:::
 
 > `settings`: InboundConfigurationObject
 
@@ -88,6 +92,31 @@ When `enabled` in sniffing is set to `true`, it can also sniff Bittorrent type t
 
 Note: Newer browsers may use ECH to encrypt the Client Hello. In this case, Xray can only see the domain in the Outer Hello. You may need to consider hijacking DNS or manually disabling ECH in the browser configuration.
 
+#### Supported sniffers (local enhancements)
+
+Sniffers are divided into two categories:
+
+- **Domain extractable**: can reset destination or be used for domain-based routing  
+  `http` (`http1`), `tls`, `quic`, `dns`, `fakedns`
+- **Protocol-only identification**: used for `routing.rules.protocol`  
+  `http2`, `ech`, `wireguard`, `mtproto`, `zerotier`, `rdp`, `mqtt`, `ntp`, `postgres` (`postgres+ssl` / `postgres+gssenc` / `postgres+cancel`), `ikev2`, `dtls`, `bittorrent` (includes uTP), `stun` / `turn`, `socks4` / `socks5`, `ssh`, `trojan`
+
+Notes:
+
+- `dns` sniffing is only enabled when routing rules include `protocol: "dns"` and inbound sniffing is enabled;
+- `ech` sniffing is only enabled when routing rules include `protocol: "ech"`; it does not return domain (to avoid overriding destination based on Outer SNI), but it does extract `alpn`;
+- `zerotier` is best-effort (no port binding), based on packet header characteristics (e.g. plaintext HELLO / fragment header), and does not extract domain;
+- `mtproto` sniffing is route-driven and only recognizes plaintext transports (abridged / intermediate / padded intermediate); it does not extract a domain and does not detect MTProxy obfuscated/fake-tls traffic;
+- `trojan` sniffing is route-driven and is only enabled when routing rules include `protocol: "trojan"`;
+- `fakedns` requires FakeDNS to be enabled;
+- `http` / `tls` / `quic` write the `alpn` attribute, which can be matched via `protocol: ["alpn:h2"]`, `protocol: ["alpn:apns-security-v3"]`, etc. (prefix match, case-insensitive);
+- `http2` sniffing currently only detects the HTTP/2 connection preface (h2c) and writes `alpn`, but does not return a domain; domain extraction usually relies on TLS SNI or HTTP/1.x `Host`;
+- `tls` writes the `tls_sni` attribute: `1` means ClientHello contains SNI, `0` means no SNI; can be matched via `routing.rules.attrs` (when no SNI, `Domain` is empty, so destination override will not happen);
+- `tls` sniffing supports ClientHello fragmented across multiple TLS records (it can still be recognized even if SNI/ALPN is not in the first record);
+- HTTP sniffing writes request headers into `attrs` (usable by `routing.rules.attrs`).
+
+For the full protocol list, enablement conditions, and per-protocol sniffing flow / code paths, see [Sniffing (Traffic Detection)](./sniffing.md).
+
 ### SniffingObject
 
 ```json
@@ -104,12 +133,28 @@ Note: Newer browsers may use ECH to encrypt the Client Hello. In this case, Xray
 
 Whether to enable traffic sniffing.
 
-> `destOverride`: \["http" | "tls" | "quic" | "fakedns"\]
+> `destOverride`: \["http" | "tls" | "quic" | "dns" | "fakedns"\]
 
 When the traffic is of the specified type, reset the destination of the current connection based on the destination address contained within it.
 
 ::: tip
 Xray will only sniff the domains of protocols in `destOverride` for routing purposes. If you only want to sniff for routing but do not want to reset the destination address (e.g., resetting the destination address when using the Tor browser will cause connection failure), please add the corresponding protocol here and enable `routeOnly`.
+:::
+
+::: tip
+Trojan protocol identification is route-driven: it is only enabled when routing rules require `protocol: "trojan"`. It does not trigger destination override.
+:::
+
+::: tip
+MTProto protocol identification is also route-driven: it is only enabled when routing rules require `protocol: "mtproto"`. It does not trigger destination override.
+:::
+
+::: tip
+`dns` sniffing only activates when routing rules include `protocol: "dns"`; once enabled, it is auto-added to the override list.
+:::
+
+::: tip
+`destOverride` supports prefix matching: for example, `http` matches `http1` / `http2`.
 :::
 
 > `metadataOnly`: true | false

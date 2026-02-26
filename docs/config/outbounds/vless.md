@@ -14,6 +14,9 @@ VLESS 是一个无状态的轻量传输协议，它分为入站和出站两部�
   "encryption": "none",
   "flow": "xtls-rprx-vision",
   "level": 0,
+  "testpre": 0,
+  "preConKeep": true,
+  "testseed": [900, 500, 900, 256],
   "reverse": {}
 }
 ```
@@ -91,6 +94,27 @@ Splice 是 Linux Kernel 提供的函数，系统内核直接转发 TCP，不再�
 用户等级，连接会使用这个用户等级对应的 [本地策略](../policy.md#levelpolicyobject)。
 
 level 的值, 对应 [policy](../policy.md#policyobject) 中 `level` 的值。 如不指定, 默认为 0。
+
+> `testpre`: number
+
+预连接（pre-connect）数量。大于 `0` 时会预先建立并缓存连接以降低建连耗时。
+
+::: warning
+当启用 `reverse` 时（作为反向代理出站），该选项会被忽略。
+:::
+
+> `preConKeep`: bool | number | string
+
+预连接连接的 TCP keepalive（仅对 `testpre` 产生的预连接有意义，默认启用并使用 `25s`）。
+
+- `true` / `0` / `"0"`：启用并使用默认值（`25s`）
+- `false` / 负数：禁用
+- 正数：按秒设置（例如 `30` 表示 30 秒）
+- duration 字符串：例如 `"25s"` / `"1m"`
+
+> `testseed`: \[number\]
+
+Vision 的随机填充参数（至少 4 个 `uint32`，仅在 `flow: "xtls-rprx-vision"` 时有意义）。长度不足 4 时使用默认值 `[900, 500, 900, 256]`。
 
 > `reverse`: struct
 

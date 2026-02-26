@@ -19,6 +19,7 @@
       "protocol": "название протокола",
       "settings": {},
       "tag": "тег",
+      "subscription": "my-sub",
       "streamSettings": {},
       "proxySettings": {
         "tag": "another-outbound-tag",
@@ -47,9 +48,13 @@ Xray будет использовать случайный IP-адрес из �
 
 Как и в описании для `inbound`, из-за особенностей `UDP` как протокола без установления соединения, `Xray` не может определить исходный целевой `IP`-адрес запроса, поступающего в ядро (например, в рамках одного и того же `QUIC`-соединения он может даже меняться), поэтому эта функция не может работать.
 
-> `protocol`: "blackhole" | "dns" | "freedom" | "http" | "loopback" | "shadowsocks" | "socks" | "trojan" | "vless" | "vmess" | "wireguard"
+> `protocol`: "blackhole" | "block" | "dns" | "freedom" | "direct" | "http" | "loopback" | "shadowsocks" | "socks" | "trojan" | "vless" | "vmess" | "wireguard"
 
 Название протокола соединения. Список доступных протоколов см. в разделе [Исходящие протоколы](./outbounds/) в меню слева.
+
+::: tip
+`direct` — это псевдоним `freedom`; `block` — псевдоним `blackhole`.
+:::
 
 > `settings`: OutboundConfigurationObject
 
@@ -63,6 +68,14 @@ Xray будет использовать случайный IP-адрес из �
 ::: danger
 Если это поле не пустое, его значение должно быть **уникальным** среди всех тегов.
 :::
+
+> `subscription`: string
+
+Маркер управления подпиской. Автоматически записывается подпиской исходящих узлов (`subscription.outbound`), значение равно имени подписки. При следующем применении подписки Xray распознает и возьмет под управление ранее сгенерированные outbounds, чтобы удаления/обновления/добавления в подписке вступали в силу. Также можно указать это поле вручную, чтобы разрешить подписке управлять данным outbound.
+
+> `managed`: string
+
+Эквивалентный псевдоним `subscription` (для совместимости со старыми конфигами/версиями). Рекомендуется использовать `subscription`.
 
 > `streamSettings`: [StreamSettingsObject](./transport.md#streamsettingsobject)
 

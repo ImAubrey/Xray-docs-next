@@ -15,6 +15,7 @@ Transport specifies a stable method for data transmission. Generally, both ends 
   "tlsSettings": {},
   "realitySettings": {},
   "rawSettings": {},
+  "axpathSettings": {},
   "xhttpSettings": {},
   "kcpSettings": {},
   "grpcSettings": {},
@@ -41,7 +42,7 @@ Transport specifies a stable method for data transmission. Generally, both ends 
 }
 ```
 
-> `network`: "raw" | "xhttp" | "kcp" | "grpc" | "ws" | "httpupgrade" | "hysteria"
+> `network`: "raw" | "axpath" | "xhttp" | "kcp" | "grpc" | "ws" | "httpupgrade" | "hysteria"
 
 The type of transport method used for the connection data stream. The default value is `"raw"`.
 
@@ -72,6 +73,10 @@ Reality is currently the most secure transport encryption scheme, and the traffi
 > `rawSettings`: [RawObject](./transports/raw.md)
 
 RAW configuration for the current connection. Only valid when this connection uses RAW.
+
+> `axpathSettings`: [AXPathObject](./transports/axpath.md)
+
+AXPath configuration for the current connection. Only valid when this connection uses AXPath.
 
 > `xhttpSettings`: [XHTTP: Beyond REALITY](https://github.com/XTLS/Xray-core/discussions/4113)
 

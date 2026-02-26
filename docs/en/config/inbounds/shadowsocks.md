@@ -35,6 +35,7 @@ Under the "none" encryption method, traffic will be transmitted in plain text. T
     "network": "tcp,udp",
     "method": "aes-256-gcm",
     "password": "114514",
+    "ivCheck": false,
     "level": 0,
     "email": "love@xray.com",
     "clients": [
@@ -78,6 +79,14 @@ In the Go implementation, 32-byte keys always work.
 - Other encryption methods
 
 Any string. There is no limit on password length, but short passwords are more likely to be cracked. It is recommended to use passwords of 16 characters or longer.
+
+> `ivCheck`: bool
+
+Only meaningful for the legacy Shadowsocks protocol (non-2022). When enabled, Xray checks AEAD IV uniqueness (anti-replay) and may reject connections with repeated IVs.
+
+::: warning
+This check uses a Bloom filter and may produce false positives over time. Prefer Shadowsocks 2022 when possible.
+:::
 
 > `level`: number
 

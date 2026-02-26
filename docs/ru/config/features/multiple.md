@@ -16,7 +16,7 @@
 $ xray run -confdir /etc/xray/confs
 ```
 
-Также можно использовать `Xray.location.confdir` или `Xray_LOCATION_CONFDIR` для указания `confdir`.
+Также можно использовать `xray.location.confdir` или `XRAY_LOCATION_CONFDIR` для указания `confdir`.
 
 Параметр `-confdir` имеет приоритет над переменной среды. Если параметр указывает на допустимый каталог, значение переменной среды игнорируется.
 

@@ -1,4 +1,5 @@
 {
+  "packageManager": "pnpm@10.26.2",
   "devDependencies": {
     "medium-zoom": "^1.1.0",
     "mermaid": "^11.12.2",
@@ -11,5 +12,10 @@
     "docs:dev": "node scripts/gen-i18n-stale.mjs && node scripts/gen-contributors.mjs && vitepress dev",
     "docs:build": "node scripts/gen-i18n-stale.mjs && node scripts/gen-contributors.mjs && vitepress build",
     "docs:preview": "node scripts/gen-i18n-stale.mjs && node scripts/gen-contributors.mjs && vitepress preview"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
   }
 }

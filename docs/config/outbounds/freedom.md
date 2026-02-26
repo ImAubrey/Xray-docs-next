@@ -9,16 +9,20 @@ Freedom 是一个出站协议，可以用来向任意网络发送（正常的）
   "domainStrategy": "AsIs",
   "redirect": "127.0.0.1:3366",
   "userLevel": 0,
+  "testpre": 3,
+  "preConKeep": "25s",
   "fragment": {
     "packets": "tlshello",
     "length": "100-200",
-    "interval": "10-20" // 单位ms
+    "interval": "10-20", // 单位ms
+    "maxSplit": "2-4"
   },
   "noises": [
     {
       "type": "base64",
       "packet": "7nQBAAABAAAAAAAABnQtcmluZwZtc2VkZ2UDbmV0AAABAAE=",
-      "delay": "10-16"
+      "delay": "10-16",
+      "applyTo": "ip"
     }
   ],
   "proxyProtocol": 0
@@ -33,9 +37,39 @@ Freedom 是一个出站协议，可以用来向任意网络发送（正常的）
 
 所有参数含义均约等于 [sockopt](../transport.md#sockoptobject) 中的 domainStrategy.
 
-在这里使用 AsIs 才可以把域名交给后面的 sockopt 模块，如果在这里设置非 AsIs 导致域名被解析为具体 IP 会使后续的 sockopt.domainStrategy 以及其相关的 happyEyeballs 失效。（如果不调整这两个设置则没有负面影响）
+在这里使用 AsIs 才可以把域名交给后面的 sockopt 模块，如果在这里设置非 AsIs 导致域名被解析为具体 IP 会使后续的 sockopt.domainStrategy 不再生效。（如果不调整这两个设置则没有负面影响）
 
 Freedom 在发送 UDP 时出于一些原因无视 sockopt 中的 domainStrategy 并在默认状态下强制偏好 IPv4.
+
+> `targetStrategy`: "AsIs"<br>
+> "UseIP" | "UseIPv6v4" | "UseIPv6" | "UseIPv4v6" | "UseIPv4"<br>
+> "ForceIP" | "ForceIPv6v4" | "ForceIPv6" | "ForceIPv4v6" | "ForceIPv4"
+
+与 `domainStrategy` 含义相同，但优先级更高；当未设置 `targetStrategy` 时会回落使用 `domainStrategy`。
+
+### TCP 并发拨号（类 Happy Eyeballs）
+
+当 Freedom 负责直连且域名需要由核心解析（如 `UseIP` / `UseIPv6v4` / `Force*`）时，系统 Happy Eyeballs 机制不会参与。可在 OutboundObject 中启用 `tcpConcurrent` 让核心对解析得到的多个 IP 并发拨号，选择最快成功的连接；若域名解析策略为带回退的策略（如 `UseIPv6v4` / `UseIPv4v6` 及对应 `Force`），会先并发尝试首选地址族，超时未成功则回退到另一族。
+
+`tcpConcurrentTimeout` 为并发拨号“抢跑”超时（毫秒），默认 `250`。
+
+示例：
+
+```json
+{
+  "outbounds": [
+    {
+      "tag": "direct",
+      "protocol": "freedom",
+      "settings": {
+        "domainStrategy": "UseIPv6v4"
+      },
+      "tcpConcurrent": true,
+      "tcpConcurrentTimeout": 250
+    }
+  ]
+}
+```
 
 > `redirect`: address_port
 
@@ -45,6 +79,23 @@ Freedom 会强制将所有数据发送到指定地址（而不是 inbound 指定
 
 当地址不指定时，如 `":443"`，Freedom 不会修改原先的目标地址。
 当端口为 `0` 时，如 `"xray.com: 0"`，Freedom 不会修改原先的端口。
+
+> `testpre`: number
+
+预连接（pre-connect）数量。大于 `0` 时，Freedom 会尝试预先建立并缓存 `testpre` 条到目标的连接，以减少真实请求的建连耗时。
+
+::: warning
+`testpre` 仅在 `redirect` 同时指定了有效的 **地址** 与 **端口** 时生效；否则会被跳过并回退为普通拨号。
+:::
+
+> `preConKeep`: bool | number | string
+
+预连接连接的 TCP keepalive（仅对 `testpre` 产生的预连接有意义，默认启用并使用 `25s`）。
+
+- `true` / `0` / `"0"`：启用并使用默认值（`25s`）
+- `false` / 负数：禁用
+- 正数：按秒设置（例如 `30` 表示 30 秒）
+- duration 字符串：例如 `"25s"` / `"1m"`
 
 > `userLevel`: number
 
@@ -64,6 +115,8 @@ userLevel 的值, 对应 [policy](../policy.md#policyobject) 中 `level` 的值�
 
 `"interval"`：分片间隔（ms）
 
+`"maxSplit"`：最大分片次数（可选，仅在 `"packets": "tlshello"` 时生效），为 [Int32Range](../../development/intro/guide.md#int32range) 类型。
+
 当其为 0 且设置 `"packets": "tlshello"` 时，被分片的 Client Hello 将会在一个TCP包中发送（如果其原始大小未超过MSS或MTU导致被系统自动分片）
 
 > `noises`: array
@@ -72,7 +125,7 @@ UDP noise, 用于在发出UDP连接前发出一些随机数据作为“噪声”
 
 为一个数组，可以定义多个要发出的噪声数据包，数组中单个元素定义如下
 
-`"type"`: 噪声数据包类型，目前支持`"rand"`(随机数据), `"str"`(用户自定义字符串), `"base64"`(base64编码过的自定义二进制数据)
+`"type"`: 噪声数据包类型，目前支持 `"rand"`（随机数据）、`"str"`（用户自定义字符串）、`"hex"`（hex 编码的自定义二进制数据）、`"base64"`（base64 编码过的自定义二进制数据）
 
 `"packet"`: 基于前面的 `type` 要发送的数据包内容
 
@@ -82,6 +135,8 @@ UDP noise, 用于在发出UDP连接前发出一些随机数据作为“噪声”
 - 当 `type` 为 base64 时，这里指定 base64 过的二进制数据
 
 `"delay"`: 延迟，单位毫秒。发送该噪声包后核心会等待该时间后再发送下一个噪声包或真实数据，默认不等待，为 [Int32Range](../../development/intro/guide.md#int32range) 类型
+
+`"applyTo"`: 可选，决定该噪声包对哪些 IP 类型生效：`"ip"`（默认，含 IPv4/IPv6）、`"ipv4"`、`"ipv6"`。
 
 > `proxyProtocol`: number
 

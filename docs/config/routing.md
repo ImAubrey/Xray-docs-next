@@ -14,6 +14,7 @@
 {
   "routing": {
     "domainStrategy": "AsIs",
+    "domainRecover": "off",
     "rules": [],
     "balancers": []
   }
@@ -28,11 +29,24 @@
 - `"IPIfNonMatch"`：一整轮匹配结束后，当没有命中任何规则时，将域名解析成 IP 再次进行二次匹配；
 - `"IPOnDemand"`：在开始进行匹配前，直接先将域名解析为 IP 进行匹配；
 
+> `domainRecover`: "off" | "SnifferFirst" | "IPReDisCover"
+
+纯 IP 目标的域名恢复策略（用于路由匹配），默认值为 `"off"`。
+
+- `"off"`：关闭纯 IP 目标的域名恢复；
+- `"SnifferFirst"`：优先使用 sniffer 恢复到的域名；若 sniffer 无结果，再尝试 DNS 缓存反查（IP -> 域名）；
+- `"IPReDisCover"`：优先使用 DNS 缓存反查（IP -> 域名）；若反查无结果，再使用 sniffer 结果。
+
+说明：
+- 该字段只影响纯 IP 目标。
+- 恢复出的域名用于路由匹配（RouteTarget），默认不会直接改写真实连接目标地址。
+- 若命中的路由规则启用了 `reLookup`，后续行为仍遵循 `reLookup` 逻辑。
+
 实际解析行为会被推迟到第一次遇到 IP 规则以降低延迟。结果将同时包含 IPv4 与 IPv6（你可以在内置 DNS 的 `queryStrategy` 进行二次限制） 域名解析出多条 IP 时每条规则将依次尝试全部 IP，只要任意一 IP 符合要求即视为命中规则。
 
 当开启 sniff + routeOnly 使路由系统可以同时看见 IP 和域名时，如果发生上述的解析，路由系统只能看到由域名解析出的 IP 而无法看见原始目标 IP, 除非解析失败。
 
-当存在两个域名时（目标域名 + sniff 结果）， 无论是用于解析还是用于域名匹配，sniff 结果的优先级总是更高。
+当存在多个候选域名时（例如 sniff 结果与 DNS 缓存反查结果），纯 IP 目标下的优先级由 `domainRecover` 决定。
 
 无论解析与否，路由系统不会影响真正目标地址，请求的目标仍然是原始目标。
 
@@ -40,17 +54,23 @@
 
 对应一个数组，数组中每一项是一个规则。
 
-对于每一个连接，路由将根据这些规则从上到下依次进行判断，当遇到第一个生效规则时，即将这个连接转发至它所指定的 `outboundTag` 或 `balancerTag`。
+对于每一个连接，路由将根据这些规则从上到下依次进行判断。当遇到第一个**带目标**且生效的规则时，即将这个连接转发至它所指定的 `destination`（可指向 outbound 或 balancer）。
+
+规则也可以**不带目标**，仅用于写入 `ruleTag`（规则标记），供后续 `requireRuleTag` 规则进行链式匹配。
 
 ::: tip
 当没有匹配到任何规则时，流量默认由第一个 outbound 发出。
 :::
 
-> `balancers`: \[ [BalancerObject](#balancerobject) \]
+> `balancers`: \[ [BalancerObject](./balancer.md) \]
 
 一个数组，数组中每一项是一个负载均衡器的配置。
 
-当一个规则指向一个负载均衡器时，Xray 会通过此负载均衡器选出一个 outbound, 然后由它转发流量。
+当一个规则指向一个负载均衡器时，Xray 会通过此负载均衡器选出一个 outbound, 然后由它转发流量。详见 [负载均衡（Balancer）](./balancer.md)。
+
+::: tip
+outbound 与 balancer 共享 `destination` 命名空间，tag 不能重复，否则启动失败。
+:::
 
 ### RuleObject
 
@@ -70,9 +90,10 @@
   "protocol": ["http", "tls", "quic", "bittorrent"],
   "attrs": { ":method": "GET" },
   "process": ["curl"],
-  "outboundTag": "direct",
-  "balancerTag": "balancer",
-  "ruleTag": "rule name"
+  "destination": "direct",
+  "ruleTag": "+rule name",
+  "requireRuleTag": ["mark-a", "!blocked"],
+  "reLookup": false
 }
 ```
 
@@ -86,11 +107,19 @@
 - 子串：由 `"keyword:"` 开始，余下部分是一个字符串。当此字符串匹配目标域名中任意部分，该规则生效。例如 "keyword:sina.com" 可以匹配 "sina.com"、"sina.com.cn" 和 "www.sina.com"，但不匹配 "sina.cn"。
 - 完整匹配：由 `"full:"` 开始，余下部分是一个域名。当此域名完整匹配目标域名时，该规则生效。例如 "full:xray.com" 匹配 "xray.com" 但不匹配 "www.xray.com"。
 - 无点域名：由 `"dotless:"` 开头，余下部分是一个不能含有 `.` 的字符串。当域名不含 `.` 且此字符串匹配目标域名中任意部分，该规则生效。例如 "dotless:pc-" 可以匹配 "pc-alice"、"mypc-alice"，适用于内网 NetBIOS 域等。大小写敏感。
-- 预定义域名列表：由 `"geosite:"` 开头，余下部分是一个名称，如 `geosite:google` 或者 `geosite:cn`。名称及域名列表参考 [预定义域名列表](#预定义域名列表)。
-- 从文件中加载域名：形如 `"ext:file:tag"`，必须以 `ext:`（小写）开头，后面跟文件名和标签，文件存放在 [资源目录](./features/env.md#资源文件路径) 中，文件格式与 `geosite.dat` 相同，标签必须在文件中存在。
+- 预定义域名列表：由 `"geosite:"` 开头，余下部分是一个名称，如 `geosite:google` 或者 `geosite:cn`。名称及域名列表参考 [预定义域名列表](#预定义域名列表)。  
+  反选语法：`geosite:!cn` 表示“非 cn”。
+- 从文件中加载域名：形如 `"ext:file:tag"`，必须以 `ext:`（小写）开头，后面跟文件名和标签，文件存放在 [资源目录](./features/env.md#资源文件路径) 中，文件格式与 `geosite.dat` 相同，标签必须在文件中存在。  
+  反选语法：`ext:file:!tag`。
 
 ::: tip
 `"ext:geoip.dat:cn"` 等价于 `"geoip:cn"`
+:::
+
+别名: `domains`
+
+::: tip
+反向域名规则（如 `geosite:!cn` 或 `ext:file:!tag`）会作为排除项，优先于正向匹配；如果仅配置反向规则，则表示“除这些域名以外全部匹配”。
 :::
 
 > `ip`: \[string\]
@@ -102,6 +131,7 @@
 - 预定义 IP 列表：此列表预置于每一个 Xray 的安装包中，文件名为 `geoip.dat`。使用方式形如 `"geoip:cn"`，必须以 `geoip:`（小写）开头，后面跟双字符国家代码，支持几乎所有可以上网的国家。
   - 特殊值：`"geoip:private"`，包含所有私有地址，如 `127.0.0.1`。
   - 反选 `!` 功能，`"geoip:!cn"` 表示非 geoip:cn 中的结果。多个反选项之间是 `AND` 关系，而正选项、正选项和所有的反选项之间是 `OR` 关系，例如 `ip: ["geoip:!cn", "geoip:!us", "geoip:telegram"]` 匹配非美国并且非中国的 IP，或者是 telegram 的 IP。
+- 反选 IP/CIDR：`"!1.2.3.4"` 或 `"!10.0.0.0/8"` 表示排除该 IP/网段。
 - 从文件中加载 IP：形如 `"ext:file:tag"`，必须以 `ext:`（小写）开头，后面跟文件名和标签，文件存放在 [资源目录](./features/env.md#资源文件路径) 中，文件格式与 `geoip.dat` 相同标签必须在文件中存在。
 
 > `port`：number | string
@@ -165,21 +195,39 @@ xxxxxxxx-xxxx-0000-xxxx-xxxxxxxxxxxx
 
 一个数组，数组内每一项是一个标识。当某一项匹配入站协议的标识时，此规则生效。
 
-> `protocol`: \[ "http" | "tls" | "quic" | "bittorrent" \]
+> `protocol`: \[string\]
 
 一个数组，数组内每一项表示一种协议。当某一个协议匹配当前连接的协议类型时，此规则生效。
 
-`http` 仅支持 1.0 和 1.1 暂不支持 h2. (明文h2流量也非常少见)
+协议类型通常来自流量探测（sniffing）。并非所有协议都要求入站开启 sniffing：部分协议支持**路由驱动嗅探**（即使入站未开启 sniffing 也可识别）。
 
-`tls` TLS 1.0 ~ 1.3
+支持的协议值、启用条件以及各协议的嗅探过程与代码执行逻辑，见 [流量探测（Sniffing）](./sniffing.md)。
 
-`quic` 由于该协议复杂性，嗅探有时可能失效。
+额外语法：
 
-`bittorrent` 只有最基础的嗅探，对很多加密和混淆可能不会奏效。
+- 匹配采用前缀策略，例如 `http` 会匹配 `http1` / `http2`；
+- `alpn` / `alpn:xxx` / `alpn=xxx`：基于嗅探写入的 `attrs["alpn"]`。
+- `alpn`：只要连接提取到任意 ALPN 即命中；
+- `alpn:xxx` / `alpn=xxx`：前缀匹配（不区分大小写），例如 `alpn:h2`、`alpn:apns-security-v3`；
+- `!` 反匹配：支持 `!http`、`!alpn:h2` 等写法。匹配语义为：
+  - 同时含正向与反向项时：至少命中一个正向项，且不能命中任一反向项；
+  - 仅含反向项时：只要不命中反向项即命中。
 
-::: tip
-必须开启入站代理中的 `sniffing` 选项, 才能嗅探出连接所使用的协议类型.
-:::
+示例（匹配“非 h2 ALPN”）：
+
+```json
+{
+  "routing": {
+    "rules": [
+      {
+        "type": "field",
+        "protocol": ["!alpn:h2"],
+        "destination": "non-h2-upstream"
+      }
+    ]
+  }
+}
+```
 
 > `attrs`: object
 
@@ -189,11 +237,81 @@ xxxxxxxx-xxxx-0000-xxxx-xxxxxxxxxxxx
 
 对于 HTTP 入站的非 CONNECT 方法，可以直接获取到attrs, 对于其他入站则需要开启 sniffing 嗅探才能获得这些值用于匹配。
 
+例如 `tls` 嗅探会写入 `tls_sni`（`1`：ClientHello 包含 SNI；`0`：无 SNI）与 `tls_version`（如 `1.2` / `1.3`），可用于细分 TLS 版本路由。
+
 示例：
 
-- 检测 HTTP GET：`{":method": "GET"}`
-- 检测 HTTP Path：`{":path": "/test"}`
-- 检测 Content Type：`{"accept": "text/html"}`
+- 检测 HTTP GET
+
+```json
+{
+  "type": "field",
+  "attrs": {
+    ":method": "GET"
+  },
+  "destination": "direct"
+}
+```
+
+- 检测 HTTP Path
+
+```json
+{
+  "type": "field",
+  "attrs": {
+    ":path": "/test"
+  },
+  "destination": "direct"
+}
+```
+
+- 检测 Content Type
+
+```json
+{
+  "type": "field",
+  "attrs": {
+    "accept": "text/html"
+  },
+  "destination": "direct"
+}
+```
+
+- 检测 TLS 无 SNI
+
+```json
+{
+  "type": "field",
+  "attrs": {
+    "tls_sni": "^0$"
+  },
+  "destination": "proxy"
+}
+```
+
+- 检测 TLS 有 SNI
+
+```json
+{
+  "type": "field",
+  "attrs": {
+    "tls_sni": "^1$"
+  },
+  "destination": "direct"
+}
+```
+
+- 检测 TLS 1.3
+
+```json
+{
+  "type": "field",
+  "attrs": {
+    "tls_version": "^1\\.3$"
+  },
+  "destination": "direct"
+}
+```
 
 > `process`: \[string\]
 
@@ -216,172 +334,80 @@ xxxxxxxx-xxxx-0000-xxxx-xxxxxxxxxxxx
 - `self/` 用于匹配当前核心进程，对于避免回环路由非常有用。
 - `xray/` 会被替换为当前核心所在的绝对路径，将会命中所有从该二进制启动的 Xray 进程。
 
-> `outboundTag`: string
+> `destination`: string
 
-对应一个 outbound 的标识。
+路由目标，指向一个 outbound 或 balancer 的标识。
 
-> `balancerTag`: string
+兼容字段：`outboundTag` / `balancerTag` 仍可用，解析顺序为 `destination` → `outboundTag` → `balancerTag`。
 
-对应一个 Balancer 的标识。
-
-::: tip
-`balancerTag` 和 `outboundTag` 须二选一。当同时指定时，`outboundTag` 生效。
-:::
+如果三者均未设置，则必须填写 `ruleTag`（用于规则链标记）。
 
 > `ruleTag`: string
 
-可选，无实际作用，仅用于标识这条规则的名字
+可选，用于标识这条规则的名字，并可在规则链中被 `requireRuleTag` 依赖。
 
 如果设置，则命中该条规则时会在 Info 等级输出相关信息，用于调试路由具体命中了哪条规则。
 
-### BalancerObject
+规则标记语法：
 
-负载均衡器配置。当一个负载均衡器生效时，它会从指定的 outbound 中，按配置选出一个最合适的 outbound，进行流量转发。
+- `ruleTag` 以 `+` 开头时，会在匹配后**标记**路由链，后续仅处理包含 `requireRuleTag` 的规则；
+- `ruleTag` 不允许以 `!` 开头（`!` 用于 `requireRuleTag` 的排除语义）。
+- 若设置 `ruleTag`，同一份配置中应保持唯一（重复会导致启动失败）。
 
-```json
-{
-  "tag": "balancer",
-  "selector": [],
-  "fallbackTag": "outbound",
-  "strategy": {}
-}
-```
+> `requireRuleTag`: \[string\]
 
-> `tag`: string
+依赖先前规则命中的 `ruleTag`，支持排除语义：
 
-此负载均衡器的标识，用于匹配 `RuleObject` 中的 `balancerTag`。
+- `["tagA"]`：需要命中过 tagA
+- `["tagA", "tagB"]`：任意一个命中即可
+- `["!tagB"]`：要求未命中过 tagB
+- 混合使用：`["tagA", "!tagB"]`
 
-> `selector`: \[ string \]
+> `reLookup`: bool
 
-一个字符串数组，其中每一个字符串将用于和 outbound 标识的前缀匹配。在以下几个 outbound 标识中：`[ "a", "ab", "c", "ba" ]`，`"selector": ["a"]` 将匹配到 `[ "a", "ab" ]`。
+当为 `true` 且路由目标为域名时，在出站前重新解析该域名并用于后续 IP 规则与实际连接。
 
-一般匹配到多个 outbound，使他们均衡的承担负载。
+### 负载均衡
 
-> `fallbackTag`: string
+负载均衡配置详见 [负载均衡（Balancer）](./balancer.md)。
 
-如果根据连接观测结果所有 outbound 都无法连接，则使用这个配置项指定的 outbound。
-
-注意：需要添加 [observatory](./observatory.md#observatoryobject) 或者 [burstObservatory](./observatory.md#burstobservatoryobject) 配置项
-
-> `strategy`: [StrategyObject](#strategyobject)
-
-#### StrategyObject
+### 规则链示例（ruleTag / requireRuleTag）
 
 ```json
 {
-  "type": "roundRobin",
-  "settings": {}
-}
-```
-
-> `type` : "random" | "roundRobin" | "leastPing" | "leastLoad"
-
-- `random` 默认值。随机选择匹配到的出站代理。
-- `roundRobin` 按顺序选择匹配到的出站代理。
-- `leastPing` 根据连接观测结果选择延迟最小的匹配到的出站代理。需要添加 [observatory](./observatory.md#observatoryobject) 或者 [burstObservatory](./observatory.md#burstobservatoryobject) 配置项。
-- `leastLoad` 根据连接观测结果选择最稳定的出站代理。需要添加 [observatory](./observatory.md#observatoryobject) 或者 [burstObservatory](./observatory.md#burstobservatoryobject) 配置项。
-
-::: tip
-无论哪一种模式，一旦其所有的 `selector` 对应节点同时配置了 `observatory` 或 `burstObservatory`，则可以过滤出健康节点。若没有任何健康节点可用，会尝试 `fallbackTag`
-:::
-
-> `settings`: [StrategySettingsObject](#strategysettingsobject)
-
-##### StrategySettingsObject
-
-这是一个可选配置项，不同负载均衡策略的配置格式有所不同。目前只有 `leastLoad` 负载均衡策略可以添加这个配置项。
-
-```json
-{
-  "expected": 2,
-  "maxRTT": "1s",
-  "tolerance": 0.01,
-  "baselines": ["1s"],
-  "costs": [
-    {
-      "regexp": false,
-      "match": "tag",
-      "value": 0.5
-    }
-  ]
-}
-```
-
-> `expected`: number
-
-负载均衡器选出最优节点的个数，流量将在这几个节点中随机分配。
-
-> `maxRTT`: string
-
-最高可接受的测速 RTT 时长。
-
-> `tolerance`: float number
-
-最多可接受的测速失败比例，例如 0.01 指可接受百分之一测速失败。（似乎未实现）
-
-> `baselines`: \[ string \]
-
-最高可接受的测速 RTT 标准差时长。
-
-> `costs`: \[ CostObject \]
-
-可选配置项，一个数组，可以给所有出站指定权重。
-
-> `regexp`: true | false
-
-是否用正则表达式选择出站 `Tag`。
-
-> `match`: string
-
-匹配出站 `Tag`。
-
-> `value`: float number
-
-权重值，值越大，对应节点越不易被选中。
-
-### 负载均衡配置示例
-
-```json
-    "routing": {
-        "rules": [
-            {
-                "inboundTag": [
-                    "in"
-                ],
-                "balancerTag": "round"
-            }
-        ],
-        "balancers" : [
-            {
-                "selector": [
-                    "out"
-                ],
-                "strategy": {
-                    "type":"roundRobin"
-                },
-                "tag": "round"
-            }
-        ]
-    },
-
-    "inbounds": [
-        {
-            // 入站配置
-            "tag": "in"
-        }
-    ],
-
-    "outbounds": [
-        {
-            // 出站配置
-            "tag": "out1"
-        },
-        {
-            // 出站配置
-            "tag": "out2"
-        }
+  "routing": {
+    "rules": [
+      {
+        "type": "field",
+        "domain": ["geosite:google"],
+        "ruleTag": "mark-google"
+      },
+      {
+        "type": "field",
+        "domain": ["geosite:openai"],
+        "ruleTag": "+mark-openai"
+      },
+      {
+        "type": "field",
+        "requireRuleTag": ["mark-openai", "!blocked"],
+        "destination": "direct",
+        "ruleTag": "final"
+      },
+      {
+        "type": "field",
+        "requireRuleTag": ["!final"],
+        "destination": "proxy"
+      }
     ]
+  }
+}
 ```
+
+说明：
+
+- 无 `destination` 的规则仅用于标记 `ruleTag`；
+- `+ruleTag` 命中后仅继续评估带 `requireRuleTag` 的规则；
+- `requireRuleTag` 支持 `!tag` 反向条件。
 
 ### 预定义域名列表
 

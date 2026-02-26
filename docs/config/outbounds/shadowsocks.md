@@ -36,8 +36,9 @@ Shadowsocks 2022 新协议格式提升了性能并带有完整的重放保护，
   "port": 1234,
   "method": "加密方式",
   "password": "密码",
+  "ivCheck": false,
   "uot": true,
-  "UoTVersion": 2,
+  "uotVersion": 2,
   "level": 0
 }
 ```
@@ -62,11 +63,19 @@ Shadowsocks 加密方式，必填。
 
 Shadowsocks 认证密码，必填。
 
+> `ivCheck`: bool
+
+仅对 Shadowsocks 旧协议（非 2022）有意义。启用后，会对 AEAD 的 IV 做去重检查（防重放），检测到重复 IV 时可能拒绝连接。
+
+::: warning
+该检查基于 Bloom filter，可能出现误判（false positive）。更推荐直接使用 Shadowsocks 2022。
+:::
+
 > `uot`: bool
 
 启用`udp over tcp`。
 
-> `UoTVersion`: number
+> `uotVersion`: number
 
 `UDP over TCP` 的实现版本。
 

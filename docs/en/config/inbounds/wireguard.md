@@ -11,10 +11,18 @@ User-space WireGuard protocol implementation.
 ```json
 {
   "secretKey": "PRIVATE_KEY",
+  "address": [
+    // optional, default ["10.0.0.1", "fd59:7153:2388:b5fd:0000:0000:0000:0001"]
+    "10.0.0.1/32",
+    "fd59:7153:2388:b5fd::1/128"
+  ],
   "peers": [
     {
       "publicKey": "PUBLIC_KEY",
-      "allowedIPs": [""]
+      "preSharedKey": "PRE_SHARED_KEY",
+      "endpoint": "ENDPOINT_ADDR",
+      "keepAlive": 0,
+      "allowedIPs": ["10.0.0.2/32", "fd59:7153:2388:b5fd::2/128"]
     }
   ],
   "mtu": 1420 // optional, default 1420
@@ -28,6 +36,15 @@ Private key. Required.
 > `mtu`: int
 
 The MTU size of the underlying WireGuard TUN.
+
+> `address`: string array
+
+Interface addresses for the WireGuard virtual TUN. Two formats are supported:
+
+- IP: e.g. `"10.0.0.1"` / `"fd59:...::1"`
+- CIDR: only `/32` (IPv4) or `/128` (IPv6) are allowed, e.g. `"10.0.0.1/32"` / `"fd59:...::1/128"`
+
+If omitted, defaults to `["10.0.0.1", "fd59:7153:2388:b5fd:0000:0000:0000:0001"]`.
 
 <details>
 <summary>Method to Calculate MTU</summary>
@@ -57,7 +74,10 @@ List of peers, where each item is a peer configuration.
 ```json
 {
   "publicKey": "PUBLIC_KEY",
-  "allowedIPs": ["0.0.0.0/0"] // optional, default ["0.0.0.0/0", "::/0"]
+  "preSharedKey": "PRE_SHARED_KEY",
+  "endpoint": "ENDPOINT_ADDR",
+  "keepAlive": 0,
+  "allowedIPs": ["10.0.0.2/32"] // optional, default ["0.0.0.0/0", "::0/0"]
 }
 ```
 
@@ -67,4 +87,30 @@ Public key, used for verification.
 
 > `allowedIPs`: string array
 
-Allowed source IPs.
+WireGuard AllowedIPs. If omitted, defaults to `["0.0.0.0/0", "::0/0"]`.
+
+::: warning
+When using WireGuard inbound (server-side), it is strongly recommended to explicitly set the allowed address ranges for each peer (usually `/32` or `/128`) to avoid mis-routing.
+:::
+
+> `preSharedKey`: string
+
+Pre-shared key (optional).
+
+> `endpoint`: string
+
+Peer endpoint (optional). Usually in `host:port` format, e.g. `example.com:51820` or `162.159.192.1:2408`.
+
+> `keepAlive`: int
+
+Keepalive interval in seconds. Default is 0 (disabled).
+
+## Notes
+
+WireGuard inbound currently doesn't support kernel TUN (always uses gVisor TUN), so `noKernelTun` has no effect in inbound mode.
+
+These fields are currently outbound-only (ignored by WireGuard inbound):
+
+- `workers`
+- `reserved` (must be empty or 3 bytes)
+- `domainStrategy`

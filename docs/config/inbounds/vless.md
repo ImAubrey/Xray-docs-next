@@ -8,12 +8,13 @@ VLESS 是一个无状态的轻量传输协议，它分为入站和出站两部�
 
 ```json
 {
+  "flow": "xtls-rprx-vision",
+  "testseed": [900, 500, 900, 256],
   "clients": [
     {
       "id": "5783a3e7-e373-51cd-8642-c83782b807c5",
       "level": 0,
       "email": "love@xray.com",
-      "flow": "xtls-rprx-vision",
       "reverse": {}
     }
   ],
@@ -31,6 +32,18 @@ VLESS 是一个无状态的轻量传输协议，它分为入站和出站两部�
 一个数组，代表一组服务端认可的用户.
 
 其中每一项是一个用户 [ClientObject](#clientobject)。
+
+> `flow`: string
+
+为此入站设置一个默认的 `flow`（可被单个用户的 `flow` 覆盖）。
+
+- 无 `flow` 或者 空字符：不启用 Vision
+- `xtls-rprx-vision`：启用 Vision（包含内层握手随机填充）
+- `none`：等价于空字符（用于显式清空）
+
+> `testseed`: \[number\]
+
+Vision 的随机填充参数（至少 4 个 `uint32`）。当用户的 `testseed` 长度不足 4 时，会回落使用此处的 `testseed`；仍不足 4 时使用默认值 `[900, 500, 900, 256]`。
 
 > `decryption`: "none"
 
@@ -65,7 +78,8 @@ fallbacks 的具体配置请点击 [FallbackObject](../features/fallback.md#fall
   "level": 0,
   "email": "love@xray.com",
   "flow": "xtls-rprx-vision",
-  "reverse" {}
+  "testseed": [900, 500, 900, 256],
+  "reverse": {}
 }
 ```
 
@@ -97,6 +111,8 @@ level 的值, 对应 [policy](../policy.md#policyobject) 中 `level` 的值。 �
 
 流控模式，用于选择 XTLS 的算法。
 
+未填写时会继承入站 `settings.flow`。
+
 目前入站协议中有以下流控模式可选：
 
 - 无 `flow` 或者 空字符： 使用普通 TLS 代理
@@ -106,6 +122,10 @@ XTLS 仅在以下搭配下可用
 
 - TCP+TLS/Reality 此时将直接在底层对拷加密后的数据（若传输的是 TLS 1.3）。
 - VLESS Encryption 无底层传输限制，若底层不支持直接对拷（见上）则仅穿透 Encryption.
+
+> `testseed`: \[number\]
+
+Vision 的随机填充参数（至少 4 个 `uint32`）。当该用户的 `testseed` 长度不足 4 时，会回落使用入站 `settings.testseed`；仍不足 4 时使用默认值 `[900, 500, 900, 256]`。
 
 > `reverse`: struct
 

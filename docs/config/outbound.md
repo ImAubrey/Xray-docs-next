@@ -18,12 +18,15 @@
       "protocol": "协议名称",
       "settings": {},
       "tag": "标识",
+      "subscription": "my-sub",
       "streamSettings": {},
       "proxySettings": {
         "tag": "another-outbound-tag",
         "transportLayer": false
       },
       "mux": {},
+      "tcpConcurrent": true,
+      "tcpConcurrentTimeout": 250,
       "targetStrategy": "AsIs"
     }
   ]
@@ -37,6 +40,10 @@
 允许在其中填入 IPv6 CIDR 块 (如 114:514:1919:810::/64)，Xray 将会使用地址块中随机的 IP 地址对外发起连接。
 需要正确配置网络接入方式，路由表以及内核参数以允许 Xray bind 至地址块内的任意 IP。
 
+支持哈希稳定映射语法：`hash:IP/前缀`（例如 `hash:114.5.14.0/24`、`hash:2001:db8::/64`）。
+启用后将按目标地址（domain/IP）进行稳定映射：同一个目标会命中同一个出站源 IP。
+`hash:` 必须与 CIDR 一起使用，且仅适用于 IP 地址，不支持 `origin` / `srcip`。
+
 对于使用 ndp 接入的网络，不建议设置小于 /120 的子网，否则可能会造成 NDP flood 导致路由器邻居缓存被占满等一系列问题。
 
 特殊值 `origin` 若使用该值，将使用本机被连接的 IP 发出请求。
@@ -45,9 +52,33 @@
 
 和入站介绍的一样，因为 UDP 的无连接特性 Xray 无从得知这个请求进入核心的原目标 IP (举个例子，在同一个 QUIC 连接里它甚至可能变动)，所以这个功能无法生效。
 
-> `protocol`: "blackhole" | "dns" | "freedom" | "http" | "loopback" | "shadowsocks" | "socks" | "trojan" | "vless" | "vmess" | "wireguard"
+可选特殊值：
+
+- `origin`：使用入站连接的本地 IP 作为出站源地址。
+- `srcip`：使用入站连接的来源 IP 作为出站源地址（需配合透明代理/防火墙设置）。
+
+> `sendThrough6`: address
+
+为双栈场景提供的 IPv6 出站源地址设置（与 `sendThrough` 配合使用）。
+
+- 仅接受 IPv6 地址或 `srcip`（不支持 `origin`）。
+- 当设置 `sendThrough6` 时，必须同时设置 `sendThrough`，且 `sendThrough` 必须为 IPv4 或特殊值（`origin` / `srcip`）。
+- 支持 IPv6 CIDR，如 `2001:db8::/64`。
+- 支持哈希稳定映射 CIDR，如 `hash:2001:db8::/64`（同目标稳定命中同一源 IP）。
+
+当 `sendThrough` 与 `sendThrough6` 同时存在时，核心会依据目标地址族/`domainStrategy` 选择使用 IPv4 或 IPv6 出站源地址。
+
+::: tip 透明代理内网同端口传递
+当入站处于透明代理模式（`sockopt.tproxy` 为 `redirect` / `tproxy`）且出站为 `freedom` 时，核心会尝试把出站源端口绑定为入站来源端口，实现内网同端口传递。若绑定失败（端口占用或系统限制），将自动回退为随机端口。
+:::
+
+> `protocol`: "blackhole" | "block" | "dns" | "freedom" | "direct" | "http" | "loopback" | "shadowsocks" | "socks" | "trojan" | "vless" | "vmess" | "wireguard"
 
 连接协议名称，可选的协议列表见左侧 [出站协议](./outbounds/)。
+
+::: tip
+`direct` 是 `freedom` 的别名；`block` 是 `blackhole` 的别名。
+:::
 
 > `settings`: OutboundConfigurationObject
 
@@ -60,6 +91,14 @@
 ::: danger
 当其不为空时，其值必须在所有 `tag` 中 **唯一**。
 :::
+
+> `subscription`: string
+
+订阅管理标记。由订阅（`subscription.outbound`）自动写入，值为订阅名，用于在下一次订阅拉取并应用时识别并接管之前生成的 outbounds（订阅中的删除/新增/更新均可生效）。也可以手动设置该字段，使该 outbound 受某个订阅名管理。
+
+> `managed`: string
+
+`subscription` 的等价别名（兼容旧配置/旧版本）。建议优先使用 `subscription`。
 
 > `streamSettings`: [StreamSettingsObject](./transport.md#streamsettingsobject)
 
@@ -82,6 +121,18 @@ Mux 相关的具体配置。
 ::: tip
 这里控制的是**被代理的请求**，如果出站代理服务器的地址是域名，并需要为这个域名本身选择解析策略，则应配置 [sockopt](./transport.md#sockoptobject) 中的 `domainStrategy`。
 :::
+
+> `tcpConcurrent`: true | false
+
+是否启用 TCP 并发拨号（类似 Happy Eyeballs）。当目标为域名且解析出多个 IP 时，会并发尝试连接并以最快成功者为准。
+
+默认开启（不填即为 `true`）。仅作用于 TCP。
+
+当 `targetStrategy` 使用 `UseIPv6v4` / `UseIPv4v6`（或对应 `Force` 版本）时，会先并发尝试首选地址族，未在超时内成功则进入回退族。
+
+> `tcpConcurrentTimeout`: number
+
+并发拨号“抢跑”超时（毫秒）。默认 `250`（不填或 ≤0 时使用该值）。每一轮（首选/回退）均使用该超时。
 
 ### ProxySettingsObject
 

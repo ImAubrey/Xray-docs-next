@@ -43,6 +43,11 @@ User private key. Required.
 
 Wireguard will start a virtual network interface (tun) locally. Use one or more IP addresses; IPv6 is supported.
 
+Two formats are supported:
+
+- IP: e.g. `"10.0.0.1"` / `"fd59:...::1"`
+- CIDR: only `/32` (IPv4) or `/128` (IPv6) are allowed, e.g. `"10.0.0.1/32"` / `"fd59:...::1/128"`
+
 > `noKernelTun`: true | false
 
 By default, the core detects if it is running on Linux and if the current user has `CAP_NET_ADMIN` permissions to decide whether to enable the system virtual network interface; otherwise, it uses gVisor. Using the system virtual interface offers relatively higher performance. Note that this is only for processing IP packets and has nothing to do with the wireguard kernel module.
@@ -78,7 +83,7 @@ The structure of a Wireguard packet is as follows:
 
 > `reserved` \[ number \]
 
-Wireguard reserved bytes, fill as needed.
+Wireguard reserved bytes, fill as needed. Must be empty or exactly 3 bytes.
 
 > `workers`: int
 
@@ -105,7 +110,7 @@ Note: When applied to proxied traffic, this option is also constrained by the `a
   "publicKey": "PUBLIC_KEY",
   "preSharedKey": "PRE_SHARED_KEY", // optional, default "0000000000000000000000000000000000000000000000000000000000000000"
   "keepAlive": 0, // optional, default 0
-  "allowedIPs": ["0.0.0.0/0"] // optional, default ["0.0.0.0/0", "::/0"]
+  "allowedIPs": ["0.0.0.0/0"] // optional, default ["0.0.0.0/0", "::0/0"]
 }
 ```
 

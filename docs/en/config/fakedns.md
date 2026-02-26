@@ -8,28 +8,32 @@ FakeDNS may pollute the local DNS cache, causing "no network access" after Xray 
 
 ## FakeDNSObject
 
-`FakeDNSObject` corresponds to the `fakedns` item in the configuration file.
+`FakeDNSObject` corresponds to the `fakeDns` item in the configuration file.
 
 ```json
 {
-  "ipPool": "198.18.0.0/16",
-  "poolSize": 65535
+  "fakeDns": {
+    "ipPool": "198.18.0.0/15",
+    "poolSize": 65535
+  }
 }
 ```
 
-`FakeDnsObject` can also be configured as an array containing multiple FakeIP Pools. When a DNS query request is received, FakeDNS will return a set of FakeIPs derived from multiple FakeIP Pools simultaneously.
+`FakeDNSObject` can also be configured as an array containing multiple FakeIP Pools. When a DNS query request is received, FakeDNS will return a set of FakeIPs derived from multiple FakeIP Pools simultaneously.
 
 ```json
-[
-  {
-    "ipPool": "198.18.0.0/15",
-    "poolSize": 65535
-  },
-  {
-    "ipPool": "fc00::/18",
-    "poolSize": 65535
-  }
-]
+{
+  "fakeDns": [
+    {
+      "ipPool": "198.18.0.0/15",
+      "poolSize": 65535
+    },
+    {
+      "ipPool": "fc00::/18",
+      "poolSize": 65535
+    }
+  ]
+}
 ```
 
 > `ipPool`: CIDR
@@ -45,7 +49,7 @@ Specifies the maximum number of Domain-IP mappings stored by FakeDNS. When the n
 :::
 
 ::: tip
-If `fakedns` is set in the `dns` item of the configuration file but `FakeDnsObject` is not configured, Xray will initialize `FakeDnsObject` based on the `queryStrategy` of the DNS component.
+If `fakedns` is set in the `dns` item of the configuration file but `FakeDNSObject` (`fakeDns`) is not configured, Xray will initialize `FakeDNSObject` based on the `queryStrategy` of the DNS component.
 
 When `queryStrategy` is `UseIP`, the initialized FakeIP Pool is equivalent to:
 

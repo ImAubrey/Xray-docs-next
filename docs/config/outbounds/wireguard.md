@@ -43,6 +43,11 @@
 
 Wireguard 会在本地开启虚拟网卡 tun。使用一个或多个 IP 地址，支持 IPv6。
 
+支持以下两种格式：
+
+- IP：如 `"10.0.0.1"` / `"fd59:...::1"`
+- CIDR：仅允许 `/32`（IPv4）或 `/128`（IPv6），如 `"10.0.0.1/32"` / `"fd59:...::1/128"`
+
 > `noKernelTun`: true | false
 
 默认情况下核心会检测是否处于 Linux 并且当前用户具有 CAP_NET_ADMIN 权限决定是否启用系统虚拟网卡，否则使用 gvisor, 使用系统虚拟网卡相对性能更高。注意这只是用来处理 IP 包的，和 wireguard kernel module 没有任何关系。
@@ -78,7 +83,7 @@ Wireguard 底层 tun 的MTU大小。
 
 > `reserved` \[ number \]
 
-Wireguard 保留字节，按需填写。
+Wireguard 保留字节，按需填写。必须为空或恰好 3 字节。
 
 > `workers`: int
 
@@ -105,7 +110,7 @@ Wireguard 服务器列表，其中每一项是一个服务器配置。
   "publicKey": "PUBLIC_KEY",
   "preSharedKey": "PRE_SHARED_KEY", // optional, default "0000000000000000000000000000000000000000000000000000000000000000"
   "keepAlive": 0, // optional, default 0
-  "allowedIPs": ["0.0.0.0/0"] // optional, default ["0.0.0.0/0", "::/0"]
+  "allowedIPs": ["0.0.0.0/0"] // optional, default ["0.0.0.0/0", "::0/0"]
 }
 ```
 

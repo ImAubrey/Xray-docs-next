@@ -39,42 +39,69 @@ Specify one or more configuration files and run.
 Usage:
 
 ```
- xray run [-c config.json] [-confdir dir]
+xray run [-c config.json] [-confdir dir] [-format auto|json|yaml|toml|protobuf] [-test] [-dump] [-json-to-yaml] [-yaml-to-json] [-src file|dir] [-dst file|dir] [-yaml-flip n] [-yaml-no-alias] [-multi]
 ```
 
-```
-Run Xray with config, the default command.
+Flags:
 
-The -config=file, -c=file flags set the config files for
-Xray. Multiple assign is accepted.
+`-config=` / `-c=`
 
-The -confdir=dir flag sets a dir with multiple json config
+Specify one or more config files (repeatable). With `-format=auto` (default), Xray detects the format by file extension:
 
-The -format=json flag sets the format of config files.
-Default "auto".
+- `*.json` / `*.jsonc` -> JSON (`jsonc` allows comments)
+- `*.yaml` / `*.yml` -> YAML
+- `*.toml` -> TOML
+- `*.pb` -> Protobuf (single file only)
 
-The -test flag tells Xray to test config files only,
-without launching the server.
+`-confdir=`
 
-The -dump flag tells Xray to print the merged config.
-```
+Specify a directory containing multiple config files. Xray loads files in filename order and merges them (see [Multiple Config Files](../config/features/multiple.md)).
 
-`-config=` / `-c=` are used to specify the location of the configuration file(s) to use. Supports multi-file configuration.
-`-confdir=` is used to specify a folder containing multiple configuration files.
-`-format=` is used to specify the format of the configuration files.
-`-test` is used to test the validity of the configuration files.
-`-dump` is used to display the result after merging multiple configuration files.
-
-::: tip
-In addition to the default JSON format, configuration files can also use TOML and YAML. If no format is specified, it will be identified by the file extension.
+::: warning
+If `confdir` contains both JSON (`*.json/*.jsonc`) and YAML (`*.yaml/*.yml`) files, Xray will fail fast.
 :::
 
-::: tip
-When `-config` is not specified, Xray will attempt to load `config.json` from the following paths in order:
+`-format=`
 
-- Working Directory
-- The path specified by `Xray.location.asset` in [Environment Variables](../config/features/env.md#resource-file-path)
-  :::
+Config format: `auto` (default), `json`, `yaml`, `toml`, `protobuf`. When set to a non-`auto` value, all `-c/-config` files will be parsed as that format.
+
+`-test`
+
+Test the configuration only (loads config and creates the core instance, but does not start the server).
+
+`-dump`
+
+Print the merged config and exit (does not start the server). It also expands subscriptions (the `subscription {}` block is removed in the output). Note: `-dump` is meaningful for `json/yaml/toml` only.
+
+`-json-to-yaml`
+
+Output the merged config as YAML and exit (does not start the server). Requires both `-src` and `-dst`. Similar to `-dump`, it also expands subscriptions (the `subscription {}` block is removed in the output).
+
+The default output is block style (`-yaml-flip=0`) to avoid flow-style `{}` where possible.
+
+Examples:
+
+```bash
+# Recommended: specify input/output (file or directory)
+xray --json-to-yaml --src config.json --dst config.yaml
+
+# Output to a directory (writes out/config.yaml)
+xray --json-to-yaml --src config.json --dst ./out
+
+# Source is a directory (confdir), output to a directory (writes out/config.yaml)
+xray --json-to-yaml --src ./confs --dst ./out
+
+# Read from STDIN (must explicitly set stdin:)
+cat config.json | xray --json-to-yaml --src stdin: --dst config.yaml
+```
+
+::: tip Config Auto-Discovery
+If no `-c/-config` is provided and no `-confdir` directory is supplied via flags/env, Xray will try:
+
+- `config.json` / `config.jsonc` / `config.toml` / `config.yaml` / `config.yml` in the working directory
+- `config.json` under the directory specified by `xray.location.config` (or `XRAY_LOCATION_CONFIG`)
+- STDIN (equivalent to using `stdin:` as the config source)
+:::
 
 ```
  xray run -dump
@@ -213,13 +240,6 @@ Usage:
 ```
 xray wg [-i "(base64.StdEncoding)"]
 ```
-
-::: tip
-When `-config` is not specified, Xray will attempt to load `config.json` from the following paths in order:
-
-- Working Directory
-- The path specified by `Xray.location.asset` in [Environment Variables](../config/features/env.md#resource-file-path)
-  :::
 
 ### xray mldsa65
 

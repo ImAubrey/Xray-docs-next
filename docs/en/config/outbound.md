@@ -18,12 +18,15 @@ The first element in the list serves as the primary outbound. When a routing mat
       "protocol": "protocol_name",
       "settings": {},
       "tag": "identifier",
+      "subscription": "my-sub",
       "streamSettings": {},
       "proxySettings": {
         "tag": "another-outbound-tag",
         "transportLayer": false
       },
       "mux": {},
+      "tcpConcurrent": true,
+      "tcpConcurrentTimeout": 250,
       "targetStrategy": "AsIs"
     }
   ]
@@ -37,17 +40,43 @@ The IP address used to send data. This is effective when the host has multiple I
 You can enter an IPv6 CIDR block (e.g., `114:514:1919:810::/64`), and Xray will use a random IP address from the address block to initiate external connections.
 You need to correctly configure the network access method, routing table, and kernel parameters to allow Xray to bind to any IP within the address block.
 
-For networks using NDP access, it is not recommended to set a subnet smaller than `/120`. Otherwise, it may cause issues such as NDP flooding, leading to the router's neighbor cache becoming full.
+Hash-stable mapping syntax is also supported: `hash:IP/prefix` (e.g. `hash:114.5.14.0/24`, `hash:2001:db8::/64`).
+With this mode, source IP selection is deterministic by target (domain/IP): the same target always maps to the same source IP.
+`hash:` must be used with CIDR, and only with IP addresses (not `origin` / `srcip`).
 
-Special value `origin`: If this value is used, the request will be sent using the IP address of the local machine that received the connection.
+For networks using NDP access, it is not recommended to set a subnet smaller than `/120`. Otherwise, it may cause issues such as NDP flooding, leading to the router's neighbor cache becoming full.
 
 For example, if the machine has a full IPv4 range `11.4.5.0/24` and listens on `0.0.0.0` (all IPv4 and IPv6 on the network interface), if a client connects to the local machine via `11.4.5.14`, the outbound request will also be sent via `11.4.5.14`. If the client connects via `11.4.5.10`, the outbound request will be sent via `11.4.5.10`. This also applies to cases where the machine has a full range/multiple IPv6 addresses.
 
 As mentioned in the inbound introduction, because of the connectionless nature of UDP, Xray cannot know the original destination IP where the request entered the core (for example, in the same QUIC connection, it might even change), so this feature cannot take effect for UDP.
 
-> `protocol`: "blackhole" | "dns" | "freedom" | "http" | "loopback" | "shadowsocks" | "socks" | "trojan" | "vless" | "vmess" | "wireguard"
+Special values:
+
+- `origin`: Use the local IP of the inbound connection as the outbound source address.
+- `srcip`: Use the source IP of the inbound connection as the outbound source address (requires transparent proxy / firewall setup).
+
+> `sendThrough6`: address
+
+IPv6 source address for dual-stack scenarios (used together with `sendThrough`).
+
+- Only accepts IPv6 addresses or `srcip` (does not support `origin`).
+- When `sendThrough6` is set, `sendThrough` must also be set, and `sendThrough` must be IPv4 or a special value (`origin` / `srcip`).
+- Supports IPv6 CIDR, e.g. `2001:db8::/64`.
+- Supports hash-stable CIDR mapping, e.g. `hash:2001:db8::/64` (same target -> same source IP).
+
+When both `sendThrough` and `sendThrough6` are set, the core selects IPv4 or IPv6 source addresses based on the target family / `domainStrategy`.
+
+::: tip Transparent same-port pass-through (LAN)
+When the inbound runs in transparent mode (`sockopt.tproxy` is `redirect` / `tproxy`) and the outbound is `freedom`, the core will try to bind the outbound source port to the inbound source port, enabling same-port pass-through in LAN scenarios. If binding fails (port in use or system restrictions), it automatically falls back to a random port.
+:::
+
+> `protocol`: "blackhole" | "block" | "dns" | "freedom" | "direct" | "http" | "loopback" | "shadowsocks" | "socks" | "trojan" | "vless" | "vmess" | "wireguard"
 
 The connection protocol name. For the list of optional protocols, see [Outbound Protocols](./outbounds/) on the left.
+
+::: tip
+`direct` is an alias of `freedom`; `block` is an alias of `blackhole`.
+:::
 
 > `settings`: OutboundConfigurationObject
 
@@ -60,6 +89,14 @@ The identifier for this outbound connection, used to locate this connection in o
 ::: danger
 When not empty, its value must be **unique** among all `tag`s.
 :::
+
+> `subscription`: string
+
+Subscription management marker. It is automatically written by outbound subscriptions (`subscription.outbound`), with the value set to the subscription name. On the next subscription apply, Xray will identify and take over previously generated outbounds so that deletions/updates/additions in the subscription can take effect. You can also set this field manually to allow a subscription to manage this outbound.
+
+> `managed`: string
+
+An equivalent alias of `subscription` (for compatibility with older configs/versions). Prefer `subscription`.
 
 > `streamSettings`: [StreamSettingsObject](./transport.md#streamsettingsobject)
 
@@ -82,6 +119,18 @@ The default value is `AsIs`, meaning it is sent to the remote server as is. All 
 ::: tip
 This controls **proxied requests**. If the address of the outbound proxy server is a domain name, and you need to select a resolution strategy for the domain name itself, you should configure `domainStrategy` in [sockopt](./transport.md#sockoptobject).
 :::
+
+> `tcpConcurrent`: true | false
+
+Whether to enable concurrent TCP dialing (Happy Eyeballs-like). When multiple IPs are available for a destination, Xray will race them and use the first successful connection.
+
+Enabled by default (omitted means `true`). TCP only.
+
+When `targetStrategy` is `UseIPv6v4` / `UseIPv4v6` (or the corresponding `Force` variants), it races the preferred family first and falls back to the other family if none succeeds before timeout.
+
+> `tcpConcurrentTimeout`: number
+
+Race timeout in milliseconds. Default `250` (omitted or `<=0` uses this value). Applied to each round (preferred/fallback).
 
 ### ProxySettingsObject
 

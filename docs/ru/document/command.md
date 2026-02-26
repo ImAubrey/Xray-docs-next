@@ -39,42 +39,69 @@ Use "xray help <command>" for more information about a command.
 Использование:
 
 ```
- xray run [-c config.json] [-confdir dir]
+xray run [-c config.json] [-confdir dir] [-format auto|json|yaml|toml|protobuf] [-test] [-dump] [-json-to-yaml] [-yaml-to-json] [-src file|dir] [-dst file|dir] [-yaml-flip n] [-yaml-no-alias] [-multi]
 ```
 
-```
-Run Xray with config, the default command.
+Параметры:
 
-The -config=file, -c=file flags set the config files for
-Xray. Multiple assign is accepted.
+`-config=` / `-c=`
 
-The -confdir=dir flag sets a dir with multiple json config
+Указывает один или несколько файлов конфигурации (можно задавать несколько раз). При `-format=auto` (по умолчанию) Xray определяет формат по расширению файла:
 
-The -format=json flag sets the format of config files.
-Default "auto".
+- `*.json` / `*.jsonc` -> JSON (`jsonc` допускает комментарии)
+- `*.yaml` / `*.yml` -> YAML
+- `*.toml` -> TOML
+- `*.pb` -> Protobuf (разрешён только один файл)
 
-The -test flag tells Xray to test config files only,
-without launching the server.
+`-confdir=`
 
-The -dump flag tells Xray to print the merged config.
-```
+Указывает каталог с несколькими файлами конфигурации. Xray читает файлы по имени (сортировка) и объединяет их (см. [Мульти-конфиг](../config/features/multiple.md)).
 
-`-config=` / `-c=`: Указывает путь к файлу конфигурации, поддерживается использование нескольких файлов.
-`-confdir=`: Указывает путь к папке, содержащей несколько файлов конфигурации.
-`-format=`: Задает формат файлов конфигурации.
-`-test`: Проверяет корректность файлов конфигурации.
-`-dump`: Выводит объединенный результат слияния нескольких файлов конфигурации.
-
-::: tip
-Помимо формата JSON по умолчанию, файлы конфигурации также могут быть в формате TOML или YAML. Если формат не указан явно, он определяется по расширению файла.
+::: warning
+Если `confdir` содержит одновременно JSON (`*.json/*.jsonc`) и YAML (`*.yaml/*.yml`) файлы, Xray завершится с ошибкой.
 :::
 
-::: tip
-Когда `-config` не указан, Xray последовательно попытается загрузить `config.json` из следующих путей:
+`-format=`
 
-- Рабочий каталог (Working Directory)
-- Путь, указанный в переменной окружения `Xray.location.asset` в [переменных окружения](../config/features/env.md#Путь-к-файлам-ресурсов)
-  :::
+Формат конфигурации: `auto` (по умолчанию), `json`, `yaml`, `toml`, `protobuf`. При значении, отличном от `auto`, все файлы `-c/-config` будут разобраны как указанный формат.
+
+`-test`
+
+Проверяет корректность конфигурации (загружает конфиг и создаёт экземпляр ядра, но не запускает сервер).
+
+`-dump`
+
+Печатает результат слияния конфигов и выходит (не запускает сервер). Также разворачивает подписки (блок `subscription {}` удаляется из вывода). Примечание: `-dump` имеет смысл только для `json/yaml/toml`.
+
+`-json-to-yaml`
+
+Печатает объединённую конфигурацию в формате YAML и выходит (не запускает сервер). Требует одновременно указать `-src` и `-dst`. Аналогично `-dump`, разворачивает подписки (блок `subscription {}` удаляется из вывода).
+
+По умолчанию используется block style (`-yaml-flip=0`), чтобы по возможности избегать flow style с `{}`.
+
+Примеры:
+
+```bash
+# Рекомендуется: указать вход/выход (файл или каталог)
+xray --json-to-yaml --src config.json --dst config.yaml
+
+# Вывод в каталог (запишет out/config.yaml)
+xray --json-to-yaml --src config.json --dst ./out
+
+# Источник - каталог (confdir), вывод в каталог (запишет out/config.yaml)
+xray --json-to-yaml --src ./confs --dst ./out
+
+# Читать из STDIN (нужно явно указать stdin:)
+cat config.json | xray --json-to-yaml --src stdin: --dst config.yaml
+```
+
+::: tip Поиск конфигурации по умолчанию
+Если `-c/-config` не указан и каталог `confdir` не передан через флаги/переменные среды, Xray попытается:
+
+- `config.json` / `config.jsonc` / `config.toml` / `config.yaml` / `config.yml` в рабочем каталоге
+- `config.json` в каталоге, заданном `xray.location.config` (или `XRAY_LOCATION_CONFIG`)
+- прочитать конфигурацию из STDIN (эквивалентно `stdin:` как источник)
+:::
 
 ```
  xray run -dump
@@ -213,13 +240,6 @@ xray x25519 [-i "(base64.RawURLEncoding)" --std-encoding ]
 ```
 xray wg [-i "(base64.StdEncoding)"]
 ```
-
-::: tip
-Если `-config` не указан, Xray попытается загрузить `config.json` из следующих мест:
-
-- Рабочий каталог (Working Directory);
-- Путь, указанный в переменной окружения `Xray.location.asset` (см. [Переменные окружения](../config/features/env.md#ресурсные-файлы)).
-  :::
 
 ### xray mldsa65
 

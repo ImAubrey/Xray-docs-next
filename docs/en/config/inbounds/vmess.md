@@ -13,6 +13,8 @@ VMess depends on system time. Please ensure that the system UTC time of the devi
   "clients": [
     {
       "id": "5783a3e7-e373-51cd-8642-c83782b807c5",
+      "security": "auto",
+      "experiments": "",
       "level": 0,
       "email": "love@xray.com"
     }
@@ -40,6 +42,8 @@ Optional. Default configuration for clients. Only valid when used in conjunction
 ```json
 {
   "id": "5783a3e7-e373-51cd-8642-c83782b807c5",
+  "security": "auto",
+  "experiments": "",
   "level": 0,
   "email": "love@xray.com"
 }
@@ -54,13 +58,25 @@ A custom string and its mapped UUID are equivalent. This means you can identify 
 
 - Write `"id": "我爱🍉老师1314"`,
 - Or write `"id": "5783a3e7-e373-51cd-8642-c83782b807c5"` (This UUID is the UUID mapping of `我爱🍉老师1314`)
-  :::
+:::
 
 The mapping standard is described in [VLESS UUID Mapping Standard: Mapping Custom Strings to UUIDv5](https://github.com/XTLS/Xray-core/issues/158).
 
 You can use the command `xray uuid -i "custom string"` to generate the UUID mapped from a custom string.
+You can also use the command `xray uuid` to generate a random UUID.
 
-> You can also use the command `xray uuid` to generate a random UUID.
+> `security`: "aes-128-gcm" | "chacha20-poly1305" | "auto" | "none" | "zero"
+
+Encryption method. The client will use the configured encryption method to send data; the server will auto-detect it.
+
+Default is `"auto"`.
+
+> `experiments`: string
+
+Enable experimental VMess features. (Unstable; may be removed at any time.) Multiple experiments can be separated by `|`, e.g. `"AuthenticatedLength|NoTerminationSignal"`.
+
+- `"AuthenticatedLength"`: enables the authenticated packet length experiment. This requires enabling on both client and server, and running the same version.
+- `"NoTerminationSignal"`: enables no-termination-signal behavior.
 
 > `level`: number
 

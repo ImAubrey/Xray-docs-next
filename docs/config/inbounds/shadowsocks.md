@@ -35,6 +35,7 @@ Shadowsocks 2022 新协议格式提升了性能并带有完整的重放保护，
     "network": "tcp,udp",
     "method": "aes-256-gcm",
     "password": "114514",
+    "ivCheck": false,
     "level": 0,
     "email": "love@xray.com",
     "clients": [
@@ -78,6 +79,14 @@ Shadowsocks 2022 新协议格式提升了性能并带有完整的重放保护，
 - 其他加密方法
 
 任意字符串。 不限制密码长度，但短密码会更可能被破解，建议使用 16 字符或更长的密码。
+
+> `ivCheck`: bool
+
+仅对 Shadowsocks 旧协议（非 2022）有意义。启用后，会对 AEAD 的 IV 做去重检查（防重放），检测到重复 IV 时会拒绝连接。
+
+::: warning
+该检查基于 Bloom filter，可能出现误判（false positive）。更推荐直接使用 Shadowsocks 2022。
+:::
 
 > `level`: number
 

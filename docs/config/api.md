@@ -102,6 +102,12 @@ API 服务监听的 IP 和端口。这是一个可选配置项。
 - 在一个入站代理中添加一个用户（仅支持 VMess、VLESS、Trojan、Shadowsocks）；
 - 在一个入站代理中删除一个用户（仅支持 VMess、VLESS、Trojan、Shadowsocks）；
 
+### ConnectionService（ConnectionsService）
+
+连接追踪 API，用于查询当前活跃连接的统计信息。
+
+- 获取连接列表（可按连接维度或聚合分组返回）；
+
 ### RoutingService
 
 添加、删除、替换 routing 规则，查询均衡器统计信息的 API，可用的功能如下：
@@ -121,6 +127,23 @@ API 服务监听的 IP 和端口。这是一个可选配置项。
 ### StatsService
 
 内置的数据统计服务，详见 [统计信息](./stats.md)。
+
+### ObservatoryService
+
+连接观测 API，用于获取 observatory 的探测结果。
+
+- 查询出站状态（延迟、可用性等）；
+
+### StartupService
+
+启动信息 API，用于读取当前核心启动参数。
+
+- 获取启动参数、配置文件、工作目录等；
+
+### MetricsService（本地扩展）
+
+metrics 的 gRPC 服务，提供连接、节点、规则、日志、配置补丁、设置与重启等接口。  
+详见 [Metrics](./metrics.md)。
 
 ### ReflectionService
 

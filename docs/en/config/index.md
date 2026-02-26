@@ -4,12 +4,18 @@
 
 ## Overview
 
-The configuration file for Xray is in JSON format. There is no difference in the configuration format between the client and the server; only the actual configuration content differs.
-The format is as follows:
+Xray supports multiple configuration file formats:
+
+- `json` / `jsonc`: This documentation uses JSON as the reference. `jsonc` allows `//` `/* */` `#` comments.
+- `yaml` / `yml` and `toml`: They are converted to JSON before parsing, so field names stay the same as in JSON.
+
+There is no difference in the configuration format between the client and the server; only the actual configuration content differs.
+
+Top-level structure (for reference):
 
 ```json
 {
-  "vsersion": {},
+  "version": {},
   "log": {},
   "api": {},
   "dns": {},
@@ -17,15 +23,18 @@ The format is as follows:
   "policy": {},
   "inbounds": [],
   "outbounds": [],
-  "transport": {},
+  "subscription": {},
   "stats": {},
   "reverse": {},
-  "fakedns": {},
+  "fakeDns": {},
   "metrics": {},
-  "observatory": {},
-  "burstObservatory": {}
+  "observatory": {}
 }
 ```
+
+::: warning
+Top-level `transport` has been removed. Use `inbounds[].streamSettings` / `outbounds[].streamSettings` instead (see [Transport (uTLS, REALITY)](./transport.md)).
+:::
 
 ::: warning
 If you are new to Xray, you can click to view [Configuration & Run in Quick Start](../document/install.md) first to learn the most basic configuration methods, and then check the content of this chapter to master all configuration methods of Xray.
@@ -94,9 +103,9 @@ An array. Each element is an inbound connection configuration.
 
 An array. Each element is an outbound connection configuration.
 
-> transport: [TransportObject](./transport.md)
+> subscription: [SubscriptionObject](./subscription.md)
 
-Used to configure how Xray establishes and uses network connections with other servers.
+Subscription configuration. Fetches and merges outbounds from a local file or URL at load time, and can download/overwrite geodata databases (`geoip.dat` / `geosite.dat`) in the asset directory.
 
 > stats: [StatsObject](./stats.md)
 
@@ -106,7 +115,7 @@ Used to configure traffic statistics.
 
 Reverse proxy. Can forward server-side traffic to the client, i.e., reverse traffic forwarding.
 
-> fakedns: [FakeDnsObject](./fakedns.md)
+> fakeDns: [FakeDnsObject](./fakedns.md)
 
 FakeDNS configuration. Can be used with transparent proxies to obtain the actual domain name.
 
@@ -117,7 +126,3 @@ Metrics configuration. A more direct (hopefully better) way to export statistics
 > observatory: [ObservatoryObject](./observatory.md#observatoryobject)
 
 Background connection observatory. Detects the connection status of outbound proxies.
-
-> burstObservatory: [BurstObservatoryObject](./observatory.md#burstobservatoryobject)
-
-Burst connection observatory. Detects the connection status of outbound proxies.

@@ -8,12 +8,13 @@ Unlike [VMess](./vmess.md), VLESS does not depend on system time. The authentica
 
 ```json
 {
+  "flow": "xtls-rprx-vision",
+  "testseed": [900, 500, 900, 256],
   "clients": [
     {
       "id": "5783a3e7-e373-51cd-8642-c83782b807c5",
       "level": 0,
       "email": "love@xray.com",
-      "flow": "xtls-rprx-vision",
       "reverse": {}
     }
   ],
@@ -31,6 +32,18 @@ Unlike [VMess](./vmess.md), VLESS does not depend on system time. The authentica
 An array representing a group of users approved by the server.
 
 Each item is a user [ClientObject](#clientobject).
+
+> `flow`: string
+
+Sets a default `flow` for this inbound (can be overridden by per-user `flow`).
+
+- No `flow` / empty string: Vision disabled
+- `xtls-rprx-vision`: Vision enabled (includes inner handshake random padding)
+- `none`: same as empty string (useful to explicitly clear)
+
+> `testseed`: \[number\]
+
+Vision padding parameters (at least 4 `uint32`). If a user's `testseed` length is less than 4, it falls back to this inbound `testseed`. If still less than 4, the default `[900, 500, 900, 256]` is used.
 
 > `decryption`: "none"
 
@@ -66,7 +79,8 @@ For specific fallback configurations, please click [FallbackObject](../features/
   "level": 0,
   "email": "love@xray.com",
   "flow": "xtls-rprx-vision",
-  "reverse" {}
+  "testseed": [900, 500, 900, 256],
+  "reverse": {}
 }
 ```
 
@@ -98,6 +112,8 @@ User email, used to distinguish traffic from different users (reflected in logs 
 
 Flow control mode, used to select the XTLS algorithm.
 
+If not set, it inherits inbound `settings.flow`.
+
 Currently, the following flow control modes are available in the inbound protocol:
 
 - No `flow` or empty string: Use standard TLS proxy.
@@ -107,6 +123,10 @@ XTLS is only available under the following combinations:
 
 - TCP+TLS/Reality: In this case, encrypted data is directly copied at the underlying layer (if transmitting TLS 1.3).
 - VLESS Encryption: No underlying transport restrictions. If the underlying layer does not support direct copying (see above), it only penetrates Encryption.
+
+> `testseed`: \[number\]
+
+Vision padding parameters (at least 4 `uint32`). If this user's `testseed` length is less than 4, it falls back to inbound `settings.testseed`. If still less than 4, the default `[900, 500, 900, 256]` is used.
 
 > `reverse`: struct
 

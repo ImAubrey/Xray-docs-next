@@ -14,6 +14,9 @@ Unlike [VMess](./vmess.md), VLESS does not depend on system time. The authentica
   "encryption": "none",
   "flow": "xtls-rprx-vision",
   "level": 0,
+  "testpre": 0,
+  "preConKeep": true,
+  "testseed": [900, 500, 900, 256],
   "reverse": {}
 }
 ```
@@ -91,6 +94,27 @@ When using Splice, the network speed display will lag and will only be counted a
 User level. The connection will use the [Local Policy](../policy.md#levelpolicyobject) corresponding to this user level.
 
 The value of `level` corresponds to the value of `level` in [policy](../policy.md#policyobject). If not specified, it defaults to 0.
+
+> `testpre`: number
+
+Pre-connect pool size. When greater than `0`, it pre-establishes and caches connections to reduce connection setup latency.
+
+::: warning
+When `reverse` is enabled (as a reverse proxy outbound), this option will be ignored.
+:::
+
+> `preConKeep`: bool | number | string
+
+TCP keepalive for pre-connected connections (only meaningful for pre-connect connections created by `testpre`, enabled by default with `25s`).
+
+- `true` / `0` / `"0"`: enable and use the default (`25s`)
+- `false` / negative numbers: disable
+- positive numbers: seconds (e.g. `30` means 30 seconds)
+- duration strings: e.g. `"25s"` / `"1m"`
+
+> `testseed`: \[number\]
+
+Vision padding parameters (at least 4 `uint32`; only meaningful when `flow: "xtls-rprx-vision"`). If the length is less than 4, the default `[900, 500, 900, 256]` is used.
 
 > `reverse`: struct
 

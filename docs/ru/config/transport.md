@@ -16,6 +16,7 @@
   "tlsSettings": {},
   "realitySettings": {},
   "rawSettings": {},
+  "axpathSettings": {},
   "xhttpSettings": {},
   "kcpSettings": {},
   "grpcSettings": {},
@@ -45,7 +46,7 @@
 }
 ```
 
-> `network`: "raw" | "xhttp" | "kcp" | "grpc" | "ws" | "httpupgrade" | "hysteria"
+> `network`: "raw" | "axpath" | "xhttp" | "kcp" | "grpc" | "ws" | "httpupgrade" | "hysteria"
 
 Тип способа передачи, используемого потоком данных соединения, по умолчанию `"raw"`.
 
@@ -76,6 +77,10 @@ Reality — это самое безопасное на данный момен�
 > `rawSettings`: [RawObject](./transports/raw.md)
 
 Конфигурация RAW для текущего соединения, действительна только если это соединение использует RAW.
+
+> `axpathSettings`: [AXPathObject](./transports/axpath.md)
+
+Конфигурация AXPath для текущего соединения, действительна только если это соединение использует AXPath.
 
 > `xhttpSettings`: [XHTTP: Beyond REALITY](https://github.com/XTLS/Xray-core/discussions/4113#discussioncomment-11468947)
 

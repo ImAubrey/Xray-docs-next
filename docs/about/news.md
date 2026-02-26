@@ -521,7 +521,7 @@ Shadowsocks-2022 是重新设计的全新协议：
 ## 2021.01.25
 
 - 全互联网最好最详细的秘籍入门篇同学们练熟了吗? 🍉 老师开始连载[秘籍第一层](../document/level-1/)咯...
-- [英文版文档网站](/en/)逐渐增加内容 ing, 感谢各位大佬的辛苦付出~!
+- [英文版文档网站](/en/index.md)逐渐增加内容 ing, 感谢各位大佬的辛苦付出~!
 
 ## 2021.01.22 <Badge>[1.2.3](https://github.com/XTLS/Xray-core/releases/tag/v1.2.3)</Badge>
 
@@ -545,7 +545,7 @@ Shadowsocks-2022 是重新设计的全新协议：
 ## 2021.01.17
 
 - 辛苦的翻译工作开始了, 感谢 [@玖柒 Max](https://github.com/jiuqi9997)和其他所有的翻译大佬们.
-- [English version](/en/)
+- [English version](/en/index.md)
 
 ## 2021.01.15 <Badge>[1.2.2](https://github.com/XTLS/Xray-core/releases/tag/v1.2.2)</Badge>
 

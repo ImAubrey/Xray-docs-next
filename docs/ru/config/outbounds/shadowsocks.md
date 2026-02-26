@@ -36,8 +36,9 @@
   "port": 1234,
   "method": "метод_шифрования",
   "password": "пароль",
+  "ivCheck": false,
   "uot": true,
-  "UoTVersion": 2,
+  "uotVersion": 2,
   "level": 0
 }
 ```
@@ -62,11 +63,19 @@
 
 Обязательный параметр.
 
+> `ivCheck`: bool
+
+Имеет смысл только для старого Shadowsocks (не 2022). При включении выполняется проверка уникальности AEAD IV (анти-replay); при обнаружении повторного IV соединение может быть отклонено.
+
+::: warning
+Проверка основана на Bloom filter, возможны ложные срабатывания (false positive). Рекомендуется использовать Shadowsocks 2022.
+:::
+
 > `uot`: bool
 
 Включить `udp over tcp`.
 
-> `UoTVersion`: number
+> `uotVersion`: number
 
 Версия реализации `UDP over TCP`.
 

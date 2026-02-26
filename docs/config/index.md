@@ -4,12 +4,18 @@
 
 ## 概述
 
-Xray 的配置文件为 json 格式, 客户端和服务端的配置格式没有区别, 只是实际的配置内容不一样。
-形式如下:
+Xray 支持多种配置文件格式：
+
+- `json` / `jsonc`：主文档以 JSON 为准；`jsonc` 允许使用 `//` `/* */` `#` 注释。
+- `yaml` / `yml`、`toml`：会先转换为 JSON 再解析，因此字段名与 JSON 保持一致。
+
+客户端和服务端的配置格式没有区别，只是实际内容不同。
+
+顶层结构如下（示意）：
 
 ```json
 {
-  "vsersion": {},
+  "version": {},
   "log": {},
   "api": {},
   "dns": {},
@@ -17,15 +23,18 @@ Xray 的配置文件为 json 格式, 客户端和服务端的配置格式没有�
   "policy": {},
   "inbounds": [],
   "outbounds": [],
-  "transport": {},
+  "subscription": {},
   "stats": {},
   "reverse": {},
-  "fakedns": {},
+  "fakeDns": {},
   "metrics": {},
-  "observatory": {},
-  "burstObservatory": {}
+  "observatory": {}
 }
 ```
+
+::: warning
+顶层 `transport` 已移除。请改用 `inbounds[].streamSettings` / `outbounds[].streamSettings`（见 [传输方式（uTLS、REALITY）](./transport.md)）。
+:::
 
 ::: warning
 如果你刚接触 Xray, 您可以先点击查看[快速入门中的配置运行](../document/install.md), 学习最基本的配置方式, 然后查看本章节内容以掌握所有 Xray 的配置方式。
@@ -34,7 +43,7 @@ Xray 的配置文件为 json 格式, 客户端和服务端的配置格式没有�
 ::: details 点击展开：学会如何让 AI 直接写出正确的配置文件
 建议复制以下内容发送给 AI，能显著提高生成的配置可用性：
 
-````text
+```text
 [https://xtls.github.io/llms-full.txt](https://xtls.github.io/llms-full.txt) 此链接是 Xray-core 的官方全量文档。
 
 【角色设定】
@@ -45,10 +54,8 @@ Xray 的配置文件为 json 格式, 客户端和服务端的配置格式没有�
 2. 严禁幻觉：绝对不要编造文档中不存在的字段。如果文档没写，请直接告诉我“文档未提及”。
 3. 格式默认：虽然 Xray 支持多种格式，但请默认输出标准 JSON 格式的配置（除非我明确要求 YAML 或 TOML），并添加关键中文注释。
 4. 异常处理：如果你无法访问该链接，请明确告知我，并请提示我手动下载该文档并上传给你。
+```
 :::
-
-
-
 
 ## 基础配置模块
 
@@ -61,7 +68,7 @@ Xray 的配置文件为 json 格式, 客户端和服务端的配置格式没有�
     "min": "25.8.3",
     "max": ""
 }
-````
+```
 
 `min` 与 `max` 均为可选，不设置或留空代表不设限。不需要是实际存在的版本，只要符合 Xray 版本号 x.y.z 的语法即可。
 
@@ -95,9 +102,9 @@ Xray 的配置文件为 json 格式, 客户端和服务端的配置格式没有�
 
 一个数组，每个元素是一个出站连接配置。
 
-> transport: [TransportObject](./transport.md)
+> subscription: [SubscriptionObject](./subscription.md)
 
-用于配置 Xray 其它服务器建立和使用网络连接的方式。
+订阅配置。可在加载配置时从本地文件或 URL 拉取并合并 outbounds，或订阅并覆盖 geodata 数据库（`geoip.dat` / `geosite.dat`）。
 
 > stats: [StatsObject](./stats.md)
 
@@ -107,7 +114,7 @@ Xray 的配置文件为 json 格式, 客户端和服务端的配置格式没有�
 
 反向代理。可以把服务器端的流量向客户端转发，即逆向流量转发。
 
-> fakedns: [FakeDnsObject](./fakedns.md)
+> fakeDns: [FakeDnsObject](./fakedns.md)
 
 FakeDNS 配置。可配合透明代理使用，以获取实际域名。
 
@@ -118,7 +125,3 @@ metrics 配置。更直接（希望更好）的统计导出方式。
 > observatory: [ObservatoryObject](./observatory.md#observatoryobject)
 
 后台连接观测。探测出站代理的连接状态。
-
-> burstObservatory: [BurstObservatoryObject](./observatory.md#burstobservatoryobject)
-
-突发连接观测。探测出站代理的连接状态。

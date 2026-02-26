@@ -9,6 +9,19 @@ const OUT_FILE = path.join(OUT_DIR, "i18n-status.json")
 
 const LOCALES = ["en", "ru"]
 
+function isEmptyMarkdown(fileAbsPath) {
+  try {
+    const st = fs.statSync(fileAbsPath)
+    if (st.size === 0) return true
+    // Cheap check to treat whitespace-only placeholder files as empty.
+    if (st.size <= 64) {
+      const s = fs.readFileSync(fileAbsPath, "utf8")
+      return s.trim().length === 0
+    }
+  } catch {}
+  return false
+}
+
 function walk(dir) {
   const out = []
   for (const name of fs.readdirSync(dir)) {
@@ -74,14 +87,17 @@ for (const locale of LOCALES) {
     const tISO = gitLastCommitISO(tAbs)
     const zhISO = zhAbs ? gitLastCommitISO(zhAbs) : null
 
+    const translated = !isEmptyMarkdown(tAbs)
+
     const stale =
-      Boolean(zhISO && tISO) &&
-      new Date(tISO).getTime() < new Date(zhISO).getTime()
+      !translated ||
+      (Boolean(zhISO && tISO) &&
+        new Date(tISO).getTime() < new Date(zhISO).getTime())
 
     data[tRoute] = {
       locale,
       zhRoute,
-      translated: true,
+      translated,
       stale,
       tLastUpdated: tISO,
       zhLastUpdated: zhISO

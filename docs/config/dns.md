@@ -77,7 +77,8 @@ DNS 服务器默认进入路由系统进行匹配，除非其包含 `+local` 在
     "clientIp": "1.2.3.4",
     "queryStrategy": "UseIP",
     "disableCache": false,
-    "serveStale": false,
+    "cacheSize": 8388608,
+    "optimisticCache": true,
     "serveExpiredTTL": 0,
     "disableFallback": false,
     "disableFallbackIfMatch": false,
@@ -212,17 +213,29 @@ EDNS Client Subnet 扩展中使用的 IP 地址。
 
 它不会对 `localhost` DNS (系统 DNS) 生效，它总是跟随 golang 的 DNS 缓存行为(cgo 与 pure go 可能略有不同)。
 
+> `cacheSize`: number
+
+DNS 缓存总大小上限，单位是字节，默认为 `8388608`（8 MiB）。
+
+该上限会在域名解析缓存（domain -> IP）与 IP 反查缓存（IP -> domain）之间共享。达到上限时会先清理已过期缓存（包含乐观缓存也已过期的记录），再继续淘汰较旧缓存。
+
+> `optimisticCache`: true | false
+
+`true` 启用 DNS 乐观缓存，默认为 `true`，即默认启用。
+
+该开关同时作用于域名解析缓存（domain -> IP）与 IP 反查缓存（IP -> domain），且仅在未禁用缓存时生效（受 `disableCache` 约束）。
+
 > `serveStale`: true | false
 
-`true` 启用 DNS 乐观缓存，默认为 `false`，即不启用。
+兼容旧字段，行为与 `optimisticCache` 相同。默认值为 `true`。
 
-仅服务器启用 DNS 缓存时才有效，也就是此选项受 `disableCache` 的约束。
+当 `optimisticCache` 和 `serveStale` 同时设置时，以 `optimisticCache` 为准。
 
 > `serveExpiredTTL`: number
 
 乐观缓存有效期，单位是秒，默认为 0 即永不过期。
 
-若服务器已启用了缓存，并开启了乐观缓存。当缓存已过期，但乐观缓存未过期时，立即返回缓存中陈旧的 DNS 记录，并后台刷新缓存。这样可以降低延迟。
+若服务器已启用了缓存，并开启了乐观缓存，当缓存已过期但仍在乐观缓存窗口内时，会立即返回缓存中陈旧记录并后台刷新。该行为同时用于 domain -> IP 与 IP -> domain 反查缓存，可以降低延迟。
 
 > `disableFallback`: true | false
 
@@ -351,6 +364,8 @@ DNS 服务器超时时间，默认 4000 ms.
 > `clientIP`: [string]
 
 > `disableCache`: true | false
+
+> `optimisticCache`: true | false
 
 > `serveStale`: true | false
 

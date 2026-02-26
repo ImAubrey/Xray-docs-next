@@ -16,7 +16,7 @@ The startup log will indicate each configuration file read in sequence. Pay atte
 $ xray run -confdir /etc/xray/confs
 ```
 
-You can also use `Xray.location.confdir` or `Xray_LOCATION_CONFDIR` to specify `confdir`.
+You can also use `xray.location.confdir` or `XRAY_LOCATION_CONFDIR` to specify `confdir`.
 
 The `-confdir` parameter takes precedence over environment variables. If the parameter specifies a valid directory, the path in the environment variable will not be read.
 

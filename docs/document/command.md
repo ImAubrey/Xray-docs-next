@@ -39,41 +39,69 @@ Use "xray help <command>" for more information about a command.
 使用方法:
 
 ```
- xray run [-c config.json] [-confdir dir]
+xray run [-c config.json] [-confdir dir] [-format auto|json|yaml|toml|protobuf] [-test] [-dump] [-json-to-yaml] [-yaml-to-json] [-src file|dir] [-dst file|dir] [-yaml-flip n] [-yaml-no-alias] [-multi]
 ```
 
-```
-Run Xray with config, the default command.
+参数说明：
 
-The -config=file, -c=file flags set the config files for
-Xray. Multiple assign is accepted.
+`-config=` / `-c=`
 
-The -confdir=dir flag sets a dir with multiple json config
+指定一个或多个配置文件（可重复指定）。当 `-format=auto`（默认）时，Xray 会按文件扩展名识别格式：
 
-The -format=json flag sets the format of config files.
-Default "auto".
+- `*.json` / `*.jsonc` -> JSON（`jsonc` 允许注释）
+- `*.yaml` / `*.yml` -> YAML
+- `*.toml` -> TOML
+- `*.pb` -> Protobuf（仅允许单文件）
 
-The -test flag tells Xray to test config files only,
-without launching the server.
+`-confdir=`
 
-The -dump flag tells Xray to print the merged config.
-```
+指定一个包含多个配置文件的目录。Xray 会按文件名排序读取并合并（见 [多文件配置](../config/features/multiple.md)）。
 
-`-config=` / `-c=` 用于指定使用的配置文件的位置，支持多文件配置。
-`-confdir=` 用于指定一个包含多个配置文件的文件夹。
-`-format=` 用于指定使用的配置文件的格式。
-`-test` 用于测试配置文件的合法性。
-`-dump` 用于显示多文件配置文件合并之后的效果。
-::: tip
-配置文件除了默认的 JSON 格式外，也可以使用 TOML 和 YAML。在不指定格式的前提下会通过文件扩展名识别。
+::: warning
+`confdir` 同时包含 JSON（`*.json/*.jsonc`）与 YAML（`*.yaml/*.yml`）文件会直接报错。
 :::
 
-::: tip
-当 `-config` 没有指定时，Xray 将先后尝试从以下路径加载 `config.json` :
+`-format=`
 
-- 工作目录（Working Directory）
-- [环境变量](../config/features/env.md#资源文件路径)中 `Xray.location.asset` 所指定的路径
-  :::
+指定配置文件格式：`auto`（默认）、`json`、`yaml`、`toml`、`protobuf`。当指定为非 `auto` 时，将强制所有 `-c/-config` 文件按该格式解析。
+
+`-test`
+
+仅测试配置文件是否合法（会加载并创建核心实例，但不启动服务）。
+
+`-dump`
+
+打印合并后的配置并退出（不启动服务）。会执行订阅拉取与合并（会展开 `subscription {}`，输出中不会保留该区块）。注意：`-dump` 仅对 `json/yaml/toml` 有意义。
+
+`-json-to-yaml`
+
+将合并后的配置输出为 YAML 并退出（不启动服务）。需要同时指定 `-src` 与 `-dst`。行为类似 `-dump`，同样会执行订阅拉取与合并（输出中不会保留 `subscription {}` 区块）。
+
+默认输出为 block style（`-yaml-flip=0`，尽量不使用 `{}` 形式）。
+
+示例：
+
+```bash
+# 指定输入/输出（文件或目录）
+xray --json-to-yaml --src config.json --dst config.yaml
+
+# 输出到目录（会写入 out/config.yaml）
+xray --json-to-yaml --src config.json --dst ./out
+
+# 源为目录（confdir），输出到目录（会写入 out/config.yaml）
+xray --json-to-yaml --src ./confs --dst ./out
+
+# 从 STDIN 读取（需显式指定 stdin:）
+cat config.json | xray --json-to-yaml --src stdin: --dst config.yaml
+```
+
+::: tip 配置文件自动发现顺序
+当未指定 `-c/-config` 且未通过 `-confdir`/环境变量提供目录时，Xray 会按顺序尝试：
+
+- 工作目录中的 `config.json` / `config.jsonc` / `config.toml` / `config.yaml` / `config.yml`
+- 环境变量 `xray.location.config`（或 `XRAY_LOCATION_CONFIG`）目录下的 `config.json`
+- 从 STDIN 读取（等价于使用 `stdin:` 作为配置源）
+:::
 
 ```
  xray run -dump
@@ -212,13 +240,6 @@ xray x25519 [-i "(base64.RawURLEncoding)" --std-encoding ]
 ```
 xray wg [-i "(base64.StdEncoding)"]
 ```
-
-::: tip
-当 `-config` 没有指定时，Xray 将先后尝试从以下路径加载 `config.json` :
-
-- 工作目录（Working Directory）
-- [环境变量](../config/features/env.md#资源文件路径)中 `Xray.location.asset` 所指定的路径
-  :::
 
 ### xray mldsa65
 

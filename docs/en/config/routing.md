@@ -165,21 +165,18 @@ The configuration uses data after Big-Endian encoding to uint16 (if you don't un
 
 An array, where each item is an identifier. The rule takes effect when an item matches the identifier of the inbound protocol.
 
-> `protocol`: \[ "http" | "tls" | "quic" | "bittorrent" \]
+> `protocol`: \[string\]
 
 An array, where each item represents a protocol. The rule takes effect when a protocol matches the protocol type of the current connection.
 
-`http` only supports 1.0 and 1.1; h2 is not supported yet (plaintext h2 traffic is also very rare).
+The protocol type usually comes from traffic sniffing. Not all protocols require inbound sniffing to be enabled: some protocols support **route-driven sniffing** (they can be identified even when inbound sniffing is disabled).
 
-`tls` TLS 1.0 ~ 1.3.
+For the supported protocol values, enablement conditions, and per-protocol sniffing flow / code paths, see [Sniffing (Traffic Detection)](./sniffing.md).
 
-`quic` Due to the complexity of this protocol, sniffing may sometimes fail.
+Extra syntax:
 
-`bittorrent` Only has the most basic sniffing; may not work for much encrypted and obfuscated traffic.
-
-::: tip
-You must enable the `sniffing` option in the inbound proxy to sniff the protocol type used by the connection.
-:::
+- Matching uses a prefix strategy, e.g. `http` matches `http1` / `http2`;
+- `alpn` / `alpn:xxx` / `alpn=xxx`: based on the sniffed `attrs["alpn"]`; `alpn:xxx` / `alpn=xxx` is prefix match (case-insensitive). For example `alpn:h2`, `alpn:apns-security-v3`.
 
 > `attrs`: object
 
@@ -189,11 +186,15 @@ It also supports pseudo-headers like `:method` and `:path` from h2 for matching 
 
 For non-CONNECT methods of HTTP inbounds, `attrs` can be obtained directly. For other inbounds, sniffing must be enabled to obtain these values for matching.
 
+For example, TLS sniffing writes the `tls_sni` attribute (`1`: ClientHello contains SNI; `0`: no SNI), which can be used to distinguish whether SNI exists.
+
 Example:
 
 - Detect HTTP GET: `{":method": "GET"}`
 - Detect HTTP Path: `{":path": "/test"}`
 - Detect Content Type: `{"accept": "text/html"}`
+- Detect TLS without SNI: `{"tls_sni": "^0$"}`
+- Detect TLS with SNI: `{"tls_sni": "^1$"}`
 
 > `process`: \[string\]
 
@@ -261,7 +262,7 @@ Generally matches multiple outbounds to distribute load among them.
 
 If all outbounds cannot be connected based on observation results, the outbound specified by this configuration item is used.
 
-Note: Requires adding [observatory](./observatory.md#observatoryobject) or [burstObservatory](./observatory.md#burstobservatoryobject) configuration items.
+Note: Requires adding the [observatory](./observatory.md#observatoryobject) configuration item.
 
 > `strategy`: [StrategyObject](#strategyobject)
 
@@ -278,11 +279,11 @@ Note: Requires adding [observatory](./observatory.md#observatoryobject) or [burs
 
 - `random`: Default value. Randomly selects a matched outbound proxy.
 - `roundRobin`: Selects matched outbound proxies in order.
-- `leastPing`: Selects the matched outbound proxy with the lowest latency based on observation results. Requires [observatory](./observatory.md#observatoryobject) or [burstObservatory](./observatory.md#burstobservatoryobject).
-- `leastLoad`: Selects the most stable outbound proxy based on observation results. Requires [observatory](./observatory.md#observatoryobject) or [burstObservatory](./observatory.md#burstobservatoryobject).
+- `leastPing`: Selects the matched outbound proxy with the lowest latency based on observation results. Requires [observatory](./observatory.md#observatoryobject).
+- `leastLoad`: Selects the most stable outbound proxy based on observation results. Requires [observatory](./observatory.md#observatoryobject).
 
 ::: tip
-Regardless of the mode, if all nodes corresponding to its `selector` have `observatory` or `burstObservatory` configured, healthy nodes can be filtered out. If no healthy nodes are available, it attempts `fallbackTag`.
+If all nodes corresponding to its `selector` have `observatory` configured, healthy nodes can be filtered out. If no healthy nodes are available, it attempts `fallbackTag`.
 :::
 
 > `settings`: [StrategySettingsObject](#strategysettingsobject)

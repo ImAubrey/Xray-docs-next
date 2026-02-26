@@ -36,8 +36,9 @@ Under the "none" encryption method, traffic will be transmitted in plain text. T
   "port": 1234,
   "method": "Encryption Method",
   "password": "Password",
+  "ivCheck": false,
   "uot": true,
-  "UoTVersion": 2,
+  "uotVersion": 2,
   "level": 0
 }
 ```
@@ -62,11 +63,19 @@ Shadowsocks encryption method. Required.
 
 Shadowsocks authentication password. Required.
 
+> `ivCheck`: bool
+
+Only meaningful for the legacy Shadowsocks protocol (non-2022). When enabled, Xray checks AEAD IV uniqueness (anti-replay) and may reject connections with repeated IVs.
+
+::: warning
+This check uses a Bloom filter and may produce false positives over time. Prefer Shadowsocks 2022 when possible.
+:::
+
 > `uot`: bool
 
 Enable `udp over tcp`.
 
-> `UoTVersion`: number
+> `uotVersion`: number
 
 Implementation version of `UDP over TCP`.
 

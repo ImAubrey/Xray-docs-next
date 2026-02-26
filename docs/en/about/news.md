@@ -520,7 +520,7 @@ The documentation site is quietly undergoing some mysterious changes... 🙊🙊
 ## 2021.01.25
 
 - Have students mastered the best and most detailed beginner's guide on the whole internet? Teacher 🍉 starts serializing the [First Level of the Guide](../document/level-1/)...
-- The [English version documentation site](/en/) is gradually adding content. Thanks to all the big shots for their hard work~!
+- The [English version documentation site](/en/index.md) is gradually adding content. Thanks to all the big shots for their hard work~!
 
 ## 2021.01.22 <Badge>[1.2.3](https://github.com/XTLS/Xray-core/releases/tag/v1.2.3)</Badge>
 
@@ -544,7 +544,7 @@ The documentation site is quietly undergoing some mysterious changes... 🙊🙊
 ## 2021.01.17
 
 - Hard translation work has begun. Thanks to [@玖柒 Max](https://github.com/jiuqi9997) and all other translation gurus.
-- [English version](/en/)
+- [English version](/en/index.md)
 
 ## 2021.01.15 <Badge>[1.2.2](https://github.com/XTLS/Xray-core/releases/tag/v1.2.2)</Badge>
 

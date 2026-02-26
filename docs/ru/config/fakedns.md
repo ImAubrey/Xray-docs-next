@@ -8,29 +8,33 @@ FakeDNS может загрязнить локальный DNS-кэш, что м
 
 ## FakeDNSObject
 
-`FakeDNSObject` соответствует полю `fakedns` в конфигурационном файле.
+`FakeDNSObject` соответствует полю `fakeDns` в конфигурационном файле.
 
 ```json
 {
-  "ipPool": "198.18.0.0/16",
-  "poolSize": 65535
+  "fakeDns": {
+    "ipPool": "198.18.0.0/15",
+    "poolSize": 65535
+  }
 }
 ```
 
-`FakeDnsObject` также может быть настроен как массив, содержащий несколько пулов FakeIP.  
+`FakeDNSObject` также может быть настроен как массив, содержащий несколько пулов FakeIP.  
 При получении DNS-запроса FakeDNS вернет набор FakeIP, полученных из нескольких пулов FakeIP.
 
 ```json
-[
-  {
-    "ipPool": "198.18.0.0/15",
-    "poolSize": 65535
-  },
-  {
-    "ipPool": "fc00::/18",
-    "poolSize": 65535
-  }
-]
+{
+  "fakeDns": [
+    {
+      "ipPool": "198.18.0.0/15",
+      "poolSize": 65535
+    },
+    {
+      "ipPool": "fc00::/18",
+      "poolSize": 65535
+    }
+  ]
+}
 ```
 
 > `ipPool`: CIDR
@@ -48,7 +52,7 @@ FakeDNS будет использовать этот блок IP-адресов 
 :::
 
 ::: tip
-Если в поле `dns` конфигурационного файла указано `fakedns`, но `FakeDnsObject` не настроен, Xray инициализирует `FakeDnsObject` в соответствии с параметром `queryStrategy` компонента DNS.
+Если в поле `dns` конфигурационного файла указано `fakedns`, но `FakeDNSObject` (`fakeDns`) не настроен, Xray инициализирует `FakeDNSObject` в соответствии с параметром `queryStrategy` компонента DNS.
 
 Если `queryStrategy` равен `UseIP`, инициализированный пул FakeIP будет эквивалентен:
 
