@@ -1,0 +1,29 @@
+/* .vitepress/theme/style/var.css */
+
+:root {
+  /* Expand default layout width for large desktop screens. */
+  --vp-layout-max-width: 1600px;
+}
+
+@media (min-width: 1600px) {
+  /* Keep doc pages readable while using wider desktop space. */
+  .VPDoc:not(.has-sidebar) .content {
+    max-width: 860px !important;
+  }
+
+  .VPDoc:not(.has-sidebar) .container {
+    max-width: 1240px !important;
+  }
+
+  .VPDoc.has-aside .content-container {
+    max-width: 760px !important;
+  }
+}
+
+.medium-zoom-overlay {
+  z-index: 30;
+}
+
+.medium-zoom-image {
+  z-index: 9999 !important;
+}
