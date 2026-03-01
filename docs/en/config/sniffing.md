@@ -21,6 +21,52 @@ Sniffing happens **before routing**. The dispatcher reads a small amount of init
 
 The result is written into `session.Content` so routing rules can read it (`routing.rules.protocol`, `routing.rules.attrs`, etc.).
 
+<a id="sniffing-decision-flow"></a>
+
+## Current Decision Order and Branches (Code-Aligned)
+
+At runtime, `sniffer(...)` follows this order: metadata phase first, then network split, then TLS pre-check for the TCP TLS-only branch.
+
+```mermaid
+flowchart TD
+  A[sniffer(ctx, cReader, metadataOnly, network)] --> B[NewSniffer(ctx)]
+  B --> C[SniffMetadata(ctx)]
+  C --> D{metadataOnly}
+  D -- yes --> E[Return metadata result]
+  D -- no --> F[Read and cache payload]
+  F --> G{network}
+  G -- TCP --> H{isLikelyTLSHandshake(payload)}
+  G -- UDP --> I[allowTLSSniffers = false]
+  H -- yes --> J[allowTLSSniffers = true]
+  H -- no --> K[allowTLSSniffers = false]
+  I --> L[Sniffer.sniffByNetwork]
+  J --> L
+  K --> L
+  L --> M[Iterate sniffer list]
+  M --> N{metadata sniffer or network mismatch}
+  N -- yes --> M
+  N -- no --> O{tlsOnly && !allowTLSSniffers}
+  O -- yes --> M
+  O -- no --> P[Call concrete sniffer]
+  P --> Q{Return}
+  Q -- hit --> R[Return result immediately]
+  Q -- ErrNoClue --> S[Keep this sniffer as candidate]
+  Q -- ErrProtoNeedMoreData --> T[Keep only current sniffer and return]
+  Q -- other --> M
+  M --> U{Done iterating}
+  U -- candidates remain --> V[Return ErrNoClue]
+  U -- no candidates --> W[Return unknown content]
+```
+
+Current `NewSniffer(ctx)` content branches (`app/dispatcher/sniffer.go`):
+
+- TCP regular branch: `http`, `socks4`, `socks5`, `ssh`, `rdp`, `mqtt`, `postgres`, `bittorrent`, `stun`
+- TCP TLS-only branch: `tls` (always), `ech` (only when routing asks for it)
+- UDP branch: `zerotier`, `wireguard`, `ntp`, `ikev2`, `dtls`, `quic`, `stun`, `utp`
+- Optional additions:
+  - `dns` (TCP/UDP): only when `sniffing.enabled=true` and routing needs `protocol:"dns"`
+  - `mtproto` (TCP): only when routing needs it
+
 ## When Sniffing Runs (Enablement)
 
 Sniffing is not unconditional; it is triggered by two kinds of conditions:
@@ -32,7 +78,7 @@ Sniffing is not unconditional; it is triggered by two kinds of conditions:
 2. **Route-driven sniffing (protocol-only)**
    - Even when `sniffing.enabled=false`, the core may sniff in order to satisfy `routing.rules.protocol`.
    - Protocols currently supporting route-driven sniffing:
-     `wireguard` / `mtproto` / `zerotier` / `ech` / `rdp` / `mqtt` / `ntp` / `postgres` / `ikev2` / `dtls` / `trojan`
+     `wireguard` / `mtproto` / `zerotier` / `ech` / `rdp` / `mqtt` / `ntp` / `postgres` / `ikev2` / `dtls`
    - Code: `DefaultDispatcher.shouldEnableProtocolSniffing` → `Router.ShouldSniffProtocolForContext`
      (`app/dispatcher/default_sniffing.go`, `app/router/router.go`)
 
@@ -42,12 +88,6 @@ Sniffing is not unconditional; it is triggered by two kinds of conditions:
   - Inbound `sniffing.enabled=true`
   - Routing rules require `protocol: "dns"` (evaluated for the current routing context)
 - `ech`: ECH sniffing is only enabled when routing rules require `protocol: "ech"`; it is part of route-driven sniffing.
-
-### Special Gating: Trojan
-
-Trojan sniffing is route-driven: it is only enabled when routing rules require `protocol: "trojan"` (evaluated for the current routing context).
-
-Trojan sniffing is a conservative TLS ClientHello heuristic and does not extract a domain. The core combines it with the TLS sniff result (CompositeResult) so that domain routing / destination override keeps working.
 
 ### metadataOnly
 
@@ -59,14 +99,17 @@ Today this is mainly used for FakeDNS reverse lookup (see “FakeDNS” below).
 
 Sniffing only reads a small amount of early traffic and will not wait forever:
 
-- Initial cache window: 200ms (`cacheDeadline` in `sniffer()`)
+- Base budget window: 200ms
+- Extended window for TLS-like payloads: up to 2s (fragmented ClientHello cases)
+- Extended window for QUIC-like/UDP payloads: up to 500ms
 - For `common.ErrNoClue`, at most 2 attempts
 - For `protocol.ErrProtoNeedMoreData`, the dispatcher keeps reading more data (without consuming attempts) until timeout
+- If a sniffer returns `NeedMoreDataLen`, dispatcher performs one targeted supplementary read toward that byte length
 
 Implications:
 
 - Some protocols may require more bytes / packets (TLS fragmented ClientHello, QUIC multi-packet CRYPTO, DNS-over-TCP length prefix, etc.)
-- If the client doesn’t send enough data within 200ms, you may see `timeout on sniffing`
+- If the client does not provide enough bytes within the active budget window, you may see `timeout on sniffing`
 
 ## How Sniffing Affects Routing and Destination
 
@@ -88,7 +131,11 @@ During sniffing the core may write attributes to `session.Content.Attributes`
 
 - `alpn`: from `http` / `tls` / `quic` / `ech` (if available)
 - `tls_sni`: written when TLS sniffing succeeds; `1` means SNI exists, `0` means no SNI
+- `tls_version`: TLS version (prefers ClientHello `supported_versions`, falls back to legacy ClientHello version)
+- `ja4`: written when TLS sniffing succeeds (JA4 fingerprint from TLS ClientHello)
 - HTTP/1.x headers: HTTP sniffing writes request headers into attrs (keys are lowercased) and also writes `:method` and `:path`
+
+`attrs` matching syntax belongs to routing (`routing.rules.attrs`); this section only describes which attribute values sniffing can produce.
 
 ### destOverride / routeOnly
 
@@ -105,7 +152,7 @@ Grouped by whether they can extract a domain:
 - **Domain extractable**: `http` (`http1`), `tls`, `quic`, `dns`, `fakedns`
 - **Protocol-only identification** (for `routing.rules.protocol`):
   `http2`, `ech`, `wireguard`, `mtproto`, `zerotier`, `rdp`, `mqtt`, `ntp`, `postgres` (`postgres+ssl` / `postgres+gssenc` / `postgres+cancel`),
-  `ikev2`, `dtls`, `bittorrent` (includes uTP), `stun` / `turn`, `socks` (`socks4` / `socks5`), `ssh`, `trojan`
+  `ikev2`, `dtls`, `bittorrent` (includes uTP), `stun` / `turn`, `socks` (`socks4` / `socks5`), `ssh`
 
 > `dns` / `ech` / route-driven protocols have extra enablement conditions; see “When Sniffing Runs”.
 
@@ -346,14 +393,5 @@ Below are the entry points, enablement, and detection logic per protocol. Paths 
 
 ### Trojan
 
-- Entry:
-  - `common/protocol/trojan/sniff.go` → `SniffTrojan` (TLS ClientHello heuristic)
-  - `app/dispatcher/sniffer.go` (combined with TLS result)
-- Network: TCP
-- Enablement: routing rules require `protocol: "trojan"` (evaluated for the current routing context)
-- Detection (conservative):
-  - TLS ClientHello: has SNI, has no ALPN, has no GREASE
-  - cipher suites count in [10, 20]
-- Output:
-  - `Protocol=trojan`
-  - `Domain` is not provided by Trojan itself; it is combined with the TLS domain result so domain routing / destination override keeps working
+- `SniffTrojan` still exists in `common/protocol/trojan/sniff.go`.
+- However, current dispatcher `NewSniffer(ctx)` does not register Trojan into the active sniffer list, so `Protocol=trojan` is not produced by default sniffing flow.

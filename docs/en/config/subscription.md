@@ -6,7 +6,7 @@ Currently, there are three types:
 
 - `full`: reserved, not implemented yet (logs a warning and ignored)
 - `outbound`: implemented, fetches and merges `outbounds`
-- `database`: implemented, downloads and overwrites geodata database files (`geoip.dat` / `geosite.dat`)
+- `database`: implemented, downloads and overwrites database files (`geoip.dat` / `geosite.dat` / `ja4.db`)
 
 ## SubscriptionObject
 
@@ -40,6 +40,12 @@ Currently, there are three types:
         "type": "geosite",
         "url": "https://example.com/geosite.dat",
         "cron": "0 3 * * *",
+        "enabled": true
+      },
+      {
+        "type": "ja4",
+        "url": "https://ja4db.com/api/download/",
+        "interval": "24h",
         "enabled": true
       }
     ]
@@ -140,17 +146,19 @@ When `subscription.subscription-inbound` is set, `interval/cron/crontab` is conf
 
 ## DatabaseSubscriptionObject
 
-`subscription.database` downloads and overwrites geodata database files:
+`subscription.database` downloads and overwrites database files:
 
 - `geoip.dat` (used by `geoip:` rules)
 - `geosite.dat` (used by `geosite:` rules)
+- `ja4.db` (used by `routing.rules.attrs.ja4`)
 
-> `type`: "geoip" | "geosite"
+> `type`: "geoip" | "geosite" | "ja4"
 
 Database type:
 
 - `geoip`: overwrites `geoip.dat`
 - `geosite`: overwrites `geosite.dat`
+- `ja4`: overwrites `ja4.db`
 
 > `url`: string
 
@@ -172,8 +180,17 @@ Install location:
 
 - On success, the downloaded file is written into the asset directory and overwrites the existing file. The asset directory is controlled by `xray.location.asset` / `XRAY_LOCATION_ASSET`.
 
+Extra behavior for `ja4`:
+
+- If the downloaded payload is JSON / text, core compiles it to binary `ja4.db` before writing.
+- Runtime and hot-reload matching prefer this binary database for lower CPU/memory overhead.
+
 ::: warning
-Overwriting `.dat` files does not automatically rebuild already-running routing rules. You usually need to restart the core or reload the config to use the new geodata.
+Overwriting database files (`geoip.dat` / `geosite.dat` / `ja4.db`) does not automatically rebuild already-running routing rules. You usually need to restart the core or reload the config for new data to take effect.
+:::
+
+::: warning
+When `ja4` is used for routing matching, the database is deduplicated/indexed by JA4 fingerprint set, so business metadata fields in source JSON (such as `user_agent_string` / `notes`) are not preserved for matching.
 :::
 
 ## Payload Formats

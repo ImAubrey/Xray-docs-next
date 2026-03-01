@@ -3,7 +3,13 @@ import contributorsMap from "../../.generated/contributors.json"
 import { useRoute, useData } from "vitepress"
 import { computed } from "vue"
 
-type Contributor = { name: string; email?: string; commits: number }
+type Contributor = {
+  name: string
+  email?: string
+  github?: string | null
+  avatarUrl: string
+  commits: number
+}
 
 const route = useRoute()
 const { lang } = useData()

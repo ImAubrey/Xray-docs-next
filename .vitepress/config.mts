@@ -19,7 +19,7 @@ export default defineConfig({
 
   lastUpdated: true,
 
-  ignoreDeadLinks: false,
+  ignoreDeadLinks: ["/en/index", "/en/index/"],
 
   sitemap: {
     hostname: "https://xtls.github.io"
@@ -31,6 +31,19 @@ export default defineConfig({
     theme: {
       dark: "dark-plus",
       light: "light-plus"
+    },
+
+    // Shiki does not ship these grammars; map them to closest built-ins to avoid "language is not loaded" warnings.
+    languages: ["bash", "ini", "nginx"],
+    languageAlias: {
+      caddyfile: "nginx",
+      haproxy: "ini",
+      nftables: "bash"
+    },
+    languageLabel: {
+      caddyfile: "Caddyfile",
+      haproxy: "HAProxy",
+      nftables: "nftables"
     },
 
     attrs: { leftDelimiter: "{:" },

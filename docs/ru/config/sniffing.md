@@ -88,7 +88,11 @@ Sniffers возвращают `SniffResult` (`app/dispatcher/sniffer.go`):
 
 - `alpn`: из `http` / `tls` / `quic` / `ech` (если удается извлечь)
 - `tls_sni`: записывается при успешном TLS sniffing; `1` означает наличие SNI, `0` — отсутствие
+- `tls_version`: версия TLS (в приоритете `supported_versions` из ClientHello, иначе legacy-версия ClientHello)
+- `ja4`: записывается при успешном TLS sniffing (JA4-отпечаток TLS ClientHello)
 - HTTP/1.x headers: HTTP sniffing пишет заголовки в attrs (ключи приводятся к нижнему регистру) и также пишет `:method` и `:path`
+
+Синтаксис сопоставления `attrs` относится к маршрутизации (`routing.rules.attrs`); здесь перечислены только значения, которые может записать sniffing.
 
 ### destOverride / routeOnly
 

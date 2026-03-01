@@ -33,7 +33,9 @@ export const sidebar: DefaultTheme.Config["sidebar"] = {
         { text: "Built-in DNS Server", link: "/en/config/dns.md" },
         { text: "FakeDNS", link: "/en/config/fakedns.md" },
         { text: "Inbounds", link: "/en/config/inbound.md" },
+        { text: "Sniffing (Traffic Detection)", link: "/en/config/sniffing.md" },
         { text: "Outbounds (Mux, XUDP)", link: "/en/config/outbound.md" },
+        { text: "Subscription", link: "/en/config/subscription.md" },
         { text: "Local Policy", link: "/en/config/policy.md" },
         { text: "Reverse Proxy", link: "/en/config/reverse.md" },
         { text: "Routing", link: "/en/config/routing.md" },
@@ -68,7 +70,6 @@ export const sidebar: DefaultTheme.Config["sidebar"] = {
         },
         { text: "VMess", link: "/en/config/inbounds/vmess.md" },
         { text: "Wireguard", link: "/en/config/inbounds/wireguard.md" },
-        { text: "TUN", link: "/en/config/inbounds/tun.md" }
       ]
     },
     {
@@ -105,6 +106,7 @@ export const sidebar: DefaultTheme.Config["sidebar"] = {
       collapsed: true,
       items: [
         { text: "RAW", link: "/en/config/transports/raw.md" },
+        { text: "AXPath", link: "/en/config/transports/axpath.md" },
         {
           text: "XHTTP: Beyond REALITY",
           link: "/en/config/transports/xhttp.md"

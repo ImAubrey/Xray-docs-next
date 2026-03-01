@@ -197,6 +197,8 @@ xxxxxxxx-xxxx-0000-xxxx-xxxxxxxxxxxx
 
 > `protocol`: \[string\]
 
+<a id="protocol-string"></a>
+
 一个数组，数组内每一项表示一种协议。当某一个协议匹配当前连接的协议类型时，此规则生效。
 
 协议类型通常来自流量探测（sniffing）。并非所有协议都要求入站开启 sniffing：部分协议支持**路由驱动嗅探**（即使入站未开启 sniffing 也可识别）。
@@ -212,6 +214,8 @@ xxxxxxxx-xxxx-0000-xxxx-xxxxxxxxxxxx
 - `!` 反匹配：支持 `!http`、`!alpn:h2` 等写法。匹配语义为：
   - 同时含正向与反向项时：至少命中一个正向项，且不能命中任一反向项；
   - 仅含反向项时：只要不命中反向项即命中。
+
+完整 ALPN 示例与说明见 [流量探测（Sniffing）/ ALPN：独立匹配区域](./sniffing.md#sniffing-alpn-section)。
 
 示例（匹配“非 h2 ALPN”）：
 
@@ -231,7 +235,11 @@ xxxxxxxx-xxxx-0000-xxxx-xxxxxxxxxxxx
 
 > `attrs`: object
 
+<a id="routing-attrs-field"></a>
+
 一个 json object，键名字和值皆为字符串，用于检测 HTTP 流量的属性值(由于显而易见的原因，只支持 1.0 和 1.1)。当 HTTP headers 包含所有指定的键，并且值包含指定的子字符串，则命中此规则。键大小写不敏感。值支持使用正则表达式。
+
+`attrs` 是路由规则本身的匹配条件（配置在 `routing.rules.attrs`）；sniffing/dispatcher 会在运行时写入其中一部分动态属性值。
 
 同时也支持类似 h2 的伪头部 `:method` 和 `:path` 用于匹配方法和路径(尽管在 HTTP/1.1 中是不存在这些 header 的)
 
@@ -239,79 +247,55 @@ xxxxxxxx-xxxx-0000-xxxx-xxxxxxxxxxxx
 
 例如 `tls` 嗅探会写入 `tls_sni`（`1`：ClientHello 包含 SNI；`0`：无 SNI）与 `tls_version`（如 `1.2` / `1.3`），可用于细分 TLS 版本路由。
 
+`tls` 嗅探会在路由规则存在 `attrs.ja4` 提示时写入 `ja4`（TLS ClientHello 的 JA4 指纹），可用于细分客户端指纹路由。
+
+#### `attrs.ja4` 匹配语义（当前实现）
+
+`routing.rules.attrs.ja4` 现在统一按以下规则解析：
+
+1. 如果值是标准 JA4 指纹（形如 `t13d1516h2_8daaf6152771_e5627efa2ab1`），按**指纹精确匹配**。
+2. 如果值不是指纹，则按**标签匹配**处理，默认从 `ja4.db` 查询该标签对应的指纹集合（哈希匹配，不走大范围正则扫描）。
+3. 如果值已经是内部编码引用（`xray.internal.ja4db...`），则按编码内容直接匹配（高级用法）。
+
+说明：
+
+- 标签匹配大小写不敏感（内部会归一化为小写）。
+- `ja4` 匹配不再推荐旧写法 `ja4:tag` / `ext-ja4:file:tag`；直接写标签本身即可。
+- 例如写 `"ja4": "threat:malware"`，即表示“匹配 `ja4.db` 中 `threat:malware` 标签下的全部指纹”。
+
 示例：
 
-- 检测 HTTP GET
-
 ```json
 {
   "type": "field",
   "attrs": {
-    ":method": "GET"
+    "ja4": "t13d1516h2_8daaf6152771_e5627efa2ab1"
   },
   "destination": "direct"
 }
 ```
 
-- 检测 HTTP Path
-
 ```json
 {
   "type": "field",
   "attrs": {
-    ":path": "/test"
+    "ja4": "threat:malware"
   },
-  "destination": "direct"
+  "destination": "block"
 }
 ```
 
-- 检测 Content Type
-
 ```json
 {
   "type": "field",
   "attrs": {
-    "accept": "text/html"
-  },
-  "destination": "direct"
-}
-```
-
-- 检测 TLS 无 SNI
-
-```json
-{
-  "type": "field",
-  "attrs": {
-    "tls_sni": "^0$"
+    "ja4": "ua:family:chromium-597"
   },
   "destination": "proxy"
 }
 ```
 
-- 检测 TLS 有 SNI
-
-```json
-{
-  "type": "field",
-  "attrs": {
-    "tls_sni": "^1$"
-  },
-  "destination": "direct"
-}
-```
-
-- 检测 TLS 1.3
-
-```json
-{
-  "type": "field",
-  "attrs": {
-    "tls_version": "^1\\.3$"
-  },
-  "destination": "direct"
-}
-```
+`routing.rules.attrs` 的完整来源说明与示例（含 TLS/JA4）已迁移到 [流量探测（Sniffing）/ attrs：路由可用的属性](./sniffing.md#sniffing-attrs-section) 页面，建议配合阅读。
 
 > `process`: \[string\]
 

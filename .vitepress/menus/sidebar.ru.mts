@@ -39,10 +39,12 @@ export const sidebar: DefaultTheme.Config["sidebar"] = {
         { text: "Встроенный DNS-сервер", link: "/ru/config/dns.md" },
         { text: "FakeDNS", link: "/ru/config/fakedns.md" },
         { text: "Входящие подключения", link: "/ru/config/inbound.md" },
+        { text: "Sniffing", link: "/ru/config/sniffing.md" },
         {
           text: "Исходящие подключения",
           link: "/ru/config/outbound.md"
         },
+        { text: "Подписка", link: "/ru/config/subscription.md" },
         { text: "Локальные политики", link: "/ru/config/policy.md" },
         { text: "Обратный прокси", link: "/ru/config/reverse.md" },
         { text: "Маршрутизация", link: "/ru/config/routing.md" },
@@ -80,7 +82,6 @@ export const sidebar: DefaultTheme.Config["sidebar"] = {
         },
         { text: "VMess", link: "/ru/config/inbounds/vmess.md" },
         { text: "Wireguard", link: "/ru/config/inbounds/wireguard.md" },
-        { text: "TUN", link: "/ru/config/inbounds/tun.md" }
       ]
     },
     {
@@ -126,6 +127,7 @@ export const sidebar: DefaultTheme.Config["sidebar"] = {
       collapsed: true,
       items: [
         { text: "RAW", link: "/ru/config/transports/raw.md" },
+        { text: "AXPath", link: "/ru/config/transports/axpath.md" },
         {
           text: "XHTTP: За пределами REALITY",
           link: "/ru/config/transports/xhttp.md"

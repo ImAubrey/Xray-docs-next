@@ -113,6 +113,8 @@
 - `http2` 嗅探目前仅识别 HTTP/2 连接前言（h2c）并写入 `alpn`，不会返回域名；域名通常依赖 `tls` 的 SNI 或 HTTP/1.x 的 `Host`；
 - `tls` 会写入 `tls_sni` 属性：`1` 表示 ClientHello 包含 SNI，`0` 表示无 SNI；可用于 `routing.rules.attrs` 匹配（无 SNI 时 `Domain` 为空，不会触发目标地址重置）；
 - `tls` 同时会写入 `tls_version` 属性（如 `1.2` / `1.3`，若为未知格式则会回退到 `0x....`）；
+- `tls` 在路由规则存在 `attrs.ja4` 时会写入 `ja4` 属性（TLS ClientHello JA4 指纹），可用于 `routing.rules.attrs` 的细粒度指纹路由；
+- `attrs.ja4` 触发为被动开关：即使入站 `sniffing.enabled=false`，若当前路由上下文需要 `attrs.ja4`，核心也会被动启用 sniffing 以完成 JA4 匹配；
 - `tls` 嗅探支持 ClientHello 跨多个 TLS record 分片（即使 SNI/ALPN 不在首个 record 中也可识别）；
 - HTTP 嗅探会写入请求头到 `attrs`（可用于 `routing.rules.attrs`）。
 
@@ -142,6 +144,8 @@
 > `enabled`: true | false
 
 是否开启流量探测。
+
+<a id="sniffing-destoverride-routeonly"></a>
 
 > `destOverride`: \["http" | "tls" | "quic" | "dns" | "fakedns"\]
 
@@ -206,3 +210,11 @@ Xray只会嗅探 `destOverride` 中协议的域名用作路由，如果只想进
 ::: tip
 在能保证 **被代理连接能得到正确的 DNS 解析** 时，使用 `routeOnly` 且开启 `destOverride` 的同时，将路由匹配策略 `domainStrategy` 设置为 `AsIs` 即可实现全程无 DNS 解析进行域名及 IP 分流。此时遇到 IP 规则匹配时使用的 IP 为域名原始 IP。
 :::
+
+#### destOverride / routeOnly 运行时行为
+
+- 只有当入站 `sniffing.enabled=true` 时，才会根据 `destOverride` 进行目标地址重置（`DefaultDispatcher.shouldOverride`）。
+- 若 `routeOnly=true`，则嗅探到的域名只会写入 `RouteTarget` 供路由使用，实际出站仍连接原始 IP（`Target` 不变）。
+- DNS 嗅探为特殊情况：即使命中，也只会写入 `RouteTarget`，避免把“DNS 查询域名”当成真实 dial 目标。
+
+相关代码路径与协议细节见 [流量探测（Sniffing）](./sniffing.md)。

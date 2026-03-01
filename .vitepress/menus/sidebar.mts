@@ -27,16 +27,20 @@ export const sidebar: DefaultTheme.Config["sidebar"] = {
         { text: "内置 DNS 服务器", link: "/config/dns.md" },
         { text: "FakeDNS", link: "/config/fakedns.md" },
         { text: "入站代理", link: "/config/inbound.md" },
+        { text: "流量探测（Sniffing）", link: "/config/sniffing.md" },
         { text: "出站代理（Mux、XUDP）", link: "/config/outbound.md" },
+        { text: "订阅", link: "/config/subscription.md" },
         { text: "本地策略", link: "/config/policy.md" },
         { text: "反向代理", link: "/config/reverse.md" },
         { text: "路由", link: "/config/routing.md" },
+        { text: "负载均衡", link: "/config/balancer.md" },
         { text: "统计信息", link: "/config/stats.md" },
         {
           text: "传输方式（uTLS、REALITY）",
           link: "/config/transport.md"
         },
         { text: "Metrics", link: "/config/metrics.md" },
+        { text: "UI 面板", link: "/config/ui.md" },
         { text: "连接观测", link: "/config/observatory.md" }
       ]
     },
@@ -59,7 +63,6 @@ export const sidebar: DefaultTheme.Config["sidebar"] = {
         },
         { text: "VMess", link: "/config/inbounds/vmess.md" },
         { text: "Wireguard", link: "/config/inbounds/wireguard.md" },
-        { text: "TUN", link: "/config/inbounds/tun.md" }
       ]
     },
     {
@@ -93,6 +96,7 @@ export const sidebar: DefaultTheme.Config["sidebar"] = {
       collapsed: true,
       items: [
         { text: "RAW", link: "/config/transports/raw.md" },
+        { text: "AXPath", link: "/config/transports/axpath.md" },
         {
           text: "XHTTP: Beyond REALITY",
           link: "/config/transports/xhttp.md"

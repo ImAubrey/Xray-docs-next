@@ -186,7 +186,9 @@ It also supports pseudo-headers like `:method` and `:path` from h2 for matching 
 
 For non-CONNECT methods of HTTP inbounds, `attrs` can be obtained directly. For other inbounds, sniffing must be enabled to obtain these values for matching.
 
-For example, TLS sniffing writes the `tls_sni` attribute (`1`: ClientHello contains SNI; `0`: no SNI), which can be used to distinguish whether SNI exists.
+`attrs` is a routing rule condition (`routing.rules.attrs`), while many runtime values are produced by sniffing/dispatcher.
+
+For example, TLS sniffing writes `tls_sni` (`1`: ClientHello contains SNI; `0`: no SNI), `tls_version` (e.g. `1.2` / `1.3`), and `ja4` (JA4 fingerprint from TLS ClientHello).
 
 Example:
 
@@ -195,6 +197,15 @@ Example:
 - Detect Content Type: `{"accept": "text/html"}`
 - Detect TLS without SNI: `{"tls_sni": "^0$"}`
 - Detect TLS with SNI: `{"tls_sni": "^1$"}`
+- Detect TLS 1.3: `{"tls_version": "^1\\.3$"}`
+- Match JA4 directly (regex): `{"ja4": "^t13d1517h2_8daaf6152771_b0da82dd1658$"}`
+- Match JA4 by exact fingerprint: `{"ja4": "t13d1517h2_8daaf6152771_b0da82dd1658"}`
+- Match JA4 by tag from default `ja4.db` (recommended): `{"ja4": "threat:malware"}`
+- Match JA4 by detailed tag: `{"ja4": "ua:family:chromium-597"}`
+
+::: tip
+For non-fingerprint `attrs.ja4` values, Xray treats them as tags in `ja4.db`, loads indexed records during rule build, and matches by in-memory hash lookup (not large regex scans). Tag matching is case-insensitive.
+:::
 
 > `process`: \[string\]
 
