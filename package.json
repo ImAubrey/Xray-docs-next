@@ -2,7 +2,7 @@
   "packageManager": "pnpm@10.26.2",
   "devDependencies": {
     "medium-zoom": "^1.1.0",
-    "mermaid": "^11.12.2",
+    "mermaid": "^11.14.0",
     "svg-pan-zoom": "^3.6.2",
     "vitepress": "2.0.0-alpha.15",
     "vitepress-plugin-llms": "^1.10.0",
