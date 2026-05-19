@@ -32,7 +32,7 @@ Sniffing не выполняется всегда; он запускается �
 2. **Route-driven sniffing (только распознавание протокола)**
    - Даже если `sniffing.enabled=false`, ядро может выполнить sniffing, чтобы удовлетворить `routing.rules.protocol`.
    - Протоколы, для которых сейчас поддерживается route-driven sniffing:
-     `wireguard` / `mtproto` / `zerotier` / `ech` / `rdp` / `mqtt` / `ntp` / `postgres` / `ikev2` / `dtls` / `trojan`
+     `wireguard` / `mtproto` / `zerotier` / `ech` / `dot` / `rdp` / `mqtt` / `ntp` / `postgres` / `ikev2` / `dtls` / `trojan`
    - Код: `DefaultDispatcher.shouldEnableProtocolSniffing` → `Router.ShouldSniffProtocolForContext`
      (`app/dispatcher/default_sniffing.go`, `app/router/router.go`)
 
@@ -48,6 +48,15 @@ Sniffing не выполняется всегда; он запускается �
 Trojan sniffing является route-driven: он включается только когда правила маршрутизации требуют `protocol: "trojan"` (проверяется для текущего routing context).
 
 Trojan sniffing основан на консервативной эвристике TLS ClientHello и не извлекает домен. Ядро объединяет результат Trojan с TLS-результатом (CompositeResult), чтобы доменная маршрутизация / переопределение назначения продолжали работать.
+
+### Особое Включение: DoT
+
+DoT sniffing выполняется в TLS-only ветке и возвращает `Protocol=dot` только при выполнении одного из условий:
+
+- ALPN равен `dot`/`dns`, или
+- порт источника/назначения равен `853`.
+
+DoT является protocol-only распознаванием (`Domain=""`), поэтому используется для классификации/маршрутизации, а не для destination override.
 
 ### metadataOnly
 
@@ -108,7 +117,7 @@ Sniffers возвращают `SniffResult` (`app/dispatcher/sniffer.go`):
 
 - **Можно извлечь домен**: `http` (`http1`), `tls`, `quic`, `dns`, `fakedns`
 - **Только распознавание протокола** (для `routing.rules.protocol`):
-  `http2`, `ech`, `wireguard`, `mtproto`, `zerotier`, `rdp`, `mqtt`, `ntp`, `postgres` (`postgres+ssl` / `postgres+gssenc` / `postgres+cancel`),
+  `http2`, `ech`, `dot`, `wireguard`, `mtproto`, `zerotier`, `rdp`, `mqtt`, `ntp`, `postgres` (`postgres+ssl` / `postgres+gssenc` / `postgres+cancel`),
   `ikev2`, `dtls`, `bittorrent` (включая uTP), `stun` / `turn`, `socks` (`socks4` / `socks5`), `ssh`, `trojan`
 
 > Для `dns` / `ech` и route-driven протоколов есть дополнительные условия включения; см. “Когда Sniffing Запускается”.
@@ -150,6 +159,20 @@ Sniffers возвращают `SniffResult` (`app/dispatcher/sniffer.go`):
 - attrs:
   - dispatcher пишет `attrs["alpn"]` (если не пуст)
   - dispatcher пишет `attrs["tls_sni"]` (`1`/`0`)
+
+### DoT (DNS over TLS)
+
+- Вход: `app/dispatcher/sniffer.go` → `sniffDOT`
+- Сеть: TCP (TLS-only ветка)
+- Распознавание:
+  - сначала парсится TLS ClientHello (`SniffTLSWithJA4`)
+  - затем проверяются признаки DoT:
+    - ALPN = `dot` или `dns`, либо
+    - порт источника/назначения = `853`
+- Выход:
+  - `Protocol=dot`
+  - `Domain=""`
+  - при наличии передаются TLS-поля (`ALPN`, `TLSVersion`, `JA4`)
 
 ### QUIC
 

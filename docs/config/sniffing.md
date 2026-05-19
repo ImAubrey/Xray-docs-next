@@ -142,7 +142,7 @@ flowchart LR
 
 ```
 
-说明：`opt` 表示该 sniffer 由上下文条件启用（例如 DNS/ECH/MTProto）。后处理分支是并列条件判断，不是串行依赖链。ALPN 仅在 `http/tls/ech/quic` 进入。`T-xx/U-xx` 仅为映射编号，不代表执行顺序（实际为并发探测）。
+说明：`opt` 表示该 sniffer 由上下文条件启用（例如 DNS/ECH/MTProto）。后处理分支是并列条件判断，不是串行依赖链。ALPN 仅在 `http/tls/dot/ech/quic` 进入。`T-xx/U-xx` 仅为映射编号，不代表执行顺序（实际为并发探测）。
 
 ## 2. 启用条件（结构化）
 
@@ -157,14 +157,14 @@ flowchart LR
 
 当前路由驱动支持协议：
 
-- `wireguard` / `mtproto` / `zerotier` / `ech` / `rdp` / `mqtt` / `ntp` / `postgres` / `ikev2` / `dtls`
+- `wireguard` / `mtproto` / `zerotier` / `ech` / `dot` / `rdp` / `mqtt` / `ntp` / `postgres` / `ikev2` / `dtls` / `trojan`
 
 ## 3. 分支与 Sniffer 清单
 
 | 分支 | 已注册协议 |
 | --- | --- |
 | TCP 常规 | `http` `socks4` `socks5` `ssh` `rdp` `mqtt` `postgres` `bittorrent` `stun` |
-| TCP TLS-only | `tls`（始终） `trojan`（始终） `ech`（路由需要时） |
+| TCP TLS-only | `tls`（始终） `dot`（始终，命中看 ALPN/853） `trojan`（始终） `ech`（路由需要时） |
 | UDP | `zerotier` `wireguard` `ntp` `ikev2` `dtls` `quic` `stun` `utp` |
 | Metadata | `fakedns`（可用时） |
 
@@ -239,6 +239,7 @@ flowchart LR
 | --- | --- | --- | --- | --- | --- | --- |
 | <span style="white-space: nowrap; display: inline-block; min-width: 7em;"><code>M-01</code></span> | `fakedns` | metadata | ✅ | ❌ | `domain` | FakeDNS 引擎可用 |
 | <span style="white-space: nowrap; display: inline-block; min-width: 7em;"><code>T-01</code></span> | `tls` | TCP (tlsOnly) | ✅（有 SNI 时） | ✅ | `domain` `alpn` `tls_sni` `tls_version` `ja4` `ja4_tag` | 无 |
+| <span style="white-space: nowrap; display: inline-block; min-width: 7em;"><code>T-01a</code></span> | `dot` | TCP (tlsOnly) | ❌ | ✅ | `alpn` `tls_version` `ja4` `ja4_tag` | ALPN=`dot/dns` 或 853 端口 |
 | <span style="white-space: nowrap; display: inline-block; min-width: 7em;"><code>T-02</code></span> | `http1` / `http2` | TCP | `http1` ✅ / `http2` ❌ | ✅ | `alpn`；`http1` 另含 `domain` `:method` `:path` `headers` | 无 |
 | <span style="white-space: nowrap; display: inline-block; min-width: 7em;"><code>T-03</code></span> | `socks4` | TCP | ❌ | ❌ | - | 无 |
 | <span style="white-space: nowrap; display: inline-block; min-width: 7em;"><code>T-04</code></span> | `socks5` | TCP | ❌ | ❌ | - | 无 |
@@ -324,6 +325,20 @@ flowchart LR
   "type": "field",
   "protocol": ["tls"],
   "outboundTag": "tls-out"
+}
+```
+
+#### `dot`
+
+- 用途：匹配 DNS over TLS（DoT）
+- 说明：`dot` 只用于协议选路，不产出 `domain`，不用于 `destOverride`
+- 规则：
+
+```json
+{
+  "type": "field",
+  "protocol": ["dot"],
+  "outboundTag": "dot-out"
 }
 ```
 

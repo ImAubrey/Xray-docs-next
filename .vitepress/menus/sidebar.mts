@@ -33,6 +33,7 @@ export const sidebar: DefaultTheme.Config["sidebar"] = {
         { text: "本地策略", link: "/config/policy.md" },
         { text: "反向代理", link: "/config/reverse.md" },
         { text: "路由", link: "/config/routing.md" },
+        { text: "Firewall", link: "/config/firewall.md" },
         { text: "负载均衡", link: "/config/balancer.md" },
         { text: "统计信息", link: "/config/stats.md" },
         {

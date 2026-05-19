@@ -273,6 +273,20 @@ UI 控制台通过 `controller-ui` 调用这些接口，详见 [UI 面板](./ui.
 - `POST /connections/close`：关闭连接  
   请求体：`{ "ids": [1,2,3] }`  
   返回：`{ "requested": 3, "closed": [1,2], "failed": [3] }`
+- `GET /connections/counters`：读取连接计数器  
+  常用示例：
+  - `/connections/counters?type=srcIp&mode=active`
+  - `/connections/counters?type=srcIp&mode=new&windowSeconds=30`
+  - `/connections/counters?type=srcDstIp&mode=active&sourceIP=192.168.1.10&destinationIP=1.1.1.1`
+
+`/connections/counters` 查询参数：
+
+- `type`：`srcIp` / `dstIp` / `srcDstIp`
+- `mode`：`active` / `new`
+- `windowSeconds`：当 `mode=new` 时必填
+- `sourceIP`：可选，按来源 IP 过滤或直接查询单项计数
+- `destinationIP`：可选，按目标 IP 过滤或直接查询单项计数
+- `limit`：可选，限制返回的计数器条数
 
 连接元数据字段：
 
@@ -305,6 +319,9 @@ UI 控制台通过 `controller-ui` 调用这些接口，详见 [UI 面板](./ui.
 - `GET /config/routing`：读取 routing 配置  
 - `POST /config/routing`：写入 routing 配置（支持 `destination` 合并与兼容字段）  
   请求体可为 `{ "routing": { ... } }` 或直接传 routing 对象
+- `GET /config/firewall`：读取 firewall 配置
+- `POST /config/firewall`：写入 firewall 配置  
+  请求体可为 `{ "firewall": { ... } }` 或直接传 firewall 对象
 - `GET /config/outbounds`：读取 outbounds 配置
 - `POST /config/outbounds`：覆盖 outbounds 配置（仅接受 `outbounds` 数组）
 - `GET /config/subscription`：读取 subscription 配置

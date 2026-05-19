@@ -20,6 +20,7 @@ Xray 支持多种配置文件格式：
   "api": {},
   "dns": {},
   "routing": {},
+  "firewall": {},
   "policy": {},
   "inbounds": [],
   "outbounds": [],
@@ -89,6 +90,10 @@ Xray 支持多种配置文件格式：
 > routing: [RoutingObject](./routing.md)
 
 路由功能。可以设置规则分流数据从不同的 outbound 发出.
+
+> firewall: [FirewallObject](./firewall.md)
+
+本地防火墙。语法接近 `routing.rules`，在路由完成后执行，可按实时连接数、新建连接数或双向流特征中断连接。
 
 > policy: [PolicyObject](./policy.md)
 

@@ -61,7 +61,7 @@ flowchart TD
 Current `NewSniffer(ctx)` content branches (`app/dispatcher/sniffer.go`):
 
 - TCP regular branch: `http`, `socks4`, `socks5`, `ssh`, `rdp`, `mqtt`, `postgres`, `bittorrent`, `stun`
-- TCP TLS-only branch: `tls` (always), `ech` (only when routing asks for it)
+- TCP TLS-only branch: `tls` (always), `dot` (always, matched by ALPN/port), `trojan` (always), `ech` (only when routing asks for it)
 - UDP branch: `zerotier`, `wireguard`, `ntp`, `ikev2`, `dtls`, `quic`, `stun`, `utp`
 - Optional additions:
   - `dns` (TCP/UDP): only when `sniffing.enabled=true` and routing needs `protocol:"dns"`
@@ -78,16 +78,20 @@ Sniffing is not unconditional; it is triggered by two kinds of conditions:
 2. **Route-driven sniffing (protocol-only)**
    - Even when `sniffing.enabled=false`, the core may sniff in order to satisfy `routing.rules.protocol`.
    - Protocols currently supporting route-driven sniffing:
-     `wireguard` / `mtproto` / `zerotier` / `ech` / `rdp` / `mqtt` / `ntp` / `postgres` / `ikev2` / `dtls`
+     `wireguard` / `mtproto` / `zerotier` / `ech` / `dot` / `rdp` / `mqtt` / `ntp` / `postgres` / `ikev2` / `dtls` / `trojan`
    - Code: `DefaultDispatcher.shouldEnableProtocolSniffing` → `Router.ShouldSniffProtocolForContext`
      (`app/dispatcher/default_sniffing.go`, `app/router/router.go`)
 
-### Special Gating: DNS / ECH
+### Special Gating: DNS / ECH / DoT
 
 - `dns`: DNS sniffers are only added when all of the following are true (`app/dispatcher/sniffer.go`)
   - Inbound `sniffing.enabled=true`
   - Routing rules require `protocol: "dns"` (evaluated for the current routing context)
 - `ech`: ECH sniffing is only enabled when routing rules require `protocol: "ech"`; it is part of route-driven sniffing.
+- `dot`: DoT sniffer is registered in TLS-only branch and returns `Protocol=dot` only when:
+  - TLS ALPN is `dot`/`dns`, or
+  - source/target port is `853`.
+  - It is protocol-only (`Domain=""`), so it is for routing classification and not destination override.
 
 ### metadataOnly
 
@@ -151,8 +155,8 @@ Grouped by whether they can extract a domain:
 
 - **Domain extractable**: `http` (`http1`), `tls`, `quic`, `dns`, `fakedns`
 - **Protocol-only identification** (for `routing.rules.protocol`):
-  `http2`, `ech`, `wireguard`, `mtproto`, `zerotier`, `rdp`, `mqtt`, `ntp`, `postgres` (`postgres+ssl` / `postgres+gssenc` / `postgres+cancel`),
-  `ikev2`, `dtls`, `bittorrent` (includes uTP), `stun` / `turn`, `socks` (`socks4` / `socks5`), `ssh`
+  `http2`, `ech`, `dot`, `wireguard`, `mtproto`, `zerotier`, `rdp`, `mqtt`, `ntp`, `postgres` (`postgres+ssl` / `postgres+gssenc` / `postgres+cancel`),
+  `ikev2`, `dtls`, `bittorrent` (includes uTP), `stun` / `turn`, `socks` (`socks4` / `socks5`), `ssh`, `trojan`
 
 > `dns` / `ech` / route-driven protocols have extra enablement conditions; see “When Sniffing Runs”.
 
@@ -193,6 +197,20 @@ Below are the entry points, enablement, and detection logic per protocol. Paths 
 - attrs:
   - dispatcher writes `attrs["alpn"]` (if non-empty)
   - dispatcher writes `attrs["tls_sni"]` (`1`/`0`)
+
+### DoT (DNS over TLS)
+
+- Entry: `app/dispatcher/sniffer.go` → `sniffDOT`
+- Network: TCP (TLS-only branch)
+- Detection:
+  - parse TLS ClientHello (`SniffTLSWithJA4`)
+  - match DoT hint:
+    - ALPN is `dot` or `dns`, or
+    - source/target port is `853`
+- Output:
+  - `Protocol=dot`
+  - `Domain=""` (no destination override source)
+  - carries TLS-derived fields when available (`ALPN`, `TLSVersion`, `JA4`)
 
 ### QUIC
 
@@ -393,5 +411,15 @@ Below are the entry points, enablement, and detection logic per protocol. Paths 
 
 ### Trojan
 
-- `SniffTrojan` still exists in `common/protocol/trojan/sniff.go`.
-- However, current dispatcher `NewSniffer(ctx)` does not register Trojan into the active sniffer list, so `Protocol=trojan` is not produced by default sniffing flow.
+- Entry:
+  - `common/protocol/trojan/sniff.go` → `SniffTrojan`
+  - registered by dispatcher TLS-only branch (`app/dispatcher/sniffer.go`)
+- Network: TCP (TLS-only branch)
+- Detection (conservative):
+  - TLS ClientHello with SNI
+  - no ALPN
+  - no GREASE
+  - cipher suites count in [10, 20]
+- Output:
+  - `Protocol=trojan`
+  - `Domain` is not extracted by Trojan directly (domain routing still relies on TLS domain side in composite result when present)
