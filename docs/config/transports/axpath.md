@@ -3,7 +3,7 @@
 AXPath 是一种基于多条并行 TCP 子连接（subflow）的传输层。它把一个逻辑连接在用户态切分为不超过 `chunkSize` 的数据段（segment），并用连接级 Data Sequence Number（DSN，字节偏移）标记；发送端把 segment 条带化到 `subflows` 条 TCP 子连接上发送；接收端按 DSN 重排并拼接回连续字节流。
 
 当前实现的组件关系、建连/重连时序、发送与接收状态机、资源边界和失败行为见仓库内
-[`docs/AXPATH_ARCHITECTURE.md`](https://github.com/ImAubrey/acore/blob/main/docs/AXPATH_ARCHITECTURE.md)。
+[`docs/AXPATH_ARCHITECTURE.md`](https://github.com/ImAubrey/acore/blob/366c7404e4f7786a9fba638a34913d664abe84a7/docs/AXPATH_ARCHITECTURE.md)。
 
 - 调度：单一调度器按字节加权公平地选择路径，并以约 256 KiB 的短 burst 保持批处理效率；每条 subflow 仍由独立 writer 并行发送。
 - 修复：各 subflow 的 TCP 负责正常可靠传输。SACK 明确证明后续字节已先到且路径 RTT 偏斜保护期结束后，AXPath 最多进行一次推测性跨路径修复；不会运行第二套全窗口 RTO 重传。
