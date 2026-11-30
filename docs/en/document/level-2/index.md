@@ -4,7 +4,7 @@
 
 [Server-side three-component design](./three-stage-relay.md)
 
-Configure Inbound, Distributor, and Landing separately, verify a connection, and follow the code path.
+Use XBoard Admin to configure Inbound, Distributor, and Landing, choose link encryption, and verify deployment.
 
 [Introduction to Transparent Proxy](/en/document/level-2/transparent_proxy/transparent_proxy) by <img src="https://avatars2.githubusercontent.com/u/57820613?s=32" width="32" height="32" alt="a"/> [@kirin](https://github.com/kirin10000)
 

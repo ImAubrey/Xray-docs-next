@@ -4,7 +4,7 @@
 
 [服务端三端分离设计](./three-stage-relay.md)
 
-独立配置入口端、分发端和落地端，验证链路并了解代码流程。
+在 XBoard Admin 配置入口端、分发端和落地端，选择链路加密并核对下发结果。
 
 [透明代理入门](/document/level-2/transparent_proxy/transparent_proxy) by <img src="https://avatars2.githubusercontent.com/u/57820613?s=32" width="32" height="32" alt="a"/> [@kirin](https://github.com/kirin10000)
 

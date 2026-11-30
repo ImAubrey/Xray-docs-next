@@ -4,7 +4,7 @@
 
 [Серверная архитектура из трёх отдельных компонентов](./three-stage-relay.md)
 
-Отдельная настройка входного узла, распределителя и выходного узла, проверка соединения и описание пути в коде.
+Настройка входного узла, распределителя, выхода и шифрования каналов в XBoard Admin с проверкой применения.
 
 [Введение в прозрачное проксирование](/ru/document/level-2/transparent_proxy/transparent_proxy) от <img src="https://avatars2.githubusercontent.com/u/57820613?s=32" width="32" height="32" alt="a"/> [@kirin](https://github.com/kirin10000)
 
