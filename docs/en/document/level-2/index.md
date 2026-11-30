@@ -2,9 +2,9 @@
 
 **This section collects advanced Acore usage notes. If you are already familiar with the basics of Acore, the material here will help you get more out of it.**
 
-[Three-stage relay configuration](./three-stage-relay.md)
+[Server-side three-component design](./three-stage-relay.md)
 
-Configure Inbound, Distributor, and Outbound, then follow the code path and XBoard integration.
+Configure Inbound, Distributor, and Landing separately, verify a connection, and follow the code path.
 
 [Introduction to Transparent Proxy](/en/document/level-2/transparent_proxy/transparent_proxy) by <img src="https://avatars2.githubusercontent.com/u/57820613?s=32" width="32" height="32" alt="a"/> [@kirin](https://github.com/kirin10000)
 

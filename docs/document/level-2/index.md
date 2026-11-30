@@ -2,9 +2,9 @@
 
 **这个章节包含进阶级的 Acore 使用经验分享。如果您已经熟悉 Acore 的基本用法，这里的内容可以帮助您更充分地利用它。**
 
-[三段中继配置指南](./three-stage-relay.md)
+[服务端三端分离设计](./three-stage-relay.md)
 
-配置入口、分发和落地，查看配置校验、XBoard 接入和中继代码路径。
+独立配置入口端、分发端和落地端，验证链路并了解代码流程。
 
 [透明代理入门](/document/level-2/transparent_proxy/transparent_proxy) by <img src="https://avatars2.githubusercontent.com/u/57820613?s=32" width="32" height="32" alt="a"/> [@kirin](https://github.com/kirin10000)
 

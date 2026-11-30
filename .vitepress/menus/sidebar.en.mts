@@ -232,7 +232,7 @@ export const sidebar: DefaultTheme.Config["sidebar"] = {
       link: "/en/document/level-2/",
       collapsed: true,
       items: [
-        { text: "Three-stage relay", link: "/en/document/level-2/three-stage-relay.md" },
+        { text: "Three-component server design", link: "/en/document/level-2/three-stage-relay.md" },
         {
           text: "Transparent Proxy Basics",
           link: "/en/document/level-2/transparent_proxy/transparent_proxy.md"
