@@ -3,15 +3,17 @@
 A transport protocol based on gRPC.
 
 It is based on the HTTP/2 protocol and, theoretically, can be relayed through other servers that support HTTP/2 (such as Nginx).
-gRPC (HTTP/2) has built-in multiplexing. It is not recommended to enable mux.cool when using gRPC and HTTP/2.
+gRPC (HTTP/2) has built-in multiplexing. It is not recommended to enable Mux.Cool when using gRPC.
+
+`security` can be `none`, `tls`, or `reality`. When TLS is used and `tlsSettings.alpn` is not set, the server offers only the ALPN `h2`.
 
 ::: danger
-**It is recommended to switch to [XHTTP](https://github.com/XTLS/Xray-core/discussions/4113). Its advantages over gRPC are noted in the STREAM-UP/ONE section.**
+**It is recommended to switch to [XHTTP](/en/config/transports/xhttp.md).** When gRPC is used, Acore prints a deprecation warning while loading the configuration and recommends migrating to XHTTP stream-up (HTTP/2).
 :::
 
 ::: warning ⚠⚠⚠
 
-- gRPC does not support specifying Host. Please fill in the **correct domain name** in the outbound proxy address, or fill in `ServerName` in `(x)tlsSettings`, otherwise the connection will fail.
+- The gRPC `:authority` is taken from `authority`, then `tlsSettings.serverName`, then the domain name in the outbound address (the outbound address is not used with REALITY). When going through a CDN or a reverse proxy that routes by domain name, make sure at least one of them is the **correct domain name**.
 - gRPC does not support falling back to other services.
 - gRPC services are at risk of active probing. It is recommended to use reverse proxy tools such as Caddy or Nginx to split traffic via Path prefix.
   :::
@@ -20,16 +22,16 @@ gRPC (HTTP/2) has built-in multiplexing. It is not recommended to enable mux.coo
 If you use reverse proxies like Caddy or Nginx, please note the following:
 
 - Ensure the reverse proxy server has enabled HTTP/2.
-- Use HTTP/2 or h2c (Caddy), grpc_pass (Nginx) to connect to Xray.
+- Use HTTP/2 or h2c (Caddy), grpc_pass (Nginx) to connect to Acore.
 - The Path for normal mode is `/${serviceName}/Tun`, and for Multi mode is `/${serviceName}/TunMulti`.
-- If you need to receive the client IP, you can pass the client IP by having Caddy / Nginx send the `X-Real-IP` header.
+- If you need to receive the client IP, have Caddy / Nginx send `X-Forwarded-For` in the metadata and configure [`sockopt.trustedXForwardedFor`](/en/config/transport.md#sockoptobject) on the inbound: Acore uses the first address in `X-Forwarded-For` only when the request carries one of the headers listed there; otherwise it ignores the header and logs it.
   :::
 
 ::: tip
 If you are using fallback, please note the following:
 
 - Falling back to gRPC is not recommended due to the risk of active probing.
-- Please ensure `h2` is in the first position in (x)tlsSettings.alpn, otherwise gRPC (HTTP/2) may fail to complete the TLS handshake.
+- Please ensure `h2` is in the first position in `tlsSettings.alpn`, otherwise gRPC (HTTP/2) may fail to complete the TLS handshake.
 - gRPC cannot be split by Path.
   :::
 
@@ -52,7 +54,7 @@ If you are using fallback, please note the following:
 
 > `authority`: string
 
-A string. Can be used as Host to achieve some other purposes.
+Client only. Sent as the HTTP/2 `:authority` (equivalent to Host), taking precedence over `tlsSettings.serverName` and the outbound address. The server does not check this value.
 
 > `serviceName`: string
 
@@ -79,7 +81,7 @@ Set the User-Agent for gRPC. This may prevent some CDNs from blocking gRPC traff
 This is an **experimental** option. It may not be kept long-term and cross-version compatibility is not guaranteed. This mode can bring about a 20% performance improvement in **test environments**, but actual results vary depending on transfer rates.
 
 ::: tip
-**Only** needs to be configured on **outbound** (**client**).
+**Only** needs to be configured on **outbound** (**client**). The server accepts both modes.
 :::
 
 > `idle_timeout`: number
@@ -90,7 +92,7 @@ Unit: seconds. When there is no data transmission during this period, a health c
 If you are not using reverse proxy tools like Caddy or Nginx (**usually not**), and set this below `60`, the server might send unexpected h2 GOAWAY frames to close existing connections.
 :::
 
-Health checks are **disabled** by default.
+Health checks are **disabled** by default: they stay disabled when `idle_timeout` and `health_check_timeout` are both `0` and `permit_without_stream` is `false`. When the server sets `idle_timeout` or `health_check_timeout`, it also sends keepalive pings to the client with the same parameters.
 
 ::: tip
 **Only** needs to be configured on **outbound** (**client**).

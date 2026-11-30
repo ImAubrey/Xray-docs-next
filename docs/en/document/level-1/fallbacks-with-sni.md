@@ -1,12 +1,12 @@
 # Camouflage and Routing by Domain via SNI Fallback
 
-VLESS is a lightweight protocol. Like Trojan, it does not perform complex encryption and obfuscation on traffic. Instead, it "hides in plain sight" by using the TLS protocol for encryption, blending in with other HTTPS traffic to pass in and out of the firewall. To better camouflage against active probing, the **Fallbacks** feature was introduced alongside VLESS. This tutorial will demonstrate how to use the fallback function of the VLESS inbound protocol in Xray, combined with Nginx or Caddy, to achieve routing based on domain names while ensuring complete camouflage.
+VLESS is a lightweight protocol. Like Trojan, it does not perform complex encryption and obfuscation on traffic. Instead, it "hides in plain sight" by using the TLS protocol for encryption, blending in with other HTTPS traffic to pass in and out of the firewall. To better camouflage against active probing, the **Fallbacks** feature was introduced alongside VLESS. This tutorial will demonstrate how to use the fallback function of the VLESS inbound protocol in Acore, combined with Nginx or Caddy, to achieve routing based on domain names while ensuring complete camouflage.
 
 ## Scenarios
 
-Due to XTLS, Xray needs to listen on port 443. If a website was previously running on the server, it would no longer be able to run, or would have to run on a different port, which is obviously unreasonable. There are three solutions to this problem:
+When XTLS Vision (`xtls-rprx-vision`) is used, TLS must be handled by Acore itself, so Acore needs to listen on port 443 directly. If a website was previously running on the server, it would no longer be able to run, or would have to run on a different port, which is obviously unreasonable. There are three solutions to this problem:
 
-- **Xray listens on other common ports (e.g., 22, 3389, 8443)**
+- **Acore listens on other common ports (e.g., 22, 3389, 8443)**
 
   This solution is the simplest, but not perfect.
 
@@ -14,7 +14,7 @@ Due to XTLS, Xray needs to listen on port 443. If a website was previously runni
 
   This solution is relatively complex and requires a certain understanding of Nginx or HAProxy, so it will not be explained in detail here.
 
-- **Xray listens on port 443 and uses the Fallbacks function for SNI routing to fallback website traffic to Nginx or Caddy**
+- **Acore listens on port 443 and uses the Fallbacks function for SNI routing to fallback website traffic to Nginx or Caddy**
 
   This solution is of moderate difficulty and is the method this tutorial intends to demonstrate.
 
@@ -34,9 +34,9 @@ The principle of SNI is simple: it solves this problem by having the client send
 
 ## The Logic
 
-![Xray Fallback Flow](./fallbacks-with-sni-resources/xray-fallbacks.svg)
+![Acore Fallback Flow](./fallbacks-with-sni-resources/xray-fallbacks.svg)
 
-After receiving traffic on port 443, Xray decrypts the TLS. If the first packet length is < 18, the protocol version is invalid, or authentication fails, the traffic is forwarded to the address specified in `dest` by matching `name`, `path`, and `alpn`.
+After receiving traffic on port 443, Acore decrypts the TLS. If the first packet length is < 18, the protocol version is invalid, or authentication fails, the traffic is forwarded to the address specified in `dest` by matching `name`, `path`, and `alpn`. `name` matches the SNI in the TLS handshake (if no `name` is exactly the same, the longest `name` contained in the SNI is used; if none matches, the fallback without a `name` is used), `alpn` matches the TLS ALPN negotiation result, and `path` matches the path of the HTTP request in the first packet.
 
 ## Add DNS Records
 
@@ -64,11 +64,11 @@ The following operations need to be performed as the root user; using sudo may c
 curl https://get.acme.sh | sh # Install acme.sh
 export CF_Token="sdfsdfsdfljlbjkljlkjsdfoiwje" # Set API Token variable
 acme.sh --issue -d example.com -d *.example.com --dns dns_cf # Apply for certificate using DNS-01 validation
-mkdir /etc/ssl/xray # Create directory for certificates
-acme.sh --install-cert -d example.com --fullchain-file /etc/ssl/xray/cert.pem --key-file /etc/ssl/xray/privkey.key --reloadcmd "chown nobody:nogroup -R /etc/ssl/xray && systemctl restart xray" # Install certificate to the specified directory and set the command to run after auto-renewal
+mkdir /etc/ssl/acore_cert # Create directory for certificates
+acme.sh --install-cert -d example.com --fullchain-file /etc/ssl/acore_cert/cert.pem --key-file /etc/ssl/acore_cert/privkey.key --reloadcmd "chown nobody:nogroup -R /etc/ssl/acore_cert && systemctl restart acore" # Install certificate to the specified directory and set the command to run after auto-renewal
 ```
 
-## Xray Configuration
+## Acore Configuration
 
 ```json
 {
@@ -117,14 +117,14 @@ acme.sh --install-cert -d example.com --fullchain-file /etc/ssl/xray/cert.pem --
         ]
       },
       "streamSettings": {
-        "network": "tcp",
+        "network": "raw",
         "security": "tls",
         "tlsSettings": {
           "alpn": ["h2", "http/1.1"],
           "certificates": [
             {
-              "certificateFile": "/etc/ssl/xray/cert.pem",
-              "keyFile": "/etc/ssl/xray/privkey.key"
+              "certificateFile": "/etc/ssl/acore_cert/cert.pem",
+              "keyFile": "/etc/ssl/acore_cert/privkey.key"
             }
           ]
         }
@@ -172,7 +172,7 @@ The above configuration is for Nginx. Here are some details to note:
 
   Here, we use Proxy Protocol to let the fallback target acquire the client's real IP.
 
-  Additionally, when `"acceptProxyProtocol": true` exists in an Xray inbound configuration, ReadV will be disabled.
+  Additionally, connections on an inbound with `"acceptProxyProtocol": true` enabled do not use the ReadV read optimization (see the environment variable `acore.buf.readv`).
 
 - **About HTTP/2**
 
@@ -214,7 +214,7 @@ Nginx will be installed via the official repository.
 
 ```bash
 sudo apt install curl gnupg2 ca-certificates lsb-release
-echo "deb [arch=amd64] [http://nginx.org/packages/ubuntu](http://nginx.org/packages/ubuntu) `lsb_release -cs` nginx" \
+echo "deb [arch=amd64] http://nginx.org/packages/ubuntu `lsb_release -cs` nginx" \
     | sudo tee /etc/apt/sources.list.d/nginx.list
 curl -fsSL https://nginx.org/keys/nginx_signing.key | sudo apt-key add -
 sudo apt update

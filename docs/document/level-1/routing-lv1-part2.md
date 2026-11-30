@@ -1,6 +1,6 @@
 # 路由 (routing) 功能简析（下）
 
-欢迎继续学习 `Xray` 的【路由】功能！
+欢迎继续学习 `Acore` 的【路由】功能！
 
 在 [《路由 (routing) 功能简析（上）》](./routing-lv1-part1.md) 中，我们已经对【路由】功能的工作逻辑有了清晰的理解，也基于 `geosite.dat` 文件做了简单的域名分流配置。
 
@@ -44,9 +44,9 @@
 
 1. 如果需要匹配某个子域名，如 `a-name.yourdomain.com`，我们使用 `full: "a-name.yourdomain.com"`
 2. 前面的 `问题1` 和 `问题2`，就可以通过给 `proxy.yourdomain.com` 指定 `[proxy-out-vless]` 出站，给 `direct.yourdomain.com` 指定 `[direct-out]` 出站来解决
-3. 如果需要匹配 `yourdomain.com` 的所有子域名，我们使用 `domain: "yourdomain.com"` 实现
+3. 如果需要匹配 `yourdomain.com` 本身及其所有子域名，我们使用 `domain:yourdomain.com` 实现
 4. 上述两个可以成为两个独立的路由规则，达到某些子域名直连，其他子域名代理的配置
-5. 另外，`[domain]` 还支持正则表达式等匹配方式。详情请参考 [《基础配置模块 - 路由》文档](../../config/routing.md)
+5. 另外，`[domain]` 还支持 `keyword:`（子串）、`regexp:`（正则表达式）等匹配方式。注意：不带任何前缀的字符串按子串匹配，`"yourdomain.com"` 也会匹配 `yourdomain.com.example.net` 这样的域名。详情请参考 [《基础配置模块 - 路由》文档](../../config/routing.md)
 
 上述配置如下：
 
@@ -58,17 +58,17 @@
       // 指定子域名直连
       {
         "domain": ["full:direct.yourdomain.com"],
-        "outboundTag": "direct-out"
+        "destination": "direct-out"
       },
       // 指定子域名转发VPS
       {
         "domain": ["full:proxy.yourdomain.com"],
-        "outboundTag": "proxy-out-vless"
+        "destination": "proxy-out-vless"
       },
       // 指定泛域名转发VPS
       {
-        "domain": ["yourdomain.com"],
-        "outboundTag": "proxy-out-vless"
+        "domain": ["domain:yourdomain.com"],
+        "destination": "proxy-out-vless"
       }
     ]
   }
@@ -81,7 +81,7 @@
 
 1. 解决前面的 `[问题3], [问题4]`，我们使用 `geoip:private` 类别来指定 `[direct-out]`
 2. 解决前面的 `[问题7]`，我们使用 `geoip:cn` 类别来指定 `[direct-out]`
-3. 解决前面的 `[问题8]`，由于 `geoip` 中没有【非中国 IP】这个分类（因为这等于要收集全世界的 IP 段），所以我们用隐藏规则代替，也就是将 `[proxy-out-vless]` 放在第一个出站
+3. 解决前面的 `[问题8]`，由于 `geoip` 中没有【非中国 IP】这个分类（因为这等于要收集全世界的 IP 段），所以我们用隐藏规则代替，也就是将 `[proxy-out-vless]` 放在第一个出站（路由也支持反选写法 `geoip:!cn` 来匹配“不在 `geoip:cn` 中的 IP”，见 [路由](../../config/routing.md)）
 
 上述配置如下：
 
@@ -93,12 +93,12 @@
       // 本机内部地址、局域网地址直连
       {
         "ip": ["geoip:private"],
-        "outboundTag": "direct-out"
+        "destination": "direct-out"
       },
       // 国内IP集直连
       {
         "ip": ["geoip:cn"],
-        "outboundTag": "direct-out"
+        "destination": "direct-out"
       }
     ]
   }
@@ -122,12 +122,12 @@
       // 指定IP地址直连
       {
         "ip": ["223.5.5.5"],
-        "outboundTag": "direct-out"
+        "destination": "direct-out"
       },
       // 指定IP地址转发VPS
       {
         "ip": ["1.1.1.1"],
-        "outboundTag": "proxy-out-vless"
+        "destination": "proxy-out-vless"
       }
     ]
   }
@@ -139,7 +139,7 @@
 1. 解决前面的 `[问题9]`，我们使用 `"protocol": ["bittorrent"]` 类别来指定 `[direct-out]`
 
 ::: tip
-你需要打开入站代理中的 `sniffing` 才能使用此种方式分流。
+`protocol` 依据的是协议探测的结果。Acore 的协议探测由顶层的全局嗅探 `sniffer` 完成，默认开启，所以不需要在入站里打开 `sniffing` 也能使用此种方式分流；入站的 `sniffing` 只决定是否用嗅探到的域名改写目标（`destOverride`、`routeOnly`）。如果你在 `sniffer` 中关闭了嗅探或排除了 `bittorrent`，这条规则就不会生效。详见 [流量探测](/config/sniffing.md)。
 :::
 
 ```json
@@ -150,7 +150,7 @@
       // 指定 BT 协议直连
       {
         "protocol": ["bittorrent"],
-        "outboundTag": "direct-out"
+        "destination": "direct-out"
       }
     ]
   }
@@ -159,7 +159,7 @@
 
 ### 5.5 基于更多条件的分流
 
-到目前位置，我们仍然只讲了【路由功能】分流能力的冰山一角！因为它还支持很多其他的判断条件！我在此简单罗列如下：
+到目前为止，我们仍然只讲了【路由功能】分流能力的冰山一角！因为它还支持很多其他的判断条件！我在此简单罗列如下：
 
 本文已经讲过的：
 
@@ -170,14 +170,16 @@
 
 本文尚未讲到的：
 
-- `port`
-- `sourcePort`
-- `network`
-- `source`
-- `user`
-- `attrs`
+- `port`、`network`
+- `sourceIP`（别名 `source`）、`sourcePort`
+- `localIP`、`localPort`
+- `user`、`vlessRoute`
+- `alpn`、`attrs`
+- `ttl`、`hopLimit`、`tcp-first-length`
+- `process`
+- `ruleTag`、`requireRuleTag`（规则标记与链式匹配）
 
-但这些内容实在是过多，全部展开就远远不是 `level-1` 的内容了，所以，需要这些复杂条件的朋友，请仔细阅读 [《基础配置模块 - 路由》文档](../../config/routing.md) 自学哦！有问题就去 TG 群里面问问吧！
+但这些内容实在是过多，全部展开就远远不是 `level-1` 的内容了，所以，需要这些复杂条件的朋友，请仔细阅读 [《基础配置模块 - 路由》文档](../../config/routing.md) 自学哦！发现文档有问题，可以到 [ImAubrey/acore 的 Issues](https://github.com/ImAubrey/acore/issues) 反馈。
 
 ## 6. “霸业初定”：路由规则整体回顾
 
@@ -198,23 +200,23 @@
       // 1.1  广告域名集屏蔽
       {
         "domain": ["geosite:category-ads-all"],
-        "outboundTag": "block"
+        "destination": "block"
       },
       // [2-direct 国内流量直连]
       // 2.1 国内域名集、指定子域名直连
       {
         "domain": ["geosite:cn", "full:direct.yourdomain.com"],
-        "outboundTag": "direct-out"
+        "destination": "direct-out"
       },
       // 2.2 本机内部地址+局域网、国内IP、指定IP直连
       {
         "ip": ["geoip:private", "geoip:cn", "223.5.5.5"],
-        "outboundTag": "direct-out"
+        "destination": "direct-out"
       },
       // 2.3 BT协议流量直连
       {
         "protocol": ["bittorrent"],
-        "outboundTag": "direct-out"
+        "destination": "direct-out"
       },
       // [3-proxy 国外流量转发VPS]
       // 3.1 国外域名集、指定子域名、指定泛域名转发VPS
@@ -222,14 +224,14 @@
         "domain": [
           "geosite:geolocation-!cn",
           "full:proxy.yourdomain.com",
-          "yourdomain.com"
+          "domain:yourdomain.com"
         ],
-        "outboundTag": "proxy-out-vless"
+        "destination": "proxy-out-vless"
       },
       // 3.2 指定IP转发VPS
       {
         "ip": ["1.1.1.1"],
-        "outboundTag": "proxy-out-vless"
+        "destination": "proxy-out-vless"
       }
       // [4-default-routing 第一条出站]
       // 没有匹配到任何规则的流量，默认使用第一条出站处理
@@ -245,7 +247,7 @@
 
     S(APP数据) .-> I[入站]
 
-    subgraph Xray
+    subgraph Acore
     I --> R[路由] -- "geosite:category-ads-all" --> O1[block]
 
     R[路由] -- "geosite:cn" --> O2[direct]
@@ -300,7 +302,7 @@
       {
         "ip": ["223.5.5.5"],
         "domain": ["full:direct.yourdomain.com"],
-        "outboundTag": "direct-out"
+        "destination": "direct-out"
       }
     ]
   }
@@ -313,7 +315,7 @@
 **同一个规则之内，各个依据需要同时成立，才会匹配成功**，逻辑关系是 `和`，而不是 `或`。
 :::
 
-换言之，这条规则的意思是：【当你访问的 `目标 = direct.yourdomain.com`, **并且** 同时还满足 `目标 = 223.5.5.5` 时，`Xray` 才会将流量转发给 `[direct-out]` 直连出站】
+换言之，这条规则的意思是：【当你访问的 `目标 = direct.yourdomain.com`, **并且** 同时还满足 `目标 = 223.5.5.5` 时，`Acore` 才会将流量转发给 `[direct-out]` 直连出站】
 
 很显然，一个目标不可能同时等于两个不同的值，所以这不但是一个永远不可能实现的无效规则，更与原本的目标风马牛不相及。
 
@@ -328,11 +330,11 @@
     "rules": [
       {
         "ip": ["223.5.5.5"],
-        "outboundTag": "direct-out"
+        "destination": "direct-out"
       },
       {
         "domain": ["full:direct.yourdomain.com"],
-        "outboundTag": "direct-out"
+        "destination": "direct-out"
       }
     ]
   }
@@ -349,7 +351,7 @@
 
 如果你初步了解过 DNS 的运作过程，就会知道，我们对一个域名 `[domain]` 发起访问请求时，其实需要先向 `DNS` 发起请求来解析域名 `[domain]` 对应的 `[IP]`，在得到 `[IP]` 后再向它发起实际请求。
 
-所以，面对入站的一次域名请求，`Xray` 其实有两次机会去判断它的类型。那么，究竟是否要用这两次机会呢？这就是由 `domainStrategy` 这个配置来决定的。它有三个选项：
+所以，面对入站的一次域名请求，`Acore` 其实有两次机会去判断它的类型。那么，究竟是否要用这两次机会呢？这就是由 `domainStrategy` 这个配置来决定的。它有三个选项：
 
 - `AsIs`
 - `IPIfNonMatch`
@@ -367,7 +369,7 @@
 `AsIs` 的实际意义为 【如原先所示，不加修改】，🍉 老师这里描述的不是很恰当。
 :::
 
-这个方式的处理都在 `Xray` 内部完成，没有与外界的数据往来，所以速度最快。它的兜底策略也很清晰：即前面所说的、无法匹配的域名自动转入第一条出站处理。所以，对于常规使用路由功能这最推荐的策略。
+这个方式的处理都在 `Acore` 内部完成，没有与外界的数据往来，所以速度最快。它的兜底策略也很清晰：即前面所说的、无法匹配的域名自动转入第一条出站处理。所以，对于常规使用路由功能这最推荐的策略。
 
 ### 8.2 域名策略: `"IPIfNonMatch"`
 
@@ -383,17 +385,19 @@
 
 简单粗暴理解就是说【只要路由规则中有 `IP` 类规则，那么所有基于域名 `[domain]` 的请求都要解析成 `[IP]` 然后去匹配 `[IP]` 类规则】。
 
-它要对所有首次域名访问进行 `DNS` 解析，所以首次查询比较耗时。虽然由于 `Xray` 中 `DNS` 缓存机制的存在，后续对相同域名的访问速度会重回巅峰，但总体来说也不是首选推荐的策略。
+它要对所有首次域名访问进行 `DNS` 解析，所以首次查询比较耗时。虽然由于 `Acore` 中 `DNS` 缓存机制的存在，后续对相同域名的访问速度会重回巅峰，但总体来说也不是首选推荐的策略。
 
 ::: warning 啰嗦君
 `domainStrategy` 仅对域名生效，不要搞混了哦~
+
+反过来，当目标只有 IP 时，Acore 还会按 `routing.domainRecover`（默认开启）尝试从 DNS 应答缓存或嗅探结果中找回对应的域名，让域名规则也有机会命中，详见 [路由](/config/routing.md)。
 :::
 
 ## 9. 思考题
 
 迄今为止，我们都是在【单入站】和【单出站】的基础上，讲解【路由】内部的各种配置逻辑。
 
-但是，如你所知，`Xray` 本身是支持多端口，多协议的。那么，如果我问你：
+但是，如你所知，`Acore` 本身是支持多端口、多协议的。那么，如果我问你：
 
 1. 我希望 `VLESS` 协议将我日常的网页浏览和 APP 流量转发给美国的大流量服务器
 2. 我希望 `trojan` 协议将我的所有 Netflix 流量转发给日本的服务器解锁各种二次元
@@ -408,7 +412,7 @@
 
 ## 10. 结语
 
-至此，`Xray` 的【路由】功能就介绍完了。希望本文能够对你理解 `Xray` 的灵活有所帮助。
+至此，`Acore` 的【路由】功能就介绍完了。希望本文能够对你理解路由的灵活有所帮助。
 
 ## 11. 尾注
 

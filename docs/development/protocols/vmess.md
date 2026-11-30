@@ -1,6 +1,16 @@
 # VMess 协议
 
-VMess 是一个加密传输协议，可以作为 Xray 客户端和服务器之间的桥梁。
+VMess 是一个加密传输协议，可以作为 Acore 客户端和服务器之间的桥梁。
+
+::: warning 与 Acore 实现的差异
+本页沿用 V2Ray 早期的 VMess 协议说明。以下几处已经不是 Acore 的实现（`go-main/proxy/vmess/`），只作历史参考：
+
+- **请求头**：Acore 只使用 VMessAEAD 请求头，不接受下文的 MD5/HMAC 认证信息和 AES-128-CFB 加密的指令部分。请求以 16 字节 AuthID 开头（8 字节时间戳、4 字节随机数、4 字节 CRC32，用由用户 ID 派生的 AES-128 密钥加密），随后依次是用 AES-128-GCM 加密的指令部分长度（2 + 16 字节）、8 字节随机 nonce，以及用 AES-128-GCM 加密的指令部分。指令部分本身的字段与下文表格相同。实现见 `go-main/proxy/vmess/aead/`。
+- **加密方式 Sec**：线上的取值是 `go-main/common/protocol/headers.proto` 中 `SecurityType` 的数值：`3` 为 AES-128-GCM，`4` 为 ChaCha20-Poly1305，`5` 为不加密。配置里的 `zero` 发送为 `5`，并关闭 S、M 选项。不支持 AES-128-CFB。
+- **选项 Opt**：另有 `0x08`（全局填充）和 `0x10`（认证长度），R 不再使用。
+- **服务器应答**：应答头的长度和内容分别用 AES-128-GCM 加密，密钥和 IV 从 SHA-256(数据加密 Key)、SHA-256(数据加密 IV) 的前 16 字节派生，不使用 MD5。
+- **动态端口指令**：Acore 不实现。
+:::
 
 ## 版本
 
@@ -17,7 +27,7 @@ VMess 是一个基于 TCP 的协议，所有数据使用 TCP 传输。
 ID 等价于 [UUID](https://en.wikipedia.org/wiki/Universally_unique_identifier)，是一个 16 字节长的随机数，它的作用相当于一个令牌（Token）。
 一个 ID 形如：de305d54-75b4-431b-adb2-eb6b9e546014，几乎完全随机，可以使用任何的 UUID 生成器来生成，比如[这个](https://www.uuidgenerator.net/)。
 
-用户 ID 可在[配置文件](../../config/)中指定。
+用户 ID 可在 [VMess 入站](/config/inbounds/vmess.md) 和 [VMess 出站](/config/outbounds/vmess.md) 的配置中指定。
 
 ### 函数
 
@@ -81,7 +91,7 @@ VMess 使用非对称格式，即客户端发出的请求和服务器端的响�
 - 响应认证 V：随机值；
 - 选项 Opt：
   - S (0x01)：标准格式的数据流（建议开启）；
-  - R (0x02)：客户端期待重用 TCP 连接（Xray 2.23+ 弃用）；
+  - R (0x02)：客户端期待重用 TCP 连接（自 V2Ray 2.23 起弃用）；
     - 只有当 S 开启时，这一项才有效；
   - M (0x04)：开启元数据混淆（建议开启）；
     - 只有当 S 开启时，这一项才有效；
@@ -149,7 +159,7 @@ VMess 使用非对称格式，即客户端发出的请求和服务器端的响�
 
 - 响应认证 V：必须和客户端请求中的响应认证 V 一致；
 - 选项 Opt：
-  - 0x01：服务器端准备重用 TCP 连接（Xray 2.23+ 弃用）；
+  - 0x01：服务器端准备重用 TCP 连接（自 V2Ray 2.23 起弃用）；
 - 指令 Cmd：
   - 0x01：动态端口指令
 - 实际应答数据：

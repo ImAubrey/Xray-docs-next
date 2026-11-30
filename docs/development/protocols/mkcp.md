@@ -6,6 +6,14 @@ mKCP 是流式传输协议，由 [KCP 协议](https://github.com/skywind3000/kcp
 
 mKCP 没有版本号，不保证版本之间兼容性。
 
+::: tip Acore 实现
+数据包的封装方式取决于 [`kcpSettings`](/config/transports/mkcp.md)（实现见 `go-main/transport/internet/kcp/`）：
+
+- 未设置 `seed`：认证信息 A 是对“数据长度 L + 片段部分”计算的 FNV-1a，之后整个数据包再经过一次 XOR 混淆。
+- 设置了 `seed`：数据包由随机 nonce 和 AES-128-GCM 密文组成，密钥为 SHA-256(`seed`) 的前 16 字节。
+- 设置了 `header`：在上述数据之前再加上伪装头。
+:::
+
 ## 依赖
 
 ### 底层协议

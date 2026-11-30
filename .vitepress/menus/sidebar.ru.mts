@@ -4,7 +4,7 @@ export const sidebar: DefaultTheme.Config["sidebar"] = {
   "/ru/config/": [
     {
       text: "Обзор",
-      link: "/config/features/",
+      link: "/ru/config/features/",
       collapsed: true,
       items: [
         {
@@ -48,16 +48,36 @@ export const sidebar: DefaultTheme.Config["sidebar"] = {
         { text: "Локальные политики", link: "/ru/config/policy.md" },
         { text: "Обратный прокси", link: "/ru/config/reverse.md" },
         { text: "Маршрутизация", link: "/ru/config/routing.md" },
+        { text: "Брандмауэр (Firewall)", link: "/ru/config/firewall.md" },
+        {
+          text: "Экспорт потоков (flowExport)",
+          link: "/ru/config/flowexport.md"
+        },
+        {
+          text: "История доступа (accessHistory)",
+          link: "/ru/config/accesshistory.md"
+        },
+        { text: "Балансировка нагрузки", link: "/ru/config/balancer.md" },
         { text: "Статистика", link: "/ru/config/stats.md" },
         {
           text: "Способы передачи",
           link: "/ru/config/transport.md"
         },
         { text: "Метрики", link: "/ru/config/metrics.md" },
+        { text: "Панель UI", link: "/ru/config/ui.md" },
         {
           text: "Мониторинг подключений",
           link: "/ru/config/observatory.md"
-        }
+        },
+        {
+          text: "TTL пакетов (packetTTL)",
+          link: "/ru/config/packetttl.md"
+        },
+        {
+          text: "Прозрачный прокси на eBPF (ebpfTproxy)",
+          link: "/ru/config/ebpftproxy.md"
+        },
+        { text: "Ограничение версии", link: "/ru/config/version.md" }
       ]
     },
     {
@@ -70,18 +90,20 @@ export const sidebar: DefaultTheme.Config["sidebar"] = {
           link: "/ru/config/inbounds/tunnel.md"
         },
         { text: "HTTP", link: "/ru/config/inbounds/http.md" },
+        { text: "Hysteria", link: "/ru/config/inbounds/hysteria.md" },
         {
           text: "Shadowsocks",
           link: "/ru/config/inbounds/shadowsocks.md"
         },
         { text: "Socks", link: "/ru/config/inbounds/socks.md" },
         { text: "Trojan", link: "/ru/config/inbounds/trojan.md" },
+        { text: "TUN", link: "/ru/config/inbounds/tun.md" },
         {
           text: "VLESS (XTLS Vision Seed)",
           link: "/ru/config/inbounds/vless.md"
         },
         { text: "VMess", link: "/ru/config/inbounds/vmess.md" },
-        { text: "Wireguard", link: "/ru/config/inbounds/wireguard.md" },
+        { text: "Wireguard", link: "/ru/config/inbounds/wireguard.md" }
       ]
     },
     {
@@ -116,7 +138,7 @@ export const sidebar: DefaultTheme.Config["sidebar"] = {
           link: "/ru/config/outbounds/wireguard.md"
         },
         {
-          text: "Hysteria 2",
+          text: "Hysteria",
           link: "/ru/config/outbounds/hysteria.md"
         }
       ]
@@ -129,7 +151,7 @@ export const sidebar: DefaultTheme.Config["sidebar"] = {
         { text: "RAW", link: "/ru/config/transports/raw.md" },
         { text: "AXPath", link: "/ru/config/transports/axpath.md" },
         {
-          text: "XHTTP: За пределами REALITY",
+          text: "XHTTP",
           link: "/ru/config/transports/xhttp.md"
         },
         { text: "mKCP", link: "/ru/config/transports/mkcp.md" },
@@ -162,7 +184,7 @@ export const sidebar: DefaultTheme.Config["sidebar"] = {
         { text: "Настройка и запуск", link: "/ru/document/config.md" },
         { text: "Параметры команды", link: "/ru/document/command.md" },
         {
-          text: "Вклад в документацию Project X",
+          text: "Вклад в документацию Acore",
           link: "/ru/document/document.md"
         }
       ]
@@ -197,12 +219,12 @@ export const sidebar: DefaultTheme.Config["sidebar"] = {
           link: "/ru/document/level-0/ch06-certificates.md"
         },
         {
-          text: "[Глава 7] Сервер Xray",
-          link: "/ru/document/level-0/ch07-xray-server.md"
+          text: "[Глава 7] Сервер Acore",
+          link: "/ru/document/level-0/ch07-acore-server.md"
         },
         {
-          text: "[Глава 8] Клиент Xray",
-          link: "/ru/document/level-0/ch08-xray-clients.md"
+          text: "[Глава 8] Клиент Acore",
+          link: "/ru/document/level-0/ch08-acore-clients.md"
         },
         {
           text: "[Глава 9] Приложение",
@@ -228,7 +250,7 @@ export const sidebar: DefaultTheme.Config["sidebar"] = {
           link: "/ru/document/level-1/routing-lv1-part2.md"
         },
         {
-          text: "Режимы работы Xray",
+          text: "Режимы работы Acore",
           link: "/ru/document/level-1/work.md"
         },
         {
@@ -278,6 +300,17 @@ export const sidebar: DefaultTheme.Config["sidebar"] = {
           text: "Статистика трафика",
           link: "/ru/document/level-2/traffic_stats.md"
         }
+      ]
+    }
+  ],
+  "/ru/about/": [
+    {
+      text: "О проекте",
+      collapsed: false,
+      items: [
+        { text: "Об Acore", link: "/ru/about/acore.md" },
+        { text: "Переход с Xray-core", link: "/ru/about/migrate.md" },
+        { text: "Выпуски", link: "/ru/about/news.md" }
       ]
     }
   ],

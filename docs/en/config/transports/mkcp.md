@@ -4,8 +4,10 @@ mKCP uses UDP to simulate TCP connections.
 
 mKCP sacrifices bandwidth to reduce latency. To transmit the same amount of content, mKCP generally consumes more traffic than TCP.
 
+The `network` value is `kcp` (alias `mkcp`), and the settings item is `kcpSettings`.
+
 ::: tip
-Please ensure that the firewall configuration on the host is correct.
+mKCP runs over UDP. Make sure the firewall on the host allows the corresponding UDP port.
 :::
 
 ## KcpObject
@@ -32,14 +34,14 @@ Please ensure that the firewall configuration on the host is correct.
 > `mtu`: number
 
 Maximum Transmission Unit.
-Please select a value between 576 and 1460.
+Please select a value between 576 and 1460; values outside this range make the configuration fail to load.
 
 The default value is `1350`.
 
 > `tti`: number
 
 Transmission Time Interval, in milliseconds (ms). mKCP will send data at this frequency.
-Please select a value between 10 and 100.
+Please select a value between 10 and 100; values outside this range make the configuration fail to load.
 
 The default value is `50`.
 
@@ -68,7 +70,7 @@ It is recommended to set `downlinkCapacity` to a larger value, such as 100, and 
 
 Whether to enable congestion control.
 
-When congestion control is enabled, Xray automatically monitors network quality. When packet loss is severe, it automatically reduces throughput; when the network is smooth, it appropriately increases throughput.
+When congestion control is enabled, Acore automatically monitors network quality. When packet loss is severe, it automatically reduces throughput; when the network is smooth, it appropriately increases throughput.
 
 The default value is `false`.
 
@@ -76,19 +78,19 @@ The default value is `false`.
 
 The read buffer size for a single connection, in MB.
 
-The default value is `2`.
+The default value is `2`. Setting `0` uses 512 KB.
 
 > `writeBufferSize`: number
 
 The write buffer size for a single connection, in MB.
 
-The default value is `2`.
+The default value is `2`. Setting `0` uses 512 KB.
 
 ::: tip
 `readBufferSize` and `writeBufferSize` specify the memory size used by a single connection.
 When high-speed transmission is required, specifying larger `readBufferSize` and `writeBufferSize` will improve speed to a certain extent, but it will also use more memory.
 
-When the network speed does not exceed 20MB/s, the default value of 1MB can meet the demand; beyond that, you can appropriately increase the values of `readBufferSize` and `writeBufferSize`, and then manually balance the relationship between speed and memory.
+When the network speed does not exceed 20MB/s, the default value of 2MB can meet the demand; beyond that, you can appropriately increase the values of `readBufferSize` and `writeBufferSize`, and then manually balance the relationship between speed and memory.
 :::
 
 > `header`: [HeaderObject](#headerobject)
@@ -97,7 +99,7 @@ Packet header camouflage settings.
 
 > `seed`: string
 
-Optional obfuscation password. Uses the AES-128-GCM algorithm to obfuscate traffic data. Must be consistent between the client and the server.
+Optional obfuscation password. Uses the AES-128-GCM algorithm to obfuscate traffic data (the key is the first 16 bytes of the SHA-256 of the password). Must be consistent between the client and the server. When omitted, only simple checksumming and obfuscation are applied.
 
 This obfuscation mechanism cannot be used to guarantee the security of communication content, but it may help mitigate some forms of blocking.
 
@@ -126,13 +128,17 @@ Camouflage type. Optional values are:
 
 > `domain`: string
 
-Used with the camouflage type `"dns"`. You can fill in any domain name.
+Used with the camouflage type `"dns"`. You can fill in any domain name. Default value is `"www.baidu.com"`.
+
+::: tip
+Acore's mKCP does not have the `finalmask` of newer upstream Xray-core versions. When the environment variable `ACORE_XRAY26_COMPAT=1` is set, Xray 26 style `finalmask.udp` `mkcp-legacy` entries in outbounds are rewritten into the `header` or `seed` described here (`network` must be written as `kcp`; the alias `mkcp` is an error). In the current code, this only applies at entry points that hand the JSON to the core as a byte stream (embedded calls, the mobile binding and runtime subscription refreshes); loading files with `acore run -c` / `-confdir` does not rewrite them. See [Environment Variables](/en/config/features/env.md#xray-26-config-compatibility).
+:::
 
 ## Credits
 
 - [@skywind3000](https://github.com/skywind3000) Invented and implemented the KCP protocol.
 - [@xtaci](https://github.com/xtaci) Ported KCP from C implementation to Go.
-- [@xiaokangwang](https://github.com/xiaokangwang) Tested the integration of KCP with Xray and submitted the initial PR.
+- [@xiaokangwang](https://github.com/xiaokangwang) Tested the integration of KCP with the upstream project and submitted the initial PR.
 
 ## Improvements to the KCP Protocol
 
@@ -140,7 +146,7 @@ Used with the camouflage type `"dns"`. You can fill in any domain name.
 
 The native KCP protocol uses a fixed header of 24 bytes, while mKCP modifies this to 18 bytes for data packets and 16 bytes for acknowledgement (ACK) packets. Smaller headers help evade characteristic detection and increase transmission speed.
 
-Additionally, native KCP's single ACK packet can only acknowledge the receipt of one data packet. This means that when KCP needs to acknowledge the receipt of 100 data packets, it sends 24 _100 = 2400 bytes of data. This includes a large amount of repetitive header data, causing bandwidth waste. mKCP compresses multiple ACK packets; 100 ACK packets require only 16 + 2 + 100_ 4 = 418 bytes, which is equivalent to one-sixth of the native size.
+Additionally, native KCP's single ACK packet can only acknowledge the receipt of one data packet. This means that when KCP needs to acknowledge the receipt of 100 data packets, it sends 24 \* 100 = 2400 bytes of data. This includes a large amount of repetitive header data, causing bandwidth waste. mKCP compresses multiple ACK packets; 100 ACK packets require only 16 + 2 + 100 \* 4 = 418 bytes, which is equivalent to one-sixth of the native size.
 
 ### ACK Packet Retransmission
 

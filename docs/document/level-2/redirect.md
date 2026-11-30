@@ -1,15 +1,15 @@
 # 基于 fwmark 或 sendThrough 的流量重定向
 
-通过 Xray 将特定的流量指向特定出口，实现全局路由“分流”
+通过 Acore 将特定的流量指向特定出口，实现全局路由“分流”
 
 ## 前言
 
-之前在网络上看到许多代理或者 VPN 会接管全局路由，如果与 Xray 同时安装，会导致 Xray 失效。参考了网络上许多教程，及时分流，也是通过维护一张或者多张 CIDR
+之前在网络上看到许多代理或者 VPN 会接管全局路由，如果与 Acore 同时安装，会导致 Acore 失效。参考了网络上许多教程，即使分流，也是通过维护一张或者多张 CIDR
 路由表来实现的。这种情况下并不优雅，如果我想可以任意替换，实现按需分流，那有没有更好的办法呢？有！
 
-通过 fwmark 或 Xray 的 sendThrough/sockopt.interface，再简单配合路由表功能即可实现：
+通过 fwmark 或 Acore 的 sendThrough/sockopt.interface，再简单配合路由表功能即可实现：
 
-1. Xray 可设置指定的 Tag、域名等走指定接口。如果您的接口是双栈的，可以指定 IPV4 或者 IPV6
+1. Acore 可设置指定的 Tag、域名等走指定接口。如果您的接口是双栈的，可以指定 IPV4 或者 IPV6
 2. 其余用户则走原 IPV4 或者 IPV6
 
 具体设置如下（以 Debian10 为例）：
@@ -91,7 +91,7 @@ modprobe wireguard
 lsmod | grep wireguard
 ```
 
-## 4、Xray-core 配置文件修改
+## 4、Acore 配置文件修改
 
 ```json
 {
@@ -200,7 +200,13 @@ lsmod | grep wireguard
 ```
 
 ::: tip
-可以通过修改 "domainStrategy": "UseIPv6"来控制对应用户的访问方式 实测优先级要高于系统本身的 gai.config
+可以通过修改 "domainStrategy": "UseIPv6"来控制对应用户的访问方式 实测优先级要高于系统本身的 gai.conf
+:::
+
+::: tip Acore 的相关扩展
+- freedom 的 `domainStrategy` 也可以写成 `targetStrategy`（两者同时写时以 `targetStrategy` 为准）。文中的 `UseIPv4`、`UseIPv6` 是兼容写法，分别等价于 Acore 的 `resolve-only4`、`resolve-only6`，完整取值见 [Freedom](/config/outbounds/freedom)。
+- `sendThrough` 之外还可以用 `sendThrough6` 单独指定 IPv6 源地址（写 `sendThrough6` 时必须同时写 `sendThrough`，且 `sendThrough` 不能是 IPv6 地址）。双栈时按目标地址族选用其中之一，适合 IPv4、IPv6 走不同接口或地址的场景。两者都支持 CIDR（从地址段中随机选源地址）和 `hash:` 稳定映射；两者都支持 `interface-prefix`，`sendThrough6` 另外支持 `interface` 和 `interface-prefix-pd`，这些模式由 `sockopt.interface` 指定的接口动态选择源地址。详见 [出站代理](/config/outbound#outboundobject)。
+- 方案 3 的 `sockopt.interface` 会把 socket 绑定到该接口（Linux 上为 `SO_BINDTODEVICE`），可以与 `sendThrough6: "interface"` 配合使用。
 :::
 
 ## 5、系统设置配置
@@ -232,10 +238,10 @@ systemctl start wg-quick@wg0
 
 ## 后记
 
-本文本意是可以避免的多余的流量浪费，将路由和分流的功能交给 Xray 处理。避免了维护路由表的繁琐工作。顺便技术提升 UP。
+本文本意是可以避免的多余的流量浪费，将路由和分流的功能交给 Acore 处理。避免了维护路由表的繁琐工作。顺便技术提升 UP。
 
 ## 感谢
 
-[XTLS/Xray-core](https://github.com/XTLS/Xray-core); [v2fly/v2ray-core](https://github.com/v2fly/v2ray-core); [WireGuard](https://www.wireguard.com/); [@p3terx](https://p3terx.com/); @w; @Hiram; @Luminous; @Ln; @JackChou;
+上游 [XTLS/Xray-core](https://github.com/XTLS/Xray-core); [v2fly/v2ray-core](https://github.com/v2fly/v2ray-core); [WireGuard](https://www.wireguard.com/); [@p3terx](https://p3terx.com/); @w; @Hiram; @Luminous; @Ln; @JackChou;
 
 <!--剩下几位大佬我实在找不到他们的地址或Github空间，请大家帮忙找吧-->

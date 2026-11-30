@@ -19,6 +19,10 @@ HTTP 协议。
 - `export https_proxy=$http_proxy`
   :::
 
+::: tip TIP 3
+如果需要在同一个端口同时提供 SOCKS 与 HTTP 代理，可以使用 [Socks 入站](/config/inbounds/socks.md)（`protocol` 也可写作 `mixed`）。
+:::
+
 ## InboundConfigurationObject
 
 ```json
@@ -26,7 +30,8 @@ HTTP 协议。
   "accounts": [
     {
       "user": "my-username",
-      "pass": "my-password"
+      "pass": "my-password",
+      "userTag": "customer:alice"
     }
   ],
   "allowTransparent": false,
@@ -38,11 +43,11 @@ HTTP 协议。
 
 一个数组，数组中每个元素为一个用户帐号。默认值为空。
 
-当 `accounts` 非空时，HTTP 代理将对入站连接进行 Basic Authentication 验证。
+当 `accounts` 非空时，HTTP 代理将对入站连接进行 Basic Authentication 验证（读取 `Proxy-Authorization` 头），验证失败时返回 `407 Proxy Authentication Required`。用户名重复时启动报错。
 
 > `allowTransparent`: true | false
 
-当为 `true` 时，会转发所有 HTTP 请求，而非只是代理请求。
+当为 `true` 时，会转发所有 HTTP 请求，而非只是代理请求。为 `false`（默认）时，请求行不是绝对 URL（即不是代理请求）的普通 HTTP 请求会得到 `400 Bad Request`。
 
 ::: tip
 若配置不当，开启此选项会导致死循环。
@@ -50,16 +55,17 @@ HTTP 协议。
 
 > `userLevel`: number
 
-用户等级，连接会使用这个用户等级对应的 [本地策略](../policy.md#levelpolicyobject)。
+用户等级，连接会使用这个用户等级对应的 [本地策略](/config/policy.md#levelpolicyobject)。
 
-userLevel 的值, 对应 [policy](../policy.md#policyobject) 中 `level` 的值。 如不指定, 默认为 0。
+userLevel 的值, 对应 [policy](/config/policy.md#policyobject) 中 `level` 的值。 如不指定, 默认为 0。
 
 ### AccountObject
 
 ```json
 {
   "user": "my-username",
-  "pass": "my-password"
+  "pass": "my-password",
+  "userTag": "customer:alice"
 }
 ```
 
@@ -70,3 +76,9 @@ userLevel 的值, 对应 [policy](../policy.md#policyobject) 中 `level` 的值�
 > `pass`: string
 
 密码，字符串类型。必填。
+
+> `userTag`: string
+
+该帐号的用户标识，路由规则的 `user` 条件按它匹配（见 [路由](/config/routing.md#ruleobject)）。可选；不填写时为 `<入站tag>:account:<用户名>`。`email` 是它的兼容别名，两者同时写时必须相同。格式限制见 [入站协议列表](/config/inbounds/)。
+
+未通过认证的请求（`accounts` 为空时的全部请求）没有用户标识。

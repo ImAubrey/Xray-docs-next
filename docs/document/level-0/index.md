@@ -3,7 +3,7 @@
 **这个章节是【从零开始】的基础课，新来的同学好好看好好学哦**
 
 ::: tip
-Made with ❤️ by [@ricuhkaen](https://github.com/ricuhkaen)
+本教程改编自上游 Project X 文档（[XTLS/Xray-docs-next](https://github.com/XTLS/Xray-docs-next)）中的《小小白白话文》，原作者 [@ricuhkaen](https://github.com/ricuhkaen)。现已按 Acore 的安装方式和配置字段改写。
 :::
 
 [【第 1 章】 前言罗嗦篇](./ch01-preface.md) - 机场还是自建？这是个问题
@@ -18,8 +18,8 @@ Made with ❤️ by [@ricuhkaen](https://github.com/ricuhkaen)
 
 [【第 6 章】 证书管理篇](./ch06-certificates.md) - 领证的才是合法的
 
-[【第 7 章】 Xray 服务器篇](./ch07-xray-server.md) - 终于等到你
+[【第 7 章】 Acore 服务器篇](./ch07-acore-server.md) - 终于等到你
 
-[【第 8 章】 Xray 客户端篇](./ch08-xray-clients.md) - 新的开始
+[【第 8 章】 Acore 客户端篇](./ch08-acore-clients.md) - 新的开始
 
 [【第 9 章】 附录](./ch09-appendix.md) - 考点都在这里

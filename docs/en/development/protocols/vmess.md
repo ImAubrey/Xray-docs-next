@@ -1,6 +1,16 @@
 # VMess Protocol
 
-VMess is an encrypted transport protocol that can act as a bridge between Xray clients and servers.
+VMess is an encrypted transport protocol that can act as a bridge between Acore clients and servers.
+
+::: warning Differences from the Acore implementation
+This page keeps the early V2Ray description of the VMess protocol. The following parts no longer describe the Acore implementation (`go-main/proxy/vmess/`) and are kept only for historical reference:
+
+- **Request header**: Acore only uses the VMessAEAD request header and does not accept the MD5/HMAC authentication information and the AES-128-CFB-encrypted Command Section described below. A request starts with a 16-byte AuthID (an 8-byte timestamp, 4 random bytes and a 4-byte CRC32, encrypted with an AES-128 key derived from the user ID), followed by the AES-128-GCM-encrypted length of the Command Section (2 + 16 bytes), an 8-byte random nonce, and the AES-128-GCM-encrypted Command Section. The fields of the Command Section itself are the same as in the tables below. See `go-main/proxy/vmess/aead/` for the implementation.
+- **Encryption Sec**: the values on the wire are the numeric values of `SecurityType` in `go-main/common/protocol/headers.proto`: `3` is AES-128-GCM, `4` is ChaCha20-Poly1305, and `5` is no encryption. `zero` in the configuration is sent as `5` and turns off the S and M options. AES-128-CFB is not supported.
+- **Option Opt**: there are also `0x08` (global padding) and `0x10` (authenticated length); R is no longer used.
+- **Server response**: the length and the content of the response header are each encrypted with AES-128-GCM, with the key and IV derived from the first 16 bytes of SHA-256(Data Encryption Key) and SHA-256(Data Encryption IV); MD5 is not used.
+- **Dynamic Port Command**: not implemented in Acore.
+:::
 
 ## Version
 
@@ -17,7 +27,7 @@ VMess is a TCP-based protocol; all data is transmitted using TCP.
 The ID is equivalent to a [UUID](https://en.wikipedia.org/wiki/Universally_unique_identifier). It is a 16-byte random number that acts as a token.
 An ID looks like: `de305d54-75b4-431b-adb2-eb6b9e546014`. It is almost completely random and can be generated using any UUID generator, such as [this one](https://www.uuidgenerator.net/).
 
-The User ID can be specified in the [configuration file](../../config/).
+The User ID can be specified in the configuration of the [VMess inbound](/en/config/inbounds/vmess.md) and the [VMess outbound](/en/config/outbounds/vmess.md).
 
 ### Functions
 
@@ -81,7 +91,7 @@ Where:
 - **Response Auth V**: Random value.
 - **Option Opt**:
   - S (0x01): Standard format data stream (Recommended enabled).
-  - R (0x02): Client expects to reuse TCP connection (Deprecated in Xray 2.23+).
+  - R (0x02): Client expects to reuse TCP connection (deprecated since V2Ray 2.23).
     - Valid only when S is enabled.
   - M (0x04): Enable metadata obfuscation (Recommended enabled).
     - Valid only when S is enabled.
@@ -149,7 +159,7 @@ Where:
 
 - **Response Auth V**: Must match the Response Auth V in the client request.
 - **Option Opt**:
-  - 0x01: Server is ready to reuse TCP connection (Deprecated in Xray 2.23+).
+  - 0x01: Server is ready to reuse TCP connection (deprecated since V2Ray 2.23).
 - **Command Cmd**:
   - 0x01: Dynamic port command.
 - **Actual Response Data**:

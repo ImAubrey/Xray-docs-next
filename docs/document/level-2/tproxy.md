@@ -1,32 +1,33 @@
 # 透明代理（TProxy）配置教程
 
-本配置基于[TProxy 透明代理的新 V2Ray 白话文教程](https://guide.v2fly.org/app/tproxy.html)，加入了 Xray 的新特性，使用 VLESS + XTLS Vision 方案，并将旧教程中默认出站代理的分流方式改为默认出站直连，使用者请按照实际情况进行修改。
+本配置基于[TProxy 透明代理的新 V2Ray 白话文教程](https://guide.v2fly.org/app/tproxy.html)，使用 VLESS + XTLS Vision（TLS）方案，并将旧教程中默认出站代理的分流方式改为默认出站直连，使用者请按照实际情况进行修改。
 
-本文中所有配置已在 Raspberry Pi 2B、Ubuntu 20.04 环境下测试成功，如在其它环境中使用请自行调整配置。
+本文的原始配置在 Raspberry Pi 2B、Ubuntu 20.04 环境下测试成功（原教程基于上游 Xray-core），如在其它环境中使用请自行调整配置。
 
 ## 开始之前
 
 请检查您的设备是否有可用的网络连接，且服务端已经配置成功，客户端已经安装完毕。
 
-需注意的是，目前很多透明代理教程都会将 Linux 系统的 IP 转发打开，但这样会导致 Splice 性能下降。详情请参考[大案牍术破案纪实第三篇--我们是如何破解 Splice 性能下降甚至低于 Direct 之谜的](https://github.com/XTLS/Xray-core/discussions/59)。
+需注意的是，目前很多透明代理教程都会将 Linux 系统的 IP 转发打开，但这样会导致 Splice 性能下降。详情请参考上游讨论[大案牍术破案纪实第三篇--我们是如何破解 Splice 性能下降甚至低于 Direct 之谜的](https://github.com/XTLS/Xray-core/discussions/59)。
 
-这里我想要补充的是，很多透明代理教程会使用 Netfilter 进行分流，使直连流量直接发出而不经过 Xray，这时必须开启 IP 转发；也有的教程，如本文，会将所有流量导入 Xray 之中，由 Xray 的路由模块进行分流，这时无需开启 IP 转发。
+这里我想要补充的是，很多透明代理教程会使用 Netfilter 进行分流，使直连流量直接发出而不经过 Acore，这时必须开启 IP 转发；也有的教程，如本文，会将所有流量导入 Acore 之中，由 Acore 的路由模块进行分流，这时无需开启 IP 转发。
 
-## Xray 配置
+## Acore 配置
 
-为了更好的分流体验，请替换默认路由规则文件为 [Loyalsoldier/v2ray-rules-dat](https://github.com/Loyalsoldier/v2ray-rules-dat)，否则 Xray-core 将无法加载本配置。
+Acore 的安装见 [下载安装](/document/install)。本配置用到 `geosite:category-ads-all`、`geoip:telegram` 等 [Loyalsoldier/v2ray-rules-dat](https://github.com/Loyalsoldier/v2ray-rules-dat) 提供的类别。Acore 发布包中的 `geoip.dat`、`geosite.dat` 就来自该项目，按标准部署放在 `/usr/local/share/acore/`；如需更新到最新版本，下载替换后重启 Acore：
 
 ```bash
-sudo curl -oL /usr/local/share/xray/geoip.dat https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geoip.dat
-sudo curl -oL /usr/local/share/xray/geosite.dat https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geosite.dat
+sudo curl -L -o /usr/local/share/acore/geoip.dat https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geoip.dat
+sudo curl -L -o /usr/local/share/acore/geosite.dat https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geosite.dat
+sudo systemctl restart acore
 ```
 
 ```json
 {
   "log": {
     "loglevel": "warning",
-    "error": "/var/log/xray/error.log",
-    "access": "/var/log/xray/access.log"
+    "error": "/var/log/acore/error.log",
+    "access": "/var/log/acore/access.log"
   },
   "inbounds": [
     {
@@ -80,8 +81,11 @@ sudo curl -oL /usr/local/share/xray/geosite.dat https://github.com/Loyalsoldier/
         ]
       },
       "streamSettings": {
-        "network": "tcp",
-        "security": "xtls",
+        "network": "raw",
+        "security": "tls",
+        "tlsSettings": {
+          "serverName": "服务端域名"
+        },
         "sockopt": {
           "mark": 2
         }
@@ -102,12 +106,10 @@ sudo curl -oL /usr/local/share/xray/geosite.dat https://github.com/Loyalsoldier/
       "settings": {
         "address": "8.8.8.8"
       },
-      "proxySettings": {
-        "tag": "proxy"
-      },
       "streamSettings": {
         "sockopt": {
-          "mark": 2
+          "mark": 2,
+          "dialerProxy": "proxy"
         }
       }
     }
@@ -167,6 +169,12 @@ sudo curl -oL /usr/local/share/xray/geosite.dat https://github.com/Loyalsoldier/
 本配置会劫持所有发往 53 端口的流量以解决 DNS 污染问题，所以客户端和本机的 DNS 服务器的地址可以随意配置。
 :::
 
+::: tip 配置说明
+- 旧式 `"security": "xtls"` 已被移除，配置会报错；XTLS Vision 需要 `"security": "tls"`（或 REALITY）配合 `"flow": "xtls-rprx-vision"`。
+- Acore 的出站 `proxySettings` 只读取 `transportLayer` 字段，不读取 `tag`，写了也不会生效。要让 `dns-out` 的查询经由 `proxy` 发出，请使用 `sockopt.dialerProxy`（也可以填负载均衡器的 tag），见 [SockoptObject](/config/transport#sockoptobject)。
+- 会发起连接的出站（`direct`、`proxy`、`dns-out`）都设置了 `sockopt.mark: 2`，下面的 Netfilter 规则据此放行 Acore 自身的流量，避免回环。
+:::
+
 ## 策略路由配置
 
 ```
@@ -197,7 +205,7 @@ define RESERVED_IP = {
     255.255.255.255/32
 }
 
-table ip xray {
+table ip acore {
         chain prerouting {
                 type filter hook prerouting priority mangle; policy accept;
                 ip daddr $RESERVED_IP return
@@ -224,38 +232,38 @@ table ip xray {
 :::
 
 ```bash
-iptables -t mangle -N XRAY
-iptables -t mangle -A XRAY -d 10.0.0.0/8 -j RETURN
-iptables -t mangle -A XRAY -d 100.64.0.0/10 -j RETURN
-iptables -t mangle -A XRAY -d 127.0.0.0/8 -j RETURN
-iptables -t mangle -A XRAY -d 169.254.0.0/16 -j RETURN
-iptables -t mangle -A XRAY -d 172.16.0.0/12 -j RETURN
-iptables -t mangle -A XRAY -d 192.0.0.0/24 -j RETURN
-iptables -t mangle -A XRAY -d 224.0.0.0/4 -j RETURN
-iptables -t mangle -A XRAY -d 240.0.0.0/4 -j RETURN
-iptables -t mangle -A XRAY -d 255.255.255.255/32 -j RETURN
-iptables -t mangle -A XRAY -d 192.168.0.0/16 -p tcp ! --dport 53 -j RETURN
-iptables -t mangle -A XRAY -d 192.168.0.0/16 -p udp ! --dport 53 -j RETURN
-iptables -t mangle -A XRAY -p tcp -j TPROXY --on-port 12345 --tproxy-mark 1
-iptables -t mangle -A XRAY -p udp -j TPROXY --on-port 12345 --tproxy-mark 1
-iptables -t mangle -A PREROUTING -j XRAY
+iptables -t mangle -N ACORE
+iptables -t mangle -A ACORE -d 10.0.0.0/8 -j RETURN
+iptables -t mangle -A ACORE -d 100.64.0.0/10 -j RETURN
+iptables -t mangle -A ACORE -d 127.0.0.0/8 -j RETURN
+iptables -t mangle -A ACORE -d 169.254.0.0/16 -j RETURN
+iptables -t mangle -A ACORE -d 172.16.0.0/12 -j RETURN
+iptables -t mangle -A ACORE -d 192.0.0.0/24 -j RETURN
+iptables -t mangle -A ACORE -d 224.0.0.0/4 -j RETURN
+iptables -t mangle -A ACORE -d 240.0.0.0/4 -j RETURN
+iptables -t mangle -A ACORE -d 255.255.255.255/32 -j RETURN
+iptables -t mangle -A ACORE -d 192.168.0.0/16 -p tcp ! --dport 53 -j RETURN
+iptables -t mangle -A ACORE -d 192.168.0.0/16 -p udp ! --dport 53 -j RETURN
+iptables -t mangle -A ACORE -p tcp -j TPROXY --on-port 12345 --tproxy-mark 1
+iptables -t mangle -A ACORE -p udp -j TPROXY --on-port 12345 --tproxy-mark 1
+iptables -t mangle -A PREROUTING -j ACORE
 
-iptables -t mangle -N XRAY_SELF
-iptables -t mangle -A XRAY_SELF -d 10.0.0.0/8 -j RETURN
-iptables -t mangle -A XRAY_SELF -d 100.64.0.0/10 -j RETURN
-iptables -t mangle -A XRAY_SELF -d 127.0.0.0/8 -j RETURN
-iptables -t mangle -A XRAY_SELF -d 169.254.0.0/16 -j RETURN
-iptables -t mangle -A XRAY_SELF -d 172.16.0.0/12 -j RETURN
-iptables -t mangle -A XRAY_SELF -d 192.0.0.0/24 -j RETURN
-iptables -t mangle -A XRAY_SELF -d 224.0.0.0/4 -j RETURN
-iptables -t mangle -A XRAY_SELF -d 240.0.0.0/4 -j RETURN
-iptables -t mangle -A XRAY_SELF -d 255.255.255.255/32 -j RETURN
-iptables -t mangle -A XRAY_SELF -d 192.168.0.0/16 -p tcp ! --dport 53 -j RETURN
-iptables -t mangle -A XRAY_SELF -d 192.168.0.0/16 -p udp ! --dport 53 -j RETURN
-iptables -t mangle -A XRAY_SELF -m mark --mark 2 -j RETURN
-iptables -t mangle -A XRAY_SELF -p tcp -j MARK --set-mark 1
-iptables -t mangle -A XRAY_SELF -p udp -j MARK --set-mark 1
-iptables -t mangle -A OUTPUT -j XRAY_SELF
+iptables -t mangle -N ACORE_SELF
+iptables -t mangle -A ACORE_SELF -d 10.0.0.0/8 -j RETURN
+iptables -t mangle -A ACORE_SELF -d 100.64.0.0/10 -j RETURN
+iptables -t mangle -A ACORE_SELF -d 127.0.0.0/8 -j RETURN
+iptables -t mangle -A ACORE_SELF -d 169.254.0.0/16 -j RETURN
+iptables -t mangle -A ACORE_SELF -d 172.16.0.0/12 -j RETURN
+iptables -t mangle -A ACORE_SELF -d 192.0.0.0/24 -j RETURN
+iptables -t mangle -A ACORE_SELF -d 224.0.0.0/4 -j RETURN
+iptables -t mangle -A ACORE_SELF -d 240.0.0.0/4 -j RETURN
+iptables -t mangle -A ACORE_SELF -d 255.255.255.255/32 -j RETURN
+iptables -t mangle -A ACORE_SELF -d 192.168.0.0/16 -p tcp ! --dport 53 -j RETURN
+iptables -t mangle -A ACORE_SELF -d 192.168.0.0/16 -p udp ! --dport 53 -j RETURN
+iptables -t mangle -A ACORE_SELF -m mark --mark 2 -j RETURN
+iptables -t mangle -A ACORE_SELF -p tcp -j MARK --set-mark 1
+iptables -t mangle -A ACORE_SELF -p udp -j MARK --set-mark 1
+iptables -t mangle -A OUTPUT -j ACORE_SELF
 ```
 
 配置完成后，将局域网内其它设备的默认网关改为该设备 IP，就可以直接翻墙了。在其它主机和本机皆测试成功后，可进行下一步配置。

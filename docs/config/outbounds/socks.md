@@ -15,7 +15,7 @@
   "user": "test user",
   "pass": "test pass",
   "level": 0,
-  "email": "love@xray.com"
+  "email": "love@example.com"
 }
 ```
 
@@ -24,7 +24,7 @@
 服务器地址, 必填
 
 ::: tip
-仅支持连接到 Socks 5 服务器。
+仅支持连接到 Socks 5 服务器。TCP 使用 CONNECT，UDP 使用 UDP ASSOCIATE，因此对端需要开启 UDP 支持才能代理 UDP。
 :::
 
 > `port`: number
@@ -41,9 +41,9 @@
 
 > `level`: number
 
-用户等级，连接会使用这个用户等级对应的 [本地策略](../policy.md#levelpolicyobject)。如果对接服务端需要认证则选填，否则不要包含此项。
+用户等级，连接会使用这个用户等级对应的 [本地策略](/config/policy.md#levelpolicyobject)。如果对接服务端需要认证则选填，否则不要包含此项。
 
-userLevel 的值, 对应 [policy](../policy.md#policyobject) 中 `level` 的值。 如不指定, 默认为 0。
+userLevel 的值, 对应 [policy](/config/policy.md#policyobject) 中 `level` 的值。 如不指定, 默认为 0。
 
 > `email`: string
 

@@ -1,6 +1,6 @@
-# Transparent Proxy: Bypassing Xray Traffic via GID
+# Transparent Proxy: Bypassing Acore Traffic via GID
 
-In existing `iptables` transparent proxy guides (**[New V2Ray Plain English Guide - Transparent Proxy](https://guide.v2fly.org/app/transparent_proxy.html)**, **[New V2Ray Plain English Guide - Transparent Proxy (TPROXY)](https://guide.v2fly.org/app/tproxy.html)**, **[Transparent Proxy (TProxy) Configuration Tutorial](./tproxy)**), the method used to bypass Xray traffic (to prevent routing loops) involves marking packets (`mark`). Specifically, marks are applied to Xray's outbound traffic, and `iptables` rules are set to direct traffic with corresponding marks to go out directly, thus bypassing the Xray proxy process.
+In existing `iptables` transparent proxy guides (**[New V2Ray Plain English Guide - Transparent Proxy](https://guide.v2fly.org/app/transparent_proxy.html)**, **[New V2Ray Plain English Guide - Transparent Proxy (TPROXY)](https://guide.v2fly.org/app/tproxy.html)**, **[Transparent Proxy (TProxy) Configuration Tutorial](/en/document/level-2/tproxy)**), Acore's own traffic is excluded by marking packets (`mark`). Specifically, a mark is applied to Acore's outbound traffic, and `iptables` rules send traffic carrying that mark out directly, which excludes Acore's traffic from the proxy and prevents routing loops.
 
 There are several issues with this approach:
 
@@ -11,11 +11,11 @@ The solution in this tutorial does not require setting marks. Theoretically, it 
 
 ## Concept
 
-TProxy traffic can only be received by the root user (`uid==0`) or other users with `CAP_NET_ADMIN` privileges.
+TProxy traffic can only be received by the root user (`uid==0`) or other users with `CAP_NET_ADMIN` privileges (Acore has to set `IP_TRANSPARENT` on the transparent inbound socket).
 
 `iptables` rules can route traffic based on UID (User ID) and GID (Group ID).
 
-By running Xray as a user with `uid==0` but `gid!=0`, we can set `iptables` rules to exclude traffic from that specific GID, thereby bypassing Xray traffic.
+Run Acore with a dedicated GID (while it also has root or `CAP_NET_ADMIN` privileges), and set `iptables` rules that do not proxy traffic from that GID, which excludes Acore's own traffic. Two ways to do this are described below: on systems that use systemd, set `Group=` on the service unit (recommended); on systems without systemd, such as OpenWrt or Android, run Acore as a user with `uid==0` but `gid!=0`.
 
 ## Configuration Process
 
@@ -37,32 +37,53 @@ Most systems come with these built-in. For OpenWrt, run:
 opkg install sudo iptables-mod-tproxy iptables-mod-extra
 ```
 
-Here are some common dependencies for OpenWrt. Missing them might prevent Xray from running:
+Acore's Linux release builds are statically compiled (`CGO_ENABLED=0`) and do not depend on libopenssl. Verifying TLS certificates does require the system root certificates, though; if they are missing on OpenWrt, install them:
 
 ```bash
-opkg install libopenssl ca-certificates
+opkg install ca-certificates
 ```
 
 ### 2. Add User (Skip for Android users)
 
 Android systems do not support managing users via the `/etc/passwd` file, so please ignore this and proceed to the next step.
 
+**Systems using systemd (recommended)**
+
+You only need to create a new group; a user with UID 0 is not required:
+
 ```bash
-grep -qw xray_tproxy /etc/passwd || echo "xray_tproxy:x:0:23333:::" >> /etc/passwd
+sudo groupadd -g 23333 acore_tproxy
 ```
 
-Here, `xray_tproxy` is the username, `0` is the UID, and `23333` is the GID. The username and GID can be customized, but the UID must be 0.
+Then add a drop-in on top of the `acore.service` from [Download and Install](/en/document/install) so that Acore runs with this group. That service unit runs as `User=nobody` and gets `CAP_NET_ADMIN` through `AmbientCapabilities`, so it can receive TProxy traffic:
+
+```bash
+sudo mkdir -p /etc/systemd/system/acore.service.d
+printf '[Service]\nGroup=acore_tproxy\n' | sudo tee /etc/systemd/system/acore.service.d/tproxy-gid.conf
+sudo systemctl daemon-reload
+sudo systemctl restart acore
+```
+
+The Acore process now has GID 23333; check it with `ps -o pid,user,group,cmd -C acore`. Note that the configuration files, certificates and log directory must be readable by the `nobody` user (and the log directory writable).
+
+**Systems without systemd (such as OpenWrt)**
+
+```bash
+grep -qw acore_tproxy /etc/passwd || echo "acore_tproxy:x:0:23333:::" >> /etc/passwd
+```
+
+Here, `acore_tproxy` is the username, `0` is the UID, and `23333` is the GID. The username and GID can be customized, but the UID must be 0.
 To check if the user was added successfully, run:
 
 ```bash
-sudo -u xray_tproxy id
+sudo -u acore_tproxy id
 ```
 
 The displayed result should show UID as 0 and GID as 23333.
 
-### 3. Configure/Run Xray and Set iptables Rules
+### 3. Configure/Run Acore and Set iptables Rules
 
-Modify based on the existing `iptables` transparent proxy guides (**[New V2Ray Plain English Guide - Transparent Proxy](https://guide.v2fly.org/app/transparent_proxy.html)**, **[New V2Ray Plain English Guide - Transparent Proxy (TPROXY)](https://guide.v2fly.org/app/tproxy.html)**, **[Transparent Proxy (TProxy) Configuration Tutorial](./tproxy)**):
+Modify based on the existing `iptables` transparent proxy guides (**[New V2Ray Plain English Guide - Transparent Proxy](https://guide.v2fly.org/app/transparent_proxy.html)**, **[New V2Ray Plain English Guide - Transparent Proxy (TPROXY)](https://guide.v2fly.org/app/tproxy.html)**, **[Transparent Proxy (TProxy) Configuration Tutorial](/en/document/level-2/tproxy)**):
 
 1. Modify the JSON configuration file to delete content related to `mark`.
 2. Modify `iptables` rules to delete content related to `mark`, and add the option `-m owner ! --gid-owner 23333` to the rule applied in the OUTPUT chain.
@@ -70,24 +91,24 @@ Modify based on the existing `iptables` transparent proxy guides (**[New V2Ray P
 For example:
 
 ```bash
-iptables -t mangle -A OUTPUT -j XRAY_SELF
+iptables -t mangle -A OUTPUT -j ACORE_SELF
 ```
 
 Change to:
 
 ```bash
-iptables -t mangle -A OUTPUT -m owner ! --gid-owner 23333 -j XRAY_SELF
+iptables -t mangle -A OUTPUT -m owner ! --gid-owner 23333 -j ACORE_SELF
 ```
 
-1. Modify the way Xray is run so that it runs as a user with `uid=0` and `gid=23333`. Refer to [this section](#_3-configure-max-open-files-run-xray-client).
+3. Change the way Acore is run so that it runs with GID 23333. Refer to [this section](#_3-configure-max-open-files-run-acore-client).
 
 ## Below is a complete configuration process for implementing global TProxy
 
 ### 1. Complete the Prerequisites and User Addition steps above
 
-### 2. Prepare Xray Configuration File
+### 2. Prepare Acore Configuration File
 
-Configure Xray `dokodemo-door` to listen on port 12345, enable `followRedirect` and `tproxy`. Setting `sniffing` is not required:
+Configure an Acore `dokodemo-door` inbound to listen on port 12345, and enable `followRedirect` and `tproxy`. Setting `sniffing` is not required:
 
 ```json
 {
@@ -114,48 +135,50 @@ Configure Xray `dokodemo-door` to listen on port 12345, enable `followRedirect` 
 }
 ```
 
-### 3. Configure Max Open Files & Run Xray Client
+### 3. Configure Max Open Files & Run Acore Client
 
 For issues regarding the maximum number of open files, see: **[Too many open files issue](https://guide.v2fly.org/app/tproxy.html#解决-too-many-open-files-问题)**.
 
-Currently, Xray servers installed using the official script automatically configure the maximum open file limit, so no further modification is needed.
+**Systems using systemd**
+
+When Acore runs from the `acore.service` in [Download and Install](/en/document/install), the unit's `LimitNOFILE=1000000` already sets the maximum number of open files. Adding the `Group=acore_tproxy` drop-in from the previous step is all you need; you do not have to run the commands below. The server uses the same unit and needs no further changes.
 
 **Android System**
 
 ```bash
 ulimit -SHn 1000000
-setuidgid 0:23333 "Command to run Xray"&
+setuidgid 0:23333 "Command to run Acore"&
 ```
 
 **Other Linux Systems**
 
 ```bash
 ulimit -SHn 1000000
-sudo -u xray_tproxy "Command to run Xray"&
+sudo -u acore_tproxy "Command to run Acore"&
 ```
 
 For example:
 
 ```bash
 ulimit -SHn 1000000
-sudo -u xray_tproxy xray -c /etc/xray/config.json &
+sudo -u acore_tproxy acore run -c /usr/local/etc/acore/config.json &
 ```
 
 _First command:_
 
-Changes the maximum number of open files. It is only effective for the current terminal and must be run every time before starting Xray. This command sets the maximum file limit for the client.
+Changes the maximum number of open files. It is only effective for the current terminal and must be run every time before starting Acore. This command sets the maximum file limit for the client.
 
 _Second command:_
 
-Runs the Xray client as a user with `uid=0` and a non-zero `gid`. The `&` at the end indicates running in the background.
+Runs the Acore client as a user with `uid=0` and a non-zero `gid`. The `&` at the end indicates running in the background.
 
 **Check if Max Open Files was set successfully**
 
 ```bash
-cat /proc/PID_OF_XRAY/limits
+cat /proc/<PID of Acore>/limits
 ```
 
-Find the `max open files` item; it should match the value you set. You can get the PID by running `ps`, `ps -aux`, `ps -a`, or `pidof xray`.
+Find the `max open files` item; it should match the value you set. You can get the PID by running `ps`, `ps -aux`, `ps -a`, or `pidof acore`.
 
 Check both the server and the client.
 
@@ -168,38 +191,38 @@ ip rule add fwmark 1 table 100
 ip route add local 0.0.0.0/0 dev lo table 100
 
 # Proxy LAN devices
-iptables -t mangle -N XRAY
+iptables -t mangle -N ACORE
 # "Gateway IPv4 subnet" is obtained by running "ip address | grep -w inet | awk '{print $2}'". There are usually multiple.
-iptables -t mangle -A XRAY -d Gateway_IPv4_Subnet_1 -j RETURN
-iptables -t mangle -A XRAY -d Gateway_IPv4_Subnet_2 -j RETURN
+iptables -t mangle -A ACORE -d Gateway_IPv4_Subnet_1 -j RETURN
+iptables -t mangle -A ACORE -d Gateway_IPv4_Subnet_2 -j RETURN
 ...
 
 # Direct connection for Multicast/Class E/Broadcast addresses
-iptables -t mangle -A XRAY -d 224.0.0.0/3 -j RETURN
+iptables -t mangle -A ACORE -d 224.0.0.0/3 -j RETURN
 
 
 # If the gateway serves as the main router, add this line.
-# See: https://xtls.github.io/en/document/level-2/transparent_proxy/transparent_proxy.html#other-notes-on-iptables-transparent-proxy
+# See "Other Notes on iptables Transparent Proxy" in "Introduction to Transparent Proxy" on this site.
 # Gateway_LAN_IPv4_Subnet is one of the results from "ip address | grep -w "inet" | awk '{print $2}'".
-iptables -t mangle -A XRAY ! -s Gateway_LAN_IPv4_Subnet -j RETURN
+iptables -t mangle -A ACORE ! -s Gateway_LAN_IPv4_Subnet -j RETURN
 
 # Mark TCP packets with 1, forward to port 12345
-# Traffic is accepted by Xray dokodemo-door only if mark is set to 1
-iptables -t mangle -A XRAY -p tcp -j TPROXY --on-port 12345 --tproxy-mark 1
-iptables -t mangle -A XRAY -p udp -j TPROXY --on-port 12345 --tproxy-mark 1
+# The mark must match "fwmark 1" in the ip rule above so that policy routing delivers the traffic to the local Acore dokodemo-door
+iptables -t mangle -A ACORE -p tcp -j TPROXY --on-port 12345 --tproxy-mark 1
+iptables -t mangle -A ACORE -p udp -j TPROXY --on-port 12345 --tproxy-mark 1
 # Apply rules
-iptables -t mangle -A PREROUTING -j XRAY
+iptables -t mangle -A PREROUTING -j ACORE
 
 # Proxy the Gateway itself
-iptables -t mangle -N XRAY_MASK
-iptables -t mangle -A XRAY_MASK -m owner --gid-owner 23333 -j RETURN
-iptables -t mangle -A XRAY_MASK -d Gateway_IPv4_Subnet_1 -j RETURN
-iptables -t mangle -A XRAY_MASK -d Gateway_IPv4_Subnet_2 -j RETURN
+iptables -t mangle -N ACORE_MASK
+iptables -t mangle -A ACORE_MASK -m owner --gid-owner 23333 -j RETURN
+iptables -t mangle -A ACORE_MASK -d Gateway_IPv4_Subnet_1 -j RETURN
+iptables -t mangle -A ACORE_MASK -d Gateway_IPv4_Subnet_2 -j RETURN
 ...
-iptables -t mangle -A XRAY_MASK -d 224.0.0.0/3 -j RETURN
-iptables -t mangle -A XRAY_MASK -j MARK --set-mark 1
-iptables -t mangle -A OUTPUT -p tcp -j XRAY_MASK
-iptables -t mangle -A OUTPUT -p udp -j XRAY_MASK
+iptables -t mangle -A ACORE_MASK -d 224.0.0.0/3 -j RETURN
+iptables -t mangle -A ACORE_MASK -j MARK --set-mark 1
+iptables -t mangle -A OUTPUT -p tcp -j ACORE_MASK
+iptables -t mangle -A OUTPUT -p udp -j ACORE_MASK
 ```
 
 **Proxy IPv6 (Optional)**
@@ -209,28 +232,28 @@ ip -6 rule add fwmark 1 table 106
 ip -6 route add local ::/0 dev lo table 106
 
 # Proxy LAN devices
-ip6tables -t mangle -N XRAY6
+ip6tables -t mangle -N ACORE6
 # "Gateway IPv6 subnet" is obtained by running "ip address | grep -w inet6 | awk '{print $2}'".
-ip6tables -t mangle -A XRAY6 -d Gateway_IPv6_Subnet_1 -j RETURN
-ip6tables -t mangle -A XRAY6 -d Gateway_IPv6_Subnet_2 -j RETURN
+ip6tables -t mangle -A ACORE6 -d Gateway_IPv6_Subnet_1 -j RETURN
+ip6tables -t mangle -A ACORE6 -d Gateway_IPv6_Subnet_2 -j RETURN
 ...
 
 # If the gateway serves as the main router, add this line.
-# See: https://xtls.github.io/en/document/level-2/transparent_proxy/transparent_proxy.html#other-notes-on-iptables-transparent-proxy
+# See "Other Notes on iptables Transparent Proxy" in "Introduction to Transparent Proxy" on this site.
 # Gateway_LAN_IPv6_Subnet is one of the results from "ip address | grep -w "inet6" | awk '{print $2}'".
-ip6tables -t mangle -A XRAY6 ! -s Gateway_LAN_IPv6_Subnet -j RETURN
+ip6tables -t mangle -A ACORE6 ! -s Gateway_LAN_IPv6_Subnet -j RETURN
 
-ip6tables -t mangle -A XRAY6 -p udp -j TPROXY --on-port 12345 --tproxy-mark 1
-ip6tables -t mangle -A XRAY6 -p tcp -j TPROXY --on-port 12345 --tproxy-mark 1
-ip6tables -t mangle -A PREROUTING -j XRAY6
+ip6tables -t mangle -A ACORE6 -p udp -j TPROXY --on-port 12345 --tproxy-mark 1
+ip6tables -t mangle -A ACORE6 -p tcp -j TPROXY --on-port 12345 --tproxy-mark 1
+ip6tables -t mangle -A PREROUTING -j ACORE6
 
 # Proxy the Gateway itself
-ip6tables -t mangle -N XRAY6_MASK
-ip6tables -t mangle -A XRAY6_MASK -m owner --gid-owner 23333 -j RETURN
-ip6tables -t mangle -A XRAY6_MASK -d Gateway_IPv6_Subnet_1 -j RETURN
-ip6tables -t mangle -A XRAY6_MASK -d Gateway_IPv6_Subnet_2 -j RETURN
+ip6tables -t mangle -N ACORE6_MASK
+ip6tables -t mangle -A ACORE6_MASK -m owner --gid-owner 23333 -j RETURN
+ip6tables -t mangle -A ACORE6_MASK -d Gateway_IPv6_Subnet_1 -j RETURN
+ip6tables -t mangle -A ACORE6_MASK -d Gateway_IPv6_Subnet_2 -j RETURN
 ...
-ip6tables -t mangle -A XRAY6_MASK -j MARK --set-mark 1
-ip6tables -t mangle -A OUTPUT -p tcp -j XRAY6_MASK
-ip6tables -t mangle -A OUTPUT -p udp -j XRAY6_MASK
+ip6tables -t mangle -A ACORE6_MASK -j MARK --set-mark 1
+ip6tables -t mangle -A OUTPUT -p tcp -j ACORE6_MASK
+ip6tables -t mangle -A OUTPUT -p udp -j ACORE6_MASK
 ```

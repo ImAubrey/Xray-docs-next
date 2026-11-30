@@ -1,55 +1,100 @@
 # DNS
 
-DNS 是一个出站协议，主要用于拦截和转发 DNS 查询。
-
-此出站协议只能接收 DNS 流量（包含基于 UDP 和 TCP 协议的查询），其它类型的流量会导致错误。
-
-在处理 DNS 查询时，此出站协议会将 IP 查询（即 A 和 AAAA）转发给内置的 [DNS 服务器](../dns.md)。其它类型的查询流量见下的 `nonIPQuery`。
+DNS 是一个出站协议，用于接收 routing 送入的传统 UDP/TCP DNS 查询，并按规则转发或处理。DoH、DoT、DoQ 不适用于此出站。
 
 ## OutboundConfigurationObject
 
+该对象写在 DNS `OutboundObject` 的 `settings` 中：
+
 ```json
 {
-  "network": "tcp",
-  "address": "1.1.1.1",
-  "port": 53,
-  "userLevel": 0,
-  "nonIPQuery": "skip",
-  "blockTypes": [65]
+  "protocol": "dns",
+  "settings": {
+    "rewriteNetwork": "udp",
+    "rewriteAddress": "1.1.1.1",
+    "rewritePort": 53,
+    "userLevel": 0,
+    "udpIdleTimeout": 5,
+    "rules": [
+      {
+        "action": "drop",
+        "qType": 65
+      },
+      {
+        "action": "hijack",
+        "qType": "1,28"
+      },
+      {
+        "action": "direct"
+      }
+    ]
+  },
+  "tag": "dns_out"
 }
 ```
 
-> `network`: "tcp" | "udp"
+上例直接丢弃 HTTPS(65) 查询，不返回 DNS 响应；A/AAAA 使用 `hijack` 交给内置 DNS；其它记录由最后一条 `direct` 规则正常转发。该策略会让发出 HTTPS 查询的客户端等待自身超时后再回退，但不会阻断 TXT、MX、NS 等其它记录。
 
-修改 DNS 流量的传输层协议，可选的值有 `"tcp"` 和 `"udp"`。当不指定时，保持来源的传输方式不变。
+### rewriteNetwork / rewriteAddress / rewritePort
 
-> `address`: address
+重写 DNS 查询发往的目标协议、地址和端口。未配置的字段保持原始目标。`rewriteNetwork` 可取 `"tcp"` 或 `"udp"`。旧字段 `network`、`address`、`port` 仍兼容（同时写时旧字段优先），但新配置应使用 `rewrite*`。
 
-修改 DNS 服务器地址。当不指定时，保持来源中指定的地址不变。
+### userLevel
 
-> `port`: number
+用户等级，连接会使用这个用户等级对应的 [本地策略](/config/policy.md#levelpolicyobject)。默认 0。
 
-修改 DNS 服务器端口。当不指定时，保持来源中指定的端口不变。
+### udpIdleTimeout
 
-> `userLevel`: number
+（v2026.11.29 之后加入）UDP 客户端会话的空闲时限，单位为秒，默认值为 `5`；不填或填 `0` 时使用默认值。
 
-用户等级，连接会使用这个用户等级对应的 [本地策略](../policy.md#levelpolicyobject)，主要影响该出站的超时。
+Acore 每隔该时限的一半检查一次会话：自上次检查以来没有查询也没有应答（内置 DNS 给出的应答也算）的会话即被关闭。因此一个客户端端口上最后一次查询或应答之后，经过该时限的一半到全部，会话被关闭；只问一次并得到应答的会话在时限到达时关闭。DNS 的 UDP 交互在应答后即告结束，而客户端通常每个查询换一个源端口，按普通连接的空闲时间保留只会让大量已结束的会话占用内存。同一端口之后再发查询会建立新会话，不影响解析。
 
-> `nonIPQuery`: string
+该时限不应小于上游解析通常需要的时间：会话关闭时仍未返回的应答会被丢弃。它只作用于 UDP 来源的会话；TCP 来源的会话仍使用 `userLevel` 对应[本地策略](/config/policy.md#levelpolicyobject)的 `connIdle`。
 
-控制非 IP 查询（非 A 和 AAAA），`"drop"` 丢弃; `"skip"` 不由内置 DNS 服务器处理，将转发给目标; `"reject"` 返回一个 DNS reject 响应，直接显式拒绝请求，相比 `"drop"` 可以避免应用程序消耗过长时间等待 DNS 响应到超时。
+入站另有作用于其客户端 UDP 会话的 [`udpIdleTimeout`](/config/inbound.md#udpidletimeout)（不设置时，已得到回复的会话为 120 秒）；两处中先到的一处结束会话。
 
-默认值为 `"reject"`。
+### rules
 
-> `blockTypes`: array
+规则按配置顺序匹配，`qType` 与 `domain` 同时存在时为 AND 关系。第一个命中的规则决定动作。
 
-为一个 int 数组，屏蔽数组中的查询类型，如 `"blockTypes": [65,28]` 表示屏蔽 type 65(HTTPS) 和 28(AAAA). 常见用途包括屏蔽 type 65 以阻止浏览器发起 ECH.
+若没有规则命中，内置补偿策略为：
 
-当查询类型命中 `blockTypes` 时，会在进一步处理前被屏蔽：
+- A(1) 和 AAAA(28)：`hijack` 到内置 DNS；
+- 其它类型：`return`，RCODE 默认为 `0`，即空响应。
 
-- 当 `nonIPQuery` 为 `"reject"` 时，返回 DNS reject 响应。
-- 其他情况下会直接丢弃（drop）。
+### RuleObject
 
-通常配合 `nonIPQuery: "skip"` 使用，以“转发其它非 A/AAAA 查询，但屏蔽其中部分类型”。如果 `nonIPQuery` 为 `"drop"` 或 `"reject"`，非 A/AAAA 查询本来就不会被转发，此时 `blockTypes` 主要用于屏蔽 A/AAAA（不推荐；更建议在内置 DNS 的 `queryStrategy` 中控制 IPv4/IPv6）。
+```json
+{
+  "action": "drop",
+  "qType": 65,
+  "domain": ["domain:example.com"]
+}
+```
 
-## DNS 配置实例 <Badge text="WIP" type="warning"/>
+`action` 支持（不区分大小写，其他取值启动报错）：
+
+- `direct`：将原查询直接发往目标 DNS；出站级 `rewrite*` 仍生效；命中[响应缓存](#响应缓存)时直接由缓存应答；
+- `hijack`：交给 [内置 DNS](/config/dns.md)，目前仅支持 IN 类 A/AAAA；对其他类型命中 `hijack` 时返回 `rCode` 指定的空响应并在日志中报错；
+- `drop`：丢弃且不响应；
+- `return`：立即返回 `rCode` 指定的 DNS 响应。
+
+`qType` 可以是整数、数字字符串或范围，例如 `65`、`"1,28"`、`"5-10,65"`。省略时匹配全部类型。
+
+`rCode` 取值范围为 `0..65535`，超出范围启动报错；用于 `return`（以及 `hijack` 遇到非 A/AAAA 时的空响应），省略时默认为 `0`。
+
+`domain` 的写法与路由规则一致，支持 `domain:`、`full:`、`regexp:`、`geosite:` 和外部 geosite 数据。省略时匹配全部域名。
+
+旧 `nonIPQuery` 与 `blockTypes` 会自动转换成等价规则（启动时给出弃用警告），但不能和 `rules` 混用，后续应迁移到规则写法。转换方式：
+
+- `blockTypes` 中的类型：`nonIPQuery` 为 `"reject"`（默认）时 `return` RCODE 5（REFUSED），否则 `drop`；
+- 然后 A/AAAA 一律 `hijack`；
+- 其余类型：`"reject"` 为 `return` RCODE 5，`"drop"` 为 `drop`，`"skip"` 为 `direct`。
+
+### 响应缓存
+
+DNS 出站自带一个响应缓存（Acore 扩展，不可配置）：
+
+- `direct` 转发后收到的上游响应，以及 `hijack` 由内置 DNS 生成的 A/AAAA 响应，按「`rewrite*` 目标 + 域名 + 记录类型 + 类」缓存；TTL 取响应中各记录的最小 TTL，为 0 的响应不缓存。
+- 之后 `direct`、`hijack` 遇到相同的查询时直接用缓存应答（替换查询 ID，TTL 改写为剩余秒数），不再查询上游；条目过期后仍以 TTL 1 应答。
+- 缓存在进程内所有 DNS 出站之间共享，按 `rewrite*` 目标隔离；最多 4096 条，满时淘汰最早过期的条目。

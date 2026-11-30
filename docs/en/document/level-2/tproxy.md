@@ -1,32 +1,33 @@
 # Transparent Proxy (TProxy) Configuration Tutorial
 
-This configuration is based on the [New V2Ray Plain Guide for Transparent Proxy (TProxy)](https://guide.v2fly.org/app/tproxy.html), adding new features from Xray. It utilizes the VLESS + XTLS Vision scheme. Unlike the old tutorial which defaulted to proxying outbound traffic, this configuration defaults to direct connection for outbound traffic. Users should adjust this according to their actual needs.
+This configuration is based on the [New V2Ray Plain Guide for Transparent Proxy (TProxy)](https://guide.v2fly.org/app/tproxy.html) and uses the VLESS + XTLS Vision (TLS) scheme. Unlike the old tutorial which defaulted to proxying outbound traffic, this configuration defaults to direct connection for outbound traffic. Users should adjust this according to their actual needs.
 
-All configurations in this article have been successfully tested on Raspberry Pi 2B and Ubuntu 20.04. If you are using a different environment, please adjust the configuration accordingly.
+The original configuration in this article was successfully tested on Raspberry Pi 2B and Ubuntu 20.04 (the original tutorial was based on upstream Xray-core). If you are using a different environment, please adjust the configuration accordingly.
 
 ## Before You Start
 
 Please check that your device has an active network connection, the server-side is successfully configured, and the client is installed.
 
-It is worth noting that many transparent proxy tutorials instruct you to enable IP Forwarding on Linux. However, doing so can degrade `Splice` performance. For details, please refer to [Detective Story Part 3: How we solved the mystery of Splice performance dropping even below Direct](https://github.com/XTLS/Xray-core/discussions/59).
+It is worth noting that many transparent proxy tutorials instruct you to enable IP Forwarding on Linux. However, doing so can degrade `Splice` performance. For details, please refer to the upstream discussion [Detective Story Part 3: How we solved the mystery of Splice performance dropping even below Direct](https://github.com/XTLS/Xray-core/discussions/59).
 
-I would like to add that many transparent proxy tutorials use Netfilter for traffic splitting (routing), allowing direct traffic to go out without passing through Xray. In that case, IP Forwarding must be enabled. However, some tutorials, like this one, direct _all_ traffic into Xray, and the routing module within Xray handles the splitting. In this scenario, IP Forwarding does **not** need to be enabled.
+I would like to add that many transparent proxy tutorials use Netfilter for traffic splitting (routing), allowing direct traffic to go out without passing through Acore. In that case, IP Forwarding must be enabled. However, some tutorials, like this one, direct _all_ traffic into Acore, and the routing module within Acore handles the splitting. In this scenario, IP Forwarding does **not** need to be enabled.
 
-## Xray Configuration
+## Acore Configuration
 
-For a better routing experience, please replace the default routing rule files with [Loyalsoldier/v2ray-rules-dat](https://github.com/Loyalsoldier/v2ray-rules-dat); otherwise, Xray-core will not be able to load this configuration.
+See [Download and Install](/en/document/install) for installing Acore. This configuration uses categories such as `geosite:category-ads-all` and `geoip:telegram` provided by [Loyalsoldier/v2ray-rules-dat](https://github.com/Loyalsoldier/v2ray-rules-dat). The `geoip.dat` and `geosite.dat` shipped in the Acore release packages come from that project and, in the standard deployment, live in `/usr/local/share/acore/`. To update them to the latest version, download the replacements and restart Acore:
 
 ```bash
-sudo curl -oL /usr/local/share/xray/geoip.dat https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geoip.dat
-sudo curl -oL /usr/local/share/xray/geosite.dat https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geosite.dat
+sudo curl -L -o /usr/local/share/acore/geoip.dat https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geoip.dat
+sudo curl -L -o /usr/local/share/acore/geosite.dat https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geosite.dat
+sudo systemctl restart acore
 ```
 
 ```json
 {
   "log": {
     "loglevel": "warning",
-    "error": "/var/log/xray/error.log",
-    "access": "/var/log/xray/access.log"
+    "error": "/var/log/acore/error.log",
+    "access": "/var/log/acore/access.log"
   },
   "inbounds": [
     {
@@ -80,8 +81,11 @@ sudo curl -oL /usr/local/share/xray/geosite.dat https://github.com/Loyalsoldier/
         ]
       },
       "streamSettings": {
-        "network": "tcp",
-        "security": "xtls",
+        "network": "raw",
+        "security": "tls",
+        "tlsSettings": {
+          "serverName": "Server_Domain"
+        },
         "sockopt": {
           "mark": 2
         }
@@ -102,12 +106,10 @@ sudo curl -oL /usr/local/share/xray/geosite.dat https://github.com/Loyalsoldier/
       "settings": {
         "address": "8.8.8.8"
       },
-      "proxySettings": {
-        "tag": "proxy"
-      },
       "streamSettings": {
         "sockopt": {
-          "mark": 2
+          "mark": 2,
+          "dialerProxy": "proxy"
         }
       }
     }
@@ -167,6 +169,12 @@ sudo curl -oL /usr/local/share/xray/geosite.dat https://github.com/Loyalsoldier/
 This configuration hijacks all traffic sent to port 53 to solve DNS pollution issues, so the DNS server addresses on the client and the local machine can be configured arbitrarily.
 :::
 
+::: tip Configuration notes
+- The legacy `"security": "xtls"` has been removed, and configuring it is an error. XTLS Vision requires `"security": "tls"` (or REALITY) together with `"flow": "xtls-rprx-vision"`.
+- Acore's outbound `proxySettings` only reads the `transportLayer` field; it does not read `tag`, so writing it has no effect. To send the queries of `dns-out` through `proxy`, use `sockopt.dialerProxy` (a balancer tag also works); see [SockoptObject](/en/config/transport#sockoptobject).
+- Every outbound that opens connections (`direct`, `proxy`, `dns-out`) sets `sockopt.mark: 2`, and the Netfilter rules below use it to let Acore's own traffic through, avoiding loops.
+:::
+
 ## Policy Routing Configuration
 
 ```bash
@@ -197,7 +205,7 @@ define RESERVED_IP = {
     255.255.255.255/32
 }
 
-table ip xray {
+table ip acore {
         chain prerouting {
                 type filter hook prerouting priority mangle; policy accept;
                 ip daddr $RESERVED_IP return
@@ -224,38 +232,38 @@ Write the above configuration to a file (e.g., `nft.conf`), then give the file e
 :::
 
 ```bash
-iptables -t mangle -N XRAY
-iptables -t mangle -A XRAY -d 10.0.0.0/8 -j RETURN
-iptables -t mangle -A XRAY -d 100.64.0.0/10 -j RETURN
-iptables -t mangle -A XRAY -d 127.0.0.0/8 -j RETURN
-iptables -t mangle -A XRAY -d 169.254.0.0/16 -j RETURN
-iptables -t mangle -A XRAY -d 172.16.0.0/12 -j RETURN
-iptables -t mangle -A XRAY -d 192.0.0.0/24 -j RETURN
-iptables -t mangle -A XRAY -d 224.0.0.0/4 -j RETURN
-iptables -t mangle -A XRAY -d 240.0.0.0/4 -j RETURN
-iptables -t mangle -A XRAY -d 255.255.255.255/32 -j RETURN
-iptables -t mangle -A XRAY -d 192.168.0.0/16 -p tcp ! --dport 53 -j RETURN
-iptables -t mangle -A XRAY -d 192.168.0.0/16 -p udp ! --dport 53 -j RETURN
-iptables -t mangle -A XRAY -p tcp -j TPROXY --on-port 12345 --tproxy-mark 1
-iptables -t mangle -A XRAY -p udp -j TPROXY --on-port 12345 --tproxy-mark 1
-iptables -t mangle -A PREROUTING -j XRAY
+iptables -t mangle -N ACORE
+iptables -t mangle -A ACORE -d 10.0.0.0/8 -j RETURN
+iptables -t mangle -A ACORE -d 100.64.0.0/10 -j RETURN
+iptables -t mangle -A ACORE -d 127.0.0.0/8 -j RETURN
+iptables -t mangle -A ACORE -d 169.254.0.0/16 -j RETURN
+iptables -t mangle -A ACORE -d 172.16.0.0/12 -j RETURN
+iptables -t mangle -A ACORE -d 192.0.0.0/24 -j RETURN
+iptables -t mangle -A ACORE -d 224.0.0.0/4 -j RETURN
+iptables -t mangle -A ACORE -d 240.0.0.0/4 -j RETURN
+iptables -t mangle -A ACORE -d 255.255.255.255/32 -j RETURN
+iptables -t mangle -A ACORE -d 192.168.0.0/16 -p tcp ! --dport 53 -j RETURN
+iptables -t mangle -A ACORE -d 192.168.0.0/16 -p udp ! --dport 53 -j RETURN
+iptables -t mangle -A ACORE -p tcp -j TPROXY --on-port 12345 --tproxy-mark 1
+iptables -t mangle -A ACORE -p udp -j TPROXY --on-port 12345 --tproxy-mark 1
+iptables -t mangle -A PREROUTING -j ACORE
 
-iptables -t mangle -N XRAY_SELF
-iptables -t mangle -A XRAY_SELF -d 10.0.0.0/8 -j RETURN
-iptables -t mangle -A XRAY_SELF -d 100.64.0.0/10 -j RETURN
-iptables -t mangle -A XRAY_SELF -d 127.0.0.0/8 -j RETURN
-iptables -t mangle -A XRAY_SELF -d 169.254.0.0/16 -j RETURN
-iptables -t mangle -A XRAY_SELF -d 172.16.0.0/12 -j RETURN
-iptables -t mangle -A XRAY_SELF -d 192.0.0.0/24 -j RETURN
-iptables -t mangle -A XRAY_SELF -d 224.0.0.0/4 -j RETURN
-iptables -t mangle -A XRAY_SELF -d 240.0.0.0/4 -j RETURN
-iptables -t mangle -A XRAY_SELF -d 255.255.255.255/32 -j RETURN
-iptables -t mangle -A XRAY_SELF -d 192.168.0.0/16 -p tcp ! --dport 53 -j RETURN
-iptables -t mangle -A XRAY_SELF -d 192.168.0.0/16 -p udp ! --dport 53 -j RETURN
-iptables -t mangle -A XRAY_SELF -m mark --mark 2 -j RETURN
-iptables -t mangle -A XRAY_SELF -p tcp -j MARK --set-mark 1
-iptables -t mangle -A XRAY_SELF -p udp -j MARK --set-mark 1
-iptables -t mangle -A OUTPUT -j XRAY_SELF
+iptables -t mangle -N ACORE_SELF
+iptables -t mangle -A ACORE_SELF -d 10.0.0.0/8 -j RETURN
+iptables -t mangle -A ACORE_SELF -d 100.64.0.0/10 -j RETURN
+iptables -t mangle -A ACORE_SELF -d 127.0.0.0/8 -j RETURN
+iptables -t mangle -A ACORE_SELF -d 169.254.0.0/16 -j RETURN
+iptables -t mangle -A ACORE_SELF -d 172.16.0.0/12 -j RETURN
+iptables -t mangle -A ACORE_SELF -d 192.0.0.0/24 -j RETURN
+iptables -t mangle -A ACORE_SELF -d 224.0.0.0/4 -j RETURN
+iptables -t mangle -A ACORE_SELF -d 240.0.0.0/4 -j RETURN
+iptables -t mangle -A ACORE_SELF -d 255.255.255.255/32 -j RETURN
+iptables -t mangle -A ACORE_SELF -d 192.168.0.0/16 -p tcp ! --dport 53 -j RETURN
+iptables -t mangle -A ACORE_SELF -d 192.168.0.0/16 -p udp ! --dport 53 -j RETURN
+iptables -t mangle -A ACORE_SELF -m mark --mark 2 -j RETURN
+iptables -t mangle -A ACORE_SELF -p tcp -j MARK --set-mark 1
+iptables -t mangle -A ACORE_SELF -p udp -j MARK --set-mark 1
+iptables -t mangle -A OUTPUT -j ACORE_SELF
 ```
 
 After the configuration is complete, change the default gateway of other devices in the LAN to the IP of this device to bypass the firewall directly. After successfully testing on both other hosts and the local machine, you can proceed to the next step.

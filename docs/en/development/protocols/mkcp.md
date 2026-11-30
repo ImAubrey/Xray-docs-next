@@ -6,6 +6,14 @@ mKCP is a stream transport protocol, modified from the [KCP Protocol](https://gi
 
 mKCP has no version number and does not guarantee compatibility between versions.
 
+::: tip Acore implementation
+How packets are encapsulated depends on [`kcpSettings`](/en/config/transports/mkcp.md) (see `go-main/transport/internet/kcp/` for the implementation):
+
+- Without `seed`: Authentication A is the FNV-1a of "Data Length L + Segment Part", and the whole packet is then obfuscated once more with XOR.
+- With `seed`: the packet consists of a random nonce and AES-128-GCM ciphertext, with the key being the first 16 bytes of SHA-256(`seed`).
+- With `header`: a camouflage header is prepended to the data above.
+:::
+
 ## Dependencies
 
 ### Underlying Protocol

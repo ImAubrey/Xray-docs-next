@@ -1,6 +1,6 @@
 # Wireguard
 
-Standard Wireguard protocol implementation.
+Standard Wireguard protocol implementation. Acore's WireGuard runs entirely in user space: it uses the gVisor network stack, creates no system network interface, and uses neither a kernel TUN nor the WireGuard kernel module.
 
 ::: danger
 **The Wireguard protocol is not designed specifically for bypassing firewalls. If used at the outermost layer to cross the Great Firewall, distinctive characteristics may lead to the server being blocked.**
@@ -23,25 +23,26 @@ Standard Wireguard protocol implementation.
       "publicKey": "PUBLIC_KEY"
     }
   ],
-  "noKernelTun": false,
   "mtu": 1420, // optional, default 1420
   "reserved": [1, 2, 3],
-  "workers": 2, // optional, default runtime.NumCPU()
+  "workers": 2, // optional, default 1
   "domainStrategy": "ForceIP"
 }
 ```
 
 ::: tip
-Currently, configuring `streamSettings` is not supported in the Wireguard protocol outbound.
+The WireGuard outbound itself sends UDP packets, so the transport (`network`) in `streamSettings` and security layers such as TLS/REALITY have no effect on it; `sockopt` (such as `dialerProxy`, `mark`, `interface`) still applies to these UDP connections.
 :::
 
 > `secretKey`: string
 
 User private key. Required.
 
+All keys on this page (`secretKey`, `publicKey`, `preSharedKey`) can be written in base64 (standard or URL-safe encoding; the trailing `=` may be omitted) or hex. Use `acore wg` to generate a key pair: in its output, `PrivateKey` is the private key and `Password` is the corresponding public key; `acore wg -i "<private key>"` computes the public key from an existing private key.
+
 > `address`: string array
 
-Wireguard will start a virtual network interface (tun) locally. Use one or more IP addresses; IPv6 is supported.
+One or more IP addresses used by the local end inside the WireGuard tunnel; IPv6 is supported. Acore uses these addresses in its user-space network stack and does not create a network interface on the system.
 
 Two formats are supported:
 
@@ -50,17 +51,11 @@ Two formats are supported:
 
 > `noKernelTun`: true | false
 
-By default, the core detects if it is running on Linux and if the current user has `CAP_NET_ADMIN` permissions to decide whether to enable the system virtual network interface; otherwise, it uses gVisor. Using the system virtual interface offers relatively higher performance. Note that this is only for processing IP packets and has nothing to do with the wireguard kernel module.
-
-This detection may not always be accurate. For example, some LXC virtualization environments may not have TUN permissions at all, causing the outbound to fail. Therefore, you can set this option to manually disable it.
-
-When using the system virtual interface, it occupies IPv6 routing table number `10230`. Each additional Wireguard outbound will use subsequent routing tables sequentially; for example, the second one will use routing table `10231`, and so on.
-
-Note that if a second Xray instance is started on the same machine, it will not assign the next routing table number but will continue trying to use routing table `10230`. Since it is already occupied by the first Xray instance, it will fail to connect. If absolutely needed, you must set this option to disable the system virtual interface.
+Kept for compatibility with old configurations; it is parsed but has no effect. Acore always uses the user-space gVisor network stack, never detects or uses a system virtual network interface, and does not occupy any system routing table.
 
 > `mtu`: int
 
-MTU size of the underlying Wireguard tun.
+MTU size of the underlying Wireguard tun. Default `1420`.
 
 <details>
 <summary>MTU Calculation Method</summary>
@@ -83,21 +78,21 @@ The structure of a Wireguard packet is as follows:
 
 > `reserved` \[ number \]
 
-Wireguard reserved bytes, fill as needed. Must be empty or exactly 3 bytes.
+Wireguard reserved bytes, fill as needed. Must be empty or exactly 3 bytes, otherwise startup fails.
 
 > `workers`: int
 
-Number of threads used by Wireguard. Defaults to the number of system cores.
+Number of goroutines Wireguard uses to receive data. When omitted or less than or equal to 0, it is 1.
 
 > `peers`: \[ [Peers](#peers) \]
 
-List of Wireguard servers, where each item is a server configuration.
+List of Wireguard servers, where each item is a server configuration. Different peers must not share the same `publicKey`, otherwise startup fails.
 
 > `domainStrategy`: "ForceIPv6v4" | "ForceIPv6" | "ForceIPv4v6" | "ForceIPv4" | "ForceIP"
 
-Controls the domain resolution strategy when the Wireguard server address is a domain name or the target address of the proxied traffic is a domain name.
+Controls the domain resolution strategy when the Wireguard server address is a domain name or the target address of the proxied traffic is a domain name. Values are case-insensitive; any other value causes a startup error.
 
-Unlike most proxy protocols, Wireguard does not allow passing domain names as targets. Therefore, if the incoming target is a domain, it needs to be resolved to an IP address before transmission. This is handled by Xray's built-in DNS. The meaning of this field is the same as `domainStrategy` in `Freedom` outbound. The default value is `ForceIP`.
+Unlike most proxy protocols, Wireguard does not allow passing domain names as targets. Therefore, if the incoming target is a domain, it needs to be resolved to an IP address before transmission. This is handled by Acore's built-in DNS. The meaning of this field is the same as `domainStrategy` in `Freedom` outbound. The default value is `ForceIP`.
 
 The `domainStrategy` of `Freedom` outbound includes options like `UseIP`, which are not provided here because Wireguard must obtain a usable IP and cannot perform the behavior of falling back to a domain name after `UseIP` resolution fails.<br>
 Note: When applied to proxied traffic, this option is also constrained by the `address` option. For example, if you set `ForceIPv6v4` but no IPv6 address is set in `address`, even if the target domain has AAAA records, they will not be resolved/used.
@@ -108,7 +103,7 @@ Note: When applied to proxied traffic, this option is also constrained by the `a
 {
   "endpoint": "ENDPOINT_ADDR",
   "publicKey": "PUBLIC_KEY",
-  "preSharedKey": "PRE_SHARED_KEY", // optional, default "0000000000000000000000000000000000000000000000000000000000000000"
+  "preSharedKey": "PRE_SHARED_KEY", // optional
   "keepAlive": 0, // optional, default 0
   "allowedIPs": ["0.0.0.0/0"] // optional, default ["0.0.0.0/0", "::0/0"]
 }
@@ -127,7 +122,7 @@ Server public key, used for verification, required.
 
 > `preSharedKey`: string
 
-Additional symmetric encryption key.
+Additional symmetric encryption key (optional).
 
 > `keepAlive`: int
 

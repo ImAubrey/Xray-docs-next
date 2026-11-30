@@ -1,8 +1,10 @@
 # RAW
 
-更名自曾经的 TCP 传输层（原名称有歧义），出站 RAW 传输层直接发送经代理协议包装后产生的 TCP、UDP 数据，核心不使用其它传输层（如 [XHTTP](https://github.com/XTLS/Xray-core/discussions/4113)）承载其流量。
+RAW 是原来的 TCP 传输（原名称有歧义），`"network": "raw"` 与 `"network": "tcp"`、`rawSettings` 与 `tcpSettings` 互为别名，两者同时出现时使用 `rawSettings`。省略 `network` 时使用 RAW。
 
-可以和各种协议有多种组合模式。
+使用 RAW 时，出站把经代理协议包装后的 TCP、UDP 数据直接写入 TCP 连接，不再经过其它传输层（如 [XHTTP](/config/transports/xhttp.md)）。RAW 可以和各种代理协议组合，`security` 可以是 `none`、`tls` 或 `reality`。
+
+RAW 也可以作为 [AXPath](/config/transports/axpath.md) 的子流承载（`"axpath": true`）。
 
 ## RawObject
 
@@ -25,7 +27,7 @@
 
 常见的反代软件（如 HAProxy、Nginx）都可以配置发送它，VLESS fallbacks xver 也可以发送它。
 
-填写 `true` 时，最底层 TCP 连接建立后，请求方必须先发送 PROXY protocol v1 或 v2，否则连接会被关闭。
+填写 `true` 时，最底层 TCP 连接建立后，请求方必须先发送 PROXY protocol v1 或 v2，否则连接会被关闭。该项与 `sockopt.acceptProxyProtocol` 任一为 `true` 即启用。
 
 默认值为 `false`。
 
@@ -54,6 +56,8 @@ HTTP 伪装无法被其它 HTTP 服务器（如 Nginx）分流，但可以被 VL
 ### HttpHeaderObject
 
 HTTP 伪装配置必须在对应的入站出站连接上同时配置，且内容必须一致。
+
+出站发送 `request` 中的请求头，入站回复 `response` 中的响应头，之后直接传输数据。
 
 ```json
 {
@@ -109,9 +113,9 @@ HTTP 方法，默认值为 `"GET"`。
 
 > `headers`: map{ string, \[ string \]}
 
-HTTP 头，一个键值对，每个键表示一个 HTTP 头的名称，对应的值是一个数组。
+HTTP 头，一个键值对，每个键表示一个 HTTP 头的名称，对应的值是一个字符串数组（写成单个字符串时按逗号拆分为多个值）。
 
-每次请求会附上所有的键，并随机选择一个对应的值。默认值见上方示例。
+每次请求会附上所有的键，并随机选择一个对应的值。默认值见上方示例。填写 `headers` 时会整体替换默认请求头，而不是与之合并。
 
 #### HTTPResponseObject
 
@@ -124,7 +128,8 @@ HTTP 头，一个键值对，每个键表示一个 HTTP 头的名称，对应的
     "Content-Type": ["application/octet-stream", "video/mpeg"],
     "Transfer-Encoding": ["chunked"],
     "Connection": ["keep-alive"],
-    "Pragma": "no-cache"
+    "Pragma": "no-cache",
+    "Cache-Control": ["private", "no-cache"]
   }
 }
 ```
@@ -143,6 +148,6 @@ HTTP 状态说明，默认值为 `"OK"`。
 
 > `headers`: map {string, \[ string \]}
 
-HTTP 头，一个键值对，每个键表示一个 HTTP 头的名称，对应的值是一个数组。
+HTTP 头，一个键值对，每个键表示一个 HTTP 头的名称，对应的值是一个字符串数组。
 
-每次请求会附上所有的键，并随机选择一个对应的值。默认值见上方示例。
+每次响应会附上所有的键，并随机选择一个对应的值。默认值见上方示例。填写 `headers` 时会整体替换默认响应头。

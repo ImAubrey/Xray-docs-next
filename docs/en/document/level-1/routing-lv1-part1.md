@@ -1,6 +1,6 @@
 # A Brief Analysis of Routing Functionality (Part 1)
 
-If Xray's [Power] is mainly reflected in its extreme speed and broad compatibility, then Xray's [Flexibility] should be mainly attributed to its ingenious [Routing] feature. This article will briefly explain the logic and usage of this function.
+If Acore's [Power] is mainly reflected in its speed and broad compatibility, then Acore's [Flexibility] should be mainly attributed to its [Routing] feature. This article will briefly explain the logic and usage of this function.
 
 ## 1. Meeting the "Routing" Trio
 
@@ -20,14 +20,14 @@ The routing function is indeed overly flexible, so the examples in this article 
 
 ## 2. Basic Skills: "Brothers United"
 
-The example in the chart below shows the client's `Xray` **Inbound** receiving APP data, the **Routing** forwarding it 100% to the **Outbound**, and the data flowing from the Outbound to the VPS.
+The example in the chart below shows the client's `Acore` **Inbound** receiving APP data, the **Routing** forwarding it 100% to the **Outbound**, and the data flowing from the Outbound to the VPS.
 
 ```mermaid
     graph LR;
 
     S(APP Data) .-> I[Inbound]
 
-    subgraph Xray
+    subgraph Acore
     I --> R[Routing] --> O[Outbound]
     end
 
@@ -46,10 +46,10 @@ Let's analyze them one by one:
 ### 2.1 Inbound
 
 ::: tip
-**Inbound:** How traffic flows into `Xray`.
+**Inbound:** How traffic flows into `Acore`.
 :::
 
-The following inbound configuration example, in plain English, means: Data flows into `Xray` from the local machine `127.0.0.1` via port `10808` using the `socks` protocol. At the same time, `Xray` names this inbound using the `[tag]` `inbound-10808`.
+The following inbound configuration example, in plain English, means: Data flows into `Acore` from the local machine `127.0.0.1` via port `10808` using the `socks` protocol. At the same time, `Acore` names this inbound using the `[tag]` `inbound-10808`.
 
 ```json
 {
@@ -70,10 +70,10 @@ The following inbound configuration example, in plain English, means: Data flows
 **2.2 Outbound**
 
 ::: tip
-**Outbound:** How traffic flows out of `Xray`.
+**Outbound:** How traffic flows out of `Acore`.
 :::
 
-The following outbound configuration example, in plain English, means: Data is sent to the corresponding VPS using the `VLESS` protocol, via `tcp + xtls`, and other related settings. At the same time, `Xray` names this outbound using the `[tag]` `proxy-out-vless`:
+The following outbound configuration example, in plain English, means: Data is sent to the corresponding VPS using the `VLESS` protocol, over the `RAW + TLS` transport with `XTLS Vision` flow control (`xtls-rprx-vision`), and other related settings. At the same time, `Acore` names this outbound using the `[tag]` `proxy-out-vless`:
 
 ```json
 {
@@ -98,7 +98,7 @@ The following outbound configuration example, in plain English, means: Data is s
         ]
       },
       "streamSettings": {
-        "network": "tcp",
+        "network": "raw",
         "security": "tls",
         "tlsSettings": {
           "serverName": "a-name.yourdomain.com",
@@ -117,7 +117,7 @@ The following outbound configuration example, in plain English, means: Data is s
 **Routing:** Connecting the path between [Inbound] and [Outbound] using certain [Conditions].
 :::
 
-The following routing configuration example, in plain English, means: 100% of the traffic flowing into `Xray` through `[tag]="inbound-10808"` is forwarded to the outbound with `[tag]="proxy-out-vless"`, without any splitting or other operations.
+The following routing configuration example, in plain English, means: 100% of the traffic flowing into `Acore` through `[tag]="inbound-10808"` is forwarded to the outbound with `[tag]="proxy-out-vless"`, without any splitting or other operations.
 
 ```json
 {
@@ -126,14 +126,14 @@ The following routing configuration example, in plain English, means: 100% of th
     "rules": [
       {
         "inboundTag": ["inbound-10808"],
-        "outboundTag": "proxy-out-vless"
+        "destination": "proxy-out-vless"
       }
     ]
   }
 }
 ```
 
-At this point, our initially designed minimalist rule [Client `Xray` Inbound receives APP data, Routing forwards 100% to Outbound, and flows from Outbound to VPS] is complete.
+At this point, our initially designed minimalist rule [Client `Acore` Inbound receives APP data, Routing forwards 100% to Outbound, and flows from Outbound to VPS] is complete.
 
 ### 2.4 Analysis of Routing Configuration Items Part 1: Basis for Traffic Filtering
 
@@ -142,7 +142,7 @@ Observing the routing configuration carefully, we can see several new terms:
 1. "domainStrategy": "AsIs"
 2. “rules”
 3. "inboundTag": ["inbound-10808"]
-4. "outboundTag": "proxy-out-vless"
+4. "destination": "proxy-out-vless"
 
 We will put aside `domainStrategy` for now and briefly explain the latter ones:
 
@@ -150,9 +150,13 @@ We will put aside `domainStrategy` for now and briefly explain the latter ones:
 | :-------------: | :-----------------: | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 |    `“rules”`    |                     | Its inner layer contains the detailed settings of [Routing Rules].                                                                                                       |
 | `"inboundTag"`  | `["inbound-10808"]` | The **[Basis]** for filtering traffic is the [Inbound Tag]. The specific **[Condition]** right now is only one: [Inbound source is `inbound-10808`].                     |
-| `"outboundTag"` | `"proxy-out-vless"` | When the above filtering condition is met (i.e., when inbound `[tag]="inbound-10808"`), `Xray` will import the traffic into the outbound with `[tag]="proxy-out-vless"`. |
+| `"destination"` | `"proxy-out-vless"` | When the above filtering condition is met (i.e., when inbound `[tag]="inbound-10808"`), `Acore` will import the traffic into the outbound with `[tag]="proxy-out-vless"`. |
 
-In this example, we have only one inbound, and its `"inboundTag" = "inbound-10808"`. We also have only one outbound, with `[tag]="proxy-out-vless"`. Therefore, according to this routing rule, traffic flowing into `Xray` from the sole inbound port `10808` matches the filtering condition `100%`, is selected by the routing module, and is then forwarded to the sole outbound.
+In this example, we have only one inbound, and its `"inboundTag" = "inbound-10808"`. We also have only one outbound, with `[tag]="proxy-out-vless"`. Therefore, according to this routing rule, traffic flowing into `Acore` from the sole inbound port `10808` matches the filtering condition `100%`, is selected by the routing module, and is then forwarded to the sole outbound.
+
+::: tip `destination` and `outboundTag`
+`destination` is the canonical form of a routing rule's target in Acore; it accepts either an outbound tag or a balancer tag. The upstream Xray-core fields `outboundTag` and `balancerTag` still work in Acore and are equivalent to `destination`; if a single rule sets more than one of them with different values, startup fails with an error. Outbounds and balancers share one tag namespace, so their tags must not collide.
+:::
 
 Thus, the trio of **Inbound**, **Routing**, and **Outbound** can now work hand in hand. Of course, this 100% forwarding task doesn't have any special significance yet. Next, let's see what benefits this cooperative mechanism can bring.
 
@@ -165,7 +169,7 @@ Thus, the trio of **Inbound**, **Routing**, and **Outbound** can now work hand i
 
     S(APP Data) .-> I[Inbound]
 
-    subgraph Xray
+    subgraph Acore
     I --> R[Routing] -- "geosite:category-ads-all" --> O1[block]
     R[Routing] -- "geosite:cn" --> O2[direct]
     R[Routing] -- "geosite:geolocation-!cn" --> O3[proxy]
@@ -226,8 +230,8 @@ Based on the previous example, we already have the `[proxy]` outbound `"proxy-ou
 The above configuration translated into plain English:
 
 1. The `[proxy-out-vless]` outbound configuration from the previous example remains unchanged.
-2. Add **`blackhole` protocol**. Traffic exiting through this protocol is actually sent into a black hole inside `Xray` and can never escape, thus achieving the effect of blocking `[block]`.
-3. Add **`freedom` protocol**. Traffic exiting through this protocol leaves `Xray` freely to find the intended server as if it had never been here, thus achieving the effect of direct connection `[direct]` (I named it `[direct-out]` here to emphasize it is an outbound).
+2. Add **`blackhole` protocol**. Traffic exiting through this protocol is actually sent into a black hole inside `Acore` and can never escape, thus achieving the effect of blocking `[block]`.
+3. Add **`freedom` protocol**. Traffic exiting through this protocol leaves `Acore` freely to find the intended server as if it had never been here, thus achieving the effect of direct connection `[direct]` (I named it `[direct-out]` here to emphasize it is an outbound).
 
 ### 3.3 Routing
 
@@ -240,15 +244,15 @@ Now is the moment to witness the miracle; we can use the [Routing] configuration
     "rules": [
       {
         "domain": ["geosite:category-ads-all"],
-        "outboundTag": "block"
+        "destination": "block"
       },
       {
         "domain": ["geosite:cn"],
-        "outboundTag": "direct-out"
+        "destination": "direct-out"
       },
       {
         "domain": ["geosite:geolocation-!cn"],
-        "outboundTag": "proxy-out-vless"
+        "destination": "proxy-out-vless"
       }
     ]
   }
@@ -266,7 +270,7 @@ To understand this configuration file, we need to slightly explain the new confi
 Actually, the clever you can probably guess the gist from the names of these configuration items:
 
 - `"domain"`: This means the **[Basis]** for filtering traffic this time is **[Domain Name]** (no longer inbound tag).
-- `"geosite"`: This means `Xray` will look for **[Domains matching the condition]** in the `geosite.dat` file.
+- `"geosite"`: This means `Acore` will look for **[Domains matching the condition]** in the `geosite.dat` file.
 - `"category-ads-all"`: This means **[All advertising domains]** in that file.
 - `"cn"`: This means **[Chinese domains]** in that file.
 - `"geolocation-!cn"`: This means **[Non-Chinese domains]** in that file.
@@ -296,37 +300,39 @@ Initially, during the time when `Victoria Raymond` was the main maintainer of th
 
 Later, as V disappeared and the development of the original `Project V` stalled, the `v2fly` community maintained and continued to update the community version of [`domain-list-community`](https://github.com/v2fly/domain-list-community);
 
-Meanwhile, Loyalsoldier maintains his personally modified and enhanced routing rule file [v2ray-rules-dat](https://github.com/Loyalsoldier/v2ray-rules-dat), offering many different choices and classification logic;
+Meanwhile, Loyalsoldier maintains his personally modified and enhanced routing rule file [v2ray-rules-dat](https://github.com/Loyalsoldier/v2ray-rules-dat), offering many different choices and classification logic. The `geoip.dat` and `geosite.dat` bundled in Acore's release packages and Docker image come from this project;
 
-In addition, `Project X` also plans to customize and maintain a routing rule file better suited for `Xray` in the future: [Xray-rules-dat](https://github.com/XTLS/Xray-rules-dat). ~~(Look, the folder is already created, so it's coming soon, coming soon)~~
-
-You can even customize your own `geosite` file and load it externally for `Xray` to use, but that's off-topic and won't be expanded upon in this article.
+You can even customize your own `geosite` file, put it in the asset directory, and load it externally for `Acore` to use in the form `ext:filename:category`, but that's off-topic and won't be expanded upon in this article.
 
 If you find that some domains you encounter are not properly classified, please raise an `issue` or even submit a `Pull Request` to the projects above! Community lists are maintained by the community; one for all, all for one!
 :::
 
 ### 3.6 The Strategist's Hidden Card: A Hidden Routing Rule
 
-In fact, if you think carefully about the rules above, it's not hard to spot a problem. All our rules only stipulate [which outbound to forward to **when the inbound traffic meets certain conditions**]. So, if the `geosite.dat` file is not comprehensive, how will `Xray` handle our inbound traffic **when it does not meet any conditions**?
+In fact, if you think carefully about the rules above, it's not hard to spot a problem. All our rules only stipulate [which outbound to forward to **when the inbound traffic meets certain conditions**]. So, if the `geosite.dat` file is not comprehensive, how will `Acore` handle our inbound traffic **when it does not meet any conditions**?
 
 ::: warning Note
 If you think "If it doesn't meet conditions, of course it can't connect!", you need to rethink. Because only when a `[block]` rule is specified will it be imported into the `blackhole` protocol to block the connection.
 :::
 
-In fact, to avoid rule chaos caused by incomplete routing rules, `Xray` has thoughtfully provided a hidden routing rule: [**When inbound traffic does not meet any conditions, forward it to the first outbound**].
+In fact, to avoid rule chaos caused by incomplete routing rules, `Acore` has thoughtfully provided a hidden routing rule: [**When inbound traffic does not meet any conditions, forward it to the first outbound**].
 
 This way, no traffic will be left out. Therefore, you must place your most trusted "general" at the [First Outbound] position to guard your city.
 
+::: tip
+When you use multiple configuration files (`-confdir` or several `-c`), outbounds added by later-loaded files are inserted at the front by default; they are appended to the end only when the file name contains `tail`. This changes which outbound is the "first outbound". See [Multiple Config Files](/en/config/features/multiple.md) for details.
+:::
+
 ### 3.7 Looking at the "Three Kingdoms" Big Map Again
 
-Because we placed `[proxy-out-vless]` in the first position of the outbounds in the previous example, when the hidden rule takes effect, traffic will be forwarded to the remote VPS via the `VLESS` protocol. Therefore, `Xray`'s complete working logic at this time is as follows:
+Because we placed `[proxy-out-vless]` in the first position of the outbounds in the previous example, when the hidden rule takes effect, traffic will be forwarded to the remote VPS via the `VLESS` protocol. Therefore, `Acore`'s complete working logic at this time is as follows:
 
 ```mermaid
     graph LR;
 
     S(APP Data) .-> I[Inbound]
 
-    subgraph Xray
+    subgraph Acore
     I --> R[Routing] -- "geosite:category-ads-all" --> O1[block]
     R[Routing] -- "geosite:cn" --> O2[direct]
     R[Routing] -- "geosite:geolocation-!cn" --> O3[proxy]
@@ -385,7 +391,7 @@ At this time, the routing rules actually become:
 
     S(APP Data) .-> I[Inbound]
 
-    subgraph Xray
+    subgraph Acore
     I --> R[Routing] -- "geosite:category-ads-all" --> O1[block]
     R[Routing] -- "geosite:geolocation-!cn" --> O3[proxy]
     R[Routing] -- "geosite:cn" --> O2[direct]

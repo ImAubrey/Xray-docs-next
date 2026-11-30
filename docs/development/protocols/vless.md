@@ -1,6 +1,10 @@
 # VLESS 协议
 
-VLESS 是一个无状态的轻量传输协议，可以作为 Xray 客户端和服务器之间的桥梁。
+VLESS 是一个无状态的轻量传输协议，可以作为 Acore 客户端和服务器之间的桥梁。
+
+::: tip
+本页保留了 VLESS 设计者在测试阶段（ALPHA / BETA）写下的协议说明与设计构想，文中的“下一个测试版”等指当时的计划。Acore 当前可用的 VLESS 配置（含 `flow`、`decryption` / `encryption`）以 [VLESS 入站](/config/inbounds/vless.md) 和 [VLESS 出站](/config/outbounds/vless.md) 为准。
+:::
 
 ## Request & Response
 
@@ -24,7 +28,7 @@ VLESS 早在第二个测试版 ALPHA 2 时就已经是上述结构了（BETA 是
 VLESS 服务端的设计是 switch version，即同时支持所有 VLESS 版本。若需要升级协议版本（可能到不了这一步），推荐的做法是服务端提前一个月支持，一个月后再改客户端。VMess 请求也有协议版本，但它的认证信息在外面，指令部分则高度耦合且有固定加密，导致里面的协议版本毫无意义，服务端也没有进行判断，响应则没有协议版本。Trojan 的协议结构中没有协议版本。
 
 接下来是 UUID，我本来觉得 16 字节有点长，曾经考虑过缩短它，但后来看到 Trojan 用了 56 个可打印字符（56 字节），就彻底打消了这个念头。服务端每次都要验证 UUID，所以性能也很重要：VLESS 的 Validator 经历了多次重构/升级，相较于 VMess，它十分简洁且耗资源很少，可以同时支持非常多的用户，性能也十分强悍，验证速度极快（sync.Map）。API 动态增删用户则更高效顺滑。
-https://github.com/XTLS/Xray-core/issues/158
+上游讨论：<https://github.com/XTLS/Xray-core/issues/158>
 
 引入 ProtoBuf 是一个创举，等下会详细讲解。“指令”到“地址”的结构目前与 VMess 完全相同，同样支持 Mux。
 
@@ -76,7 +80,7 @@ BETA 2 预计推出两个初级的 Scheduler：Zstd 压缩、数据量动态扩�
 
 ## UDP issues
 
-[XUDP：VLESS & VMess & Mux UDP FullCone NAT](https://github.com/XTLS/Xray-core/discussions/252)
+[XUDP：VLESS & VMess & Mux UDP FullCone NAT](https://github.com/XTLS/Xray-core/discussions/252)（上游讨论）
 
 ## 客户端开发指引
 
@@ -88,4 +92,4 @@ BETA 2 预计推出两个初级的 Scheduler：Zstd 压缩、数据量动态扩�
 
 感谢 <img src="https://avatars2.githubusercontent.com/u/7822648?s=32" width="32px" height="32px" alt="a"/> [@DuckSoft](https://github.com/DuckSoft) 的提案!
 
-详情请见 [VMessAEAD / VLESS 分享链接标准提案](https://github.com/XTLS/Xray-core/issues/91)
+详情请见上游的 [VMessAEAD / VLESS 分享链接标准提案](https://github.com/XTLS/Xray-core/issues/91)

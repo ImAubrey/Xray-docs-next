@@ -198,6 +198,6 @@ However, I believe that students who insist on using the [root user] likely have
 
 ## 5.5 Your Progress
 
-At this point, Xray's first infrastructure component, the [Website], is in place. We will immediately move on to the second infrastructure component: [Certificates]!
+At this point, Acore's first infrastructure component, the [Website], is in place. We will immediately move on to the second infrastructure component: [Certificates]!
 
 > ⬛⬛⬛⬛⬛⬜⬜⬜ 62.5%

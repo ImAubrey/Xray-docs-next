@@ -6,7 +6,7 @@ Nginx или Haproxy реализуют HTTPS-туннели, туннели HTT
 
 Сетевая структура:
 
-xray_client ---tcp--- nginx_client ---HTTPS--- nginx_sever ---tcp--- xray_server
+acore_client ---tcp--- nginx_client ---HTTPS--- nginx_sever ---tcp--- acore_server
 
 ## Компиляция nginx с поддержкой --with-stream
 
@@ -34,7 +34,7 @@ xray_client ---tcp--- nginx_client ---HTTPS--- nginx_sever ---tcp--- xray_server
 
 Добавьте следующую конфигурацию на стороне сервера.
 
-Получение сертификата для сервера не рассматривается в данном руководстве. Обратитесь к [документации](../level-0/ch06-certificates.md).
+Получение сертификата для сервера не рассматривается в данном руководстве. Обратитесь к [руководству для начинающих: сертификаты](/ru/document/level-0/ch06-certificates).
 
 ```
 stream {
@@ -80,7 +80,7 @@ stream {
 [Unit]
 Description=The NGINX HTTP and reverse proxy server
 After=syslog.target network-online.target remote-fs.target nss-lookup.target
-After=xray.service
+After=acore.service
 
 [Service]
 Type=forking
@@ -98,9 +98,9 @@ WantedBy=multi-user.target
 
 `systemctl enable nginx`
 
-## Настройка Xray
+## Настройка Acore
 
-Конфигурация Xray на стороне сервера:
+Конфигурация Acore на стороне сервера:
 
 ```json
 {
@@ -120,7 +120,7 @@ WantedBy=multi-user.target
         "decryption": "none"
       },
       "streamSettings": {
-        "network": "tcp"
+        "network": "raw"
       },
       "sniffing": {
         "enabled": true,
@@ -136,7 +136,7 @@ WantedBy=multi-user.target
 }
 ```
 
-Конфигурация Xray на стороне клиента (в данном примере используется прозрачное проксирование пограничного маршрутизатора):
+Конфигурация Acore на стороне клиента (в данном примере используется прозрачное проксирование пограничного маршрутизатора):
 
 ```json
 {
@@ -149,7 +149,7 @@ WantedBy=multi-user.target
       {
         "address": "119.29.29.29",
         "domains": ["geosite:cn"],
-        "expectIP": ["geoip:cn"]
+        "expectIPs": ["geoip:cn"]
       }
     ],
     "disableFallback": true,
@@ -208,7 +208,7 @@ WantedBy=multi-user.target
         "sockopt": {
           "mark": 255
         },
-        "network": "tcp"
+        "network": "raw"
       }
     },
     {
@@ -231,7 +231,6 @@ WantedBy=multi-user.target
     }
   ],
   "routing": {
-    "domainMatcher": "mph",
     "domainStrategy": "AsIs",
     "rules": [
       {
@@ -245,7 +244,7 @@ WantedBy=multi-user.target
       },
       {
         "ip": ["1.1.1.1"],
-        "outboundTag": "proxy"
+        "outboundTag": "nginxtls"
       },
       {
         "domain": ["geosite:cn"],
@@ -279,14 +278,15 @@ ip route add local 0.0.0.0/0 dev lo table 100
 ip -6 rule add fwmark 1 table 106
 ip -6 route add local ::/0 dev lo table 106
 
-# Прямое подключение для IP-адреса VPS
-iptables -t mangle -A XRAY_MASK -d VSP_IPv4/32 -j RETURN
-ip6tables -t mangle -A XRAY6_MASK -d VPS_IPv6/128 -j RETURN
+# Прямое подключение для IP-адреса VPS (имена цепочек ACORE_MASK / ACORE6_MASK взяты из руководства по TProxy для ipv4/ipv6)
+# Используйте -I, чтобы вставить правило в начало цепочки: в конце этих цепочек стоят нетерминальные правила MARK, и при добавлении через -A пакет к этому моменту уже получит mark 1, так что RETURN не подействует
+iptables -t mangle -I ACORE_MASK -d VPS_IPv4/32 -j RETURN
+ip6tables -t mangle -I ACORE6_MASK -d VPS_IPv6/128 -j RETURN
 ```
 
 ## Запуск сервисов на клиенте и сервере
 
-`systemctl restart xray`
+`systemctl restart acore`
 
 `systemctl restart nginx`
 
@@ -306,7 +306,7 @@ Haproxy может легко реализовать HTTPS-туннель, ка�
 
 Сетевая структура:
 
-xray_client ---tcp--- haproxy_client ---HTTPS--- haproxy_sever ---tcp--- xray_server
+acore_client ---tcp--- haproxy_client ---HTTPS--- haproxy_sever ---tcp--- acore_server
 
 ### Конфигурация haproxy_client (удалите комментарии перед запуском):
 
@@ -330,7 +330,7 @@ defaults
     timeout client  300s
     timeout server  300s
 
-frontend xray
+frontend acore
     bind 127.0.0.1:6666 # Прослушивание порта 6666 на локальном хосте
     default_backend tunnel
 
@@ -367,35 +367,36 @@ defaults
 
 frontend tls-in
     bind :::443 ssl crt /path/to/pem alpn h2,http/1.1 # Haproxy использует pem для расшифровки SSL. Файл pem можно получить с помощью команды cat www.example.com.crt www.example.com.key > www.example.com.pem
-    default_backend xray
+    default_backend acore
     tcp-request inspect-delay 5s
     tcp-request content accept if HTTP
     use_backend web if HTTP
 
-backend xray
-    server xray /dev/shm/vless.sock # Поддерживаются абстрактные сокеты: "abns@vless.sock" и loopback: 127.0.0.1:6666
+backend acore
+    server acore /dev/shm/vless.sock # Поддерживаются абстрактные сокеты: "abns@vless.sock" и loopback: 127.0.0.1:6666
 
 backend web
     server web /dev/shm/h1h2c.sock # Перенаправление на веб-сайт
 ```
 
-### Настройка Xray
+### Настройка Acore
 
-Аналогично разделу Nginx: простейшая конфигурация TCP, совместимая с любым протоколом. Рекомендуется использовать VLESS+TCP без дополнительного шифрования. Обратитесь к документации или другим примерам.
+Аналогично разделу Nginx: простейшая конфигурация RAW (TCP), совместимая с любым протоколом. Рекомендуется использовать VLESS+RAW без дополнительного шифрования. Обратитесь к документации или другим примерам.
+
+::: tip Запись Unix domain socket
+- Обычный путь к файлу: во входящем подключении Acore укажите `"listen": "/dev/shm/vless.sock,0666"` (после запятой — права доступа к файлу), в haproxy — `server acore /dev/shm/vless.sock`.
+- Абстрактный сокет (только Linux/Android): `abns@vless.sock` в haproxy дополняет адрес нулями до полной длины, поэтому во входящем подключении Acore нужно указать соответствующий `"listen": "@@vless.sock"`; адрес, начинающийся с одного `@` (например, `@vless.sock`), — это абстрактный адрес без дополнения нулями, и он несовместим с `abns@` в haproxy.
+:::
 
 ## WebSocket over HTTP/2
 
 Haproxy поддерживает h2c как для входящих, так и для исходящих подключений HTTP/2.
 
-Однако в документации Xray по HTTP/2 говорится:
-
-“В соответствии с рекомендациями по HTTP/2, клиент и сервер должны одновременно включать TLS для корректной работы этого метода передачи... В текущей версии HTTP/2 для входящих подключений (сервер) не требуется настройка TLS.”
-
-То есть для входящих подключений можно использовать h2c, но для исходящих подключений h2c не поддерживается. Поэтому невозможно использовать схему xray_client ---h2c--- haproxy_client ---HTTP/2+TLS--- haproxy_sever ---h2c--- xray_server.
+Однако, кроме gRPC (см. следующий раздел), клиент Acore не может подключаться по открытому h2c: транспорт HTTP/2 (`h2`/`http`) в Acore удален, и такая конфигурация вызывает ошибку; XHTTP без TLS/REALITY использует HTTP/1.1. Поэтому невозможно использовать схему acore_client ---h2c--- haproxy_client ---HTTP/2+TLS--- haproxy_sever ---h2c--- acore_server.
 
 Однако можно обойти это ограничение, используя WebSocket. Haproxy поддерживает ws over HTTP/2.
 
-Тогда сетевая структура будет выглядеть следующим образом: xray_client ---ws--- haproxy_client ---ws over HTTP/2 over HTTPS--- haproxy_sever ---ws--- xray_server.
+Тогда сетевая структура будет выглядеть следующим образом: acore_client ---ws--- haproxy_client ---ws over HTTP/2 over HTTPS--- haproxy_sever ---ws--- acore_server.
 
 ### Конфигурация haproxy_client:
 
@@ -425,7 +426,7 @@ defaults
     timeout client  300s
     timeout server  300s
 
-frontend xray
+frontend acore
     bind 127.0.0.1:6666
     default_backend tunnel
 
@@ -463,15 +464,15 @@ defaults
 
 frontend tls-in
     bind :::443 ssl crt /path/to/pem alpn h2,http/1.1
-    use_backend xray if { ssl_fc_alpn -i h2 } { path_beg /tunnel }
+    use_backend acore if { ssl_fc_alpn -i h2 } { path_beg /tunnel }
     use_backend server1 if { ssl_fc_alpn -i h2 } { path_beg /path1 }
     use_backend server2 if { ssl_fc_alpn -i h2 } { path_beg /path2 }
     use_backend server3 if { ssl_fc_alpn -i h2 } { path_beg /path3 }
     default_backend web
     # Haproxy в режиме http может разделять трафик на основе пути.
 
-backend xray
-    server xray abns@vless.sock ws h1
+backend acore
+    server acore abns@vless.sock ws h1
 
 backend server1
     server server1 abns@server1.sock ws h1
@@ -486,16 +487,16 @@ backend web
     server web /dev/shm/h1h2c.sock
 ```
 
-### Настройка Xray
+### Настройка Acore
 
-Простая конфигурация WebSocket, TLS не требуется. Пример конфигурации см. в документации Xray.
+Простая конфигурация WebSocket, TLS не требуется. Конфигурацию см. в разделе [WebSocket](/ru/config/transports/websocket).
 Параметр "path" можно использовать для разделения трафика на стороне сервера Haproxy (клиент также может разделять трафик с помощью Haproxy, принцип аналогичен, см. конфигурацию разделения трафика на стороне сервера).
 
 ## gRPC over HTTP/2
 
 Хотя двусторонний h2c невозможен, gRPC не требует обязательного использования TLS.
 
-Сетевая структура: xray_client ---gRPC h2c--- haproxy_client ---gRPC over HTTP/2 over HTTPS--- haproxy_sever ---gRPC h2c--- xray_server
+Сетевая структура: acore_client ---gRPC h2c--- haproxy_client ---gRPC over HTTP/2 over HTTPS--- haproxy_sever ---gRPC h2c--- acore_server
 
 ### Конфигурация haproxy_client:
 
@@ -521,7 +522,7 @@ defaults
     timeout client  300s
     timeout server  300s
 
-frontend xray
+frontend acore
     bind 127.0.0.1:6666 proto h2 # Укажите proto h2 для использования h2c
     default_backend tunnel
 
@@ -557,15 +558,15 @@ defaults
 
 frontend tls-in
     bind :::443 ssl crt /path/to/pem alpn h2,http/1.1
-    use_backend xray if { ssl_fc_alpn -i h2 } { path_beg /tunnel } # "serviceName", настроенное в gRPC Xray, можно использовать для разделения трафика в Haproxy с помощью пути.
+    use_backend acore if { ssl_fc_alpn -i h2 } { path_beg /tunnel } # "serviceName", настроенное в gRPC Acore, можно использовать для разделения трафика в Haproxy с помощью пути.
     # Для удобства использования "multiMode" используйте параметр path_beg для сопоставления пути.
     use_backend server1 if { ssl_fc_alpn -i h2 } { path_beg /path1 }
     use_backend server2 if { ssl_fc_alpn -i h2 } { path_beg /path2 }
     use_backend server3 if { ssl_fc_alpn -i h2 } { path_beg /path3 }
     default_backend web
 
-backend xray
-    server xray abns@vless.sock proto h2
+backend acore
+    server acore abns@vless.sock proto h2
 
 backend server1
     server server1 abns@server1.sock proto h2
@@ -580,9 +581,9 @@ backend web
     server web /dev/shm/h1h2c.sock
 ```
 
-### Настройка Xray
+### Настройка Acore
 
-Простая конфигурация gRPC, TLS не требуется. Конфигурация см. в документации.
+Простая конфигурация gRPC, TLS не требуется. Конфигурацию см. в разделе [gRPC](/ru/config/transports/grpc).
 Параметр serviceName можно использовать для разделения трафика.
 
 # Двусторонняя аутентификация Haproxy с использованием самозаверяющего сертификата (пример gRPC)
@@ -625,7 +626,7 @@ defaults
     timeout client 300s
     timeout server 300s
 
-frontend xray
+frontend acore
     bind 127.0.0.1:6666 proto h2
     default_backend tunnel
 
@@ -664,7 +665,7 @@ defaults
 
 frontend tls-in
     bind :::443 tfo allow-0rtt ssl crt /path/to/server.pem verify optional ca-file /path/to/fullchain.crt crt /path/to/www.example.com.pem alpn h2,http/1.1
-    use_backend xray if { ssl_fc_sni tunnel.example.com } { ssl_c_used } { ssl_fc_alpn -i h2 } { path_beg /tunnel }
+    use_backend acore if { ssl_fc_sni tunnel.example.com } { ssl_c_used } { ssl_fc_alpn -i h2 } { path_beg /tunnel }
     use_backend server1 if { ssl_fc_sni atunnel.example.com } { ssl_c_used }  { ssl_fc_alpn -i h2 } { path_beg /path2 }
     use_backend server2 if { ssl_fc_sni btunnel.example.com } { ssl_c_used }  { ssl_fc_alpn -i h2 } { path_beg /path3 }
     use_backend server3 if { ssl_fc_sni ctunnel.example.com } { ssl_c_used }  { ssl_fc_alpn -i h2 } { path_beg /path4 }
@@ -673,8 +674,8 @@ frontend tls-in
     # Разделение трафика можно выполнять на основе SNI или пути, доступны различные способы.
     # Дополнительные сведения об ACL см. в документации Haproxy.
 
-backend xray
-    server xray abns@vless.sock proto h2
+backend acore
+    server acore abns@vless.sock proto h2
 
 backend server1
     server server1 abns@server1.sock proto h2
@@ -689,7 +690,7 @@ backend web
     server web /dev/shm/h1h2c.sock
 ```
 
-### Настройка Xray
+### Настройка Acore
 
-Простая конфигурация gRPC, TLS не требуется. Конфигурация см. в документации.
+Простая конфигурация gRPC, TLS не требуется. Конфигурацию см. в разделе [gRPC](/ru/config/transports/grpc).
 Параметр serviceName можно использовать для разделения трафика.

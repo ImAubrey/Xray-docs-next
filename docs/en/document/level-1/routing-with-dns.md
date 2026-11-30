@@ -23,29 +23,31 @@ Here are a few examples:
 
 This undoubtedly causes trouble for traffic splitting. If your rules aren't updated in time, traffic that should go directly might be proxied, or some websites might not open at all.
 
-What if an unknown domain has a server in China and you want to connect directly as much as possible, but after all your efforts, you encounter the legendary [DNS Leak](https://github.com/XTLS/BBS/issues/3#issuecomment-3505661189)?
+What if an unknown domain has a server in China and you want to connect directly as much as possible, but after all your efforts, you encounter the legendary DNS Leak (see the upstream community discussion: [XTLS/BBS#3](https://github.com/XTLS/BBS/issues/3#issuecomment-3505661189))?
 
 So, is there a way to achieve 99.99% secure and precise traffic splitting?
 
 The answer is: **Absolutely.**
 
-## Achieving Precise Splitting with Xray-core DNS Module
+## Achieving Precise Splitting with Acore DNS Module
 
-By making reasonable use of Xray's ~~wheelchair-like~~ powerful built-in DNS features—such as Fallbacks, ECS (EDNS Client Subnet), IP filtering, and Tagging—and carefully adjusting their order, you can obtain a much more accurate and real-time routing condition than `geosite cn/!cn`: the IP address. This works because IP geolocation, especially CN geolocation, changes much less frequently than domain lists.
+By making reasonable use of Acore's ~~wheelchair-like~~ powerful built-in DNS features—such as Fallbacks, ECS (EDNS Client Subnet), IP filtering, and Tagging—and carefully adjusting their order, you can obtain a much more accurate and real-time routing condition than `geosite cn/!cn`: the IP address. This works because IP geolocation, especially CN geolocation, changes much less frequently than domain lists.
 
 Before reading further, you need to fully read and understand the "Beginner Skills: Analysis of the Routing Feature [Part 1](./routing-lv1-part1.md) & [Part 2](./routing-lv1-part2.md)".
-At the same time, you should have practically memorized the official configuration guide. You must fully understand the functions of `domainStrategy` in routing/outbounds, `sniffing` options in inbounds, and the behaviors produced by their different combinations.
+At the same time, you should have practically memorized the [configuration documentation](/en/config/). You must fully understand the functions of `domainStrategy` in routing/outbounds, `sniffing` options in inbounds, and the behaviors produced by their different combinations.
 
 Ready? Please try to understand the following paragraph:
 
-When using **socks/http inbounds**, the request is a domain name. When it reaches the **Routing** module, a `domainStrategy` other than `AsIs` can use the built-in DNS to resolve an IP specifically for routing matching. When the traffic reaches a local **direct outbound**, a `domainStrategy` other than `AsIs` in the outbound can use the built-in DNS to resolve the IP again for the actual connection. The request sent to the Xray Server (remote) contains only the domain name; which IP is actually accessed depends on the server's direct outbound.
+When using **socks/http inbounds**, the request is a domain name. When it reaches the **Routing** module, a `domainStrategy` other than `AsIs` can use the built-in DNS to resolve an IP specifically for routing matching. When the traffic reaches a local **direct outbound**, a `domainStrategy` other than `AsIs` in the outbound can use the built-in DNS to resolve the IP again for the actual connection. The request sent to the proxy server (remote) contains only the domain name; which IP is actually accessed depends on the server's direct outbound.
 
 The situation becomes more complex with **Transparent Proxy**. If inbound `sniffing` is enabled and `destOverride` includes `[http, tls]`:
 
 - If `routeOnly = false`, the requested IP will be wiped, and the subsequent flow acts just like a socks inbound.
-- If `routeOnly = true`, both the domain and IP are available. When reaching the **Routing** module, it can match against both domain and IP rules directly. The local **direct outbound** will also use this IP. The request sent to the Xray Server contains only the IP. How does the server handle it? It repeats the process described above.
+- If `routeOnly = true`, both the domain and IP are available. When reaching the **Routing** module, it can match against both domain and IP rules directly. The local **direct outbound** will also use this IP. The request sent to the proxy server contains only the IP. How does the server handle it? It repeats the process described above.
 
-Having trouble? You need to re-read the official guide and try to understand it. Otherwise, it will be difficult for you to utilize the resolution results of the DNS module in the examples below for correct traffic splitting.
+In addition, Acore's routing enables `domainRecover` by default: when the destination is only an IP, it tries, in order, the DNS answer cache for that client (`srcip-resolver`), the sniffing result of this connection (`sniffer`), and the global DNS answer cache (`fallback-resolver`) to recover the domain for domain rules to match; set it to `[]` to turn this off. See [Routing](/en/config/routing.md) for details.
+
+Having trouble? You need to re-read the configuration documentation and try to understand it. Otherwise, it will be difficult for you to utilize the resolution results of the DNS module in the examples below for correct traffic splitting.
 
 ---
 
@@ -149,12 +151,12 @@ Having trouble? You need to re-read the official guide and try to understand it.
       {
         // Routing for DNS queries themselves
         "inboundTag": ["dns-direct"],
-        "outboundTag": "direct"
+        "destination": "direct"
       },
       {
         // Routing for DNS queries themselves
         "inboundTag": ["dns-proxy"],
-        "outboundTag": "proxy"
+        "destination": "proxy"
       }
       // Your personalized routing rules
       // For media unlocking, use domain routing. For domestic/foreign splitting, ALWAYS use IP routing.
@@ -245,12 +247,12 @@ In a realIp transparent proxy environment, you can even ensure that after hijack
       {
         // Routing for DNS queries themselves
         "inboundTag": ["dns-direct"],
-        "outboundTag": "direct"
+        "destination": "direct"
       },
       {
         // Routing for DNS queries themselves
         "inboundTag": ["dns-proxy"],
-        "outboundTag": "proxy"
+        "destination": "proxy"
       }
       // Your personalized routing rules
       // For media unlocking, use domain routing. For domestic/foreign splitting, ALWAYS use IP routing.
@@ -260,11 +262,11 @@ In a realIp transparent proxy environment, you can even ensure that after hijack
 }
 ```
 
-In this scenario, since all requests sent to the Xray Server are domain names, there is no need to use DNS to repeatedly probe for the optimal result. We only need to quickly identify if the domain is polluted and resolve a Chinese CDN-friendly IP as much as possible.
+In this scenario, since all requests sent to the proxy server are domain names, there is no need to use DNS to repeatedly probe for the optimal result. We only need to quickly identify if the domain is polluted and resolve a Chinese CDN-friendly IP as much as possible.
 
 The China IP resolved by the DNS module in this example is already 99% China CDN friendly. Therefore, you can set `domainStrategy` in the direct outbound to **non-AsIs** to utilize the cache if you wish.
 <br>
-If you pursue 100% China CDN friendliness, you can set it to `AsIs` to use the OS configured DNS to resolve it again. This adds about 1ms to hundreds of ms of latency; it is recommended to enable optimistic caching to further reduce latency.
+If you pursue 100% China CDN friendliness, you can set it to `AsIs` to use the OS configured DNS to resolve it again. This adds about 1ms to hundreds of ms of latency; it is recommended to enable optimistic caching (the DNS `optimisticCache` option) to further reduce latency.
 
 ## Postscript
 
@@ -283,4 +285,4 @@ Can Tor do it? It's not suitable for daily use. The IPs are too dirty, and the e
 
 Therefore, unless the client you use can split traffic by App (which is only possible on mobile phones and computers), any other method of wall-crossing will lead to your overseas IP leaking.
 
-In short, for conventional wall-crossing methods, overseas IP leakage is almost inevitable. If you need high-level privacy protection, please use tools like Tor. Xray-core, as an anti-censorship tool, focuses on resisting blocking to help you cross the firewall, and its capabilities in privacy protection are very limited.
+In short, for conventional wall-crossing methods, overseas IP leakage is almost inevitable. If you need high-level privacy protection, please use tools like Tor. Acore, as an anti-censorship tool, focuses on resisting blocking to help you cross the firewall, and its capabilities in privacy protection are very limited.

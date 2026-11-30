@@ -1,7 +1,7 @@
 import type { DefaultTheme } from "vitepress"
 
 export const nav: DefaultTheme.Config["nav"] = [
-  { text: "Homepage", link: "/en" },
+  { text: "Homepage", link: "/en/" },
   {
     text: "Configuration Guide",
     items: [
@@ -25,5 +25,16 @@ export const nav: DefaultTheme.Config["nav"] = [
     ]
   },
   { text: "Developer Guide", link: "/en/development/" },
-  { text: "Sponsor & Donation & NFTs", link: "/en/about/sponsor.md" }
+  {
+    text: "About",
+    items: [
+      { text: "About Acore", link: "/en/about/acore.md" },
+      { text: "Migrating from Xray-core", link: "/en/about/migrate.md" },
+      { text: "Releases", link: "/en/about/news.md" },
+      {
+        text: "Issues",
+        link: "https://github.com/ImAubrey/acore/issues"
+      }
+    ]
+  }
 ]

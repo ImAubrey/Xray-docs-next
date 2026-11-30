@@ -15,7 +15,7 @@ Standard Socks protocol implementation, compatible with Socks 5.
   "user": "test user",
   "pass": "test pass",
   "level": 0,
-  "email": "love@xray.com"
+  "email": "love@example.com"
 }
 ```
 
@@ -24,7 +24,7 @@ Standard Socks protocol implementation, compatible with Socks 5.
 Server address. Required.
 
 ::: tip
-Only connections to Socks 5 servers are supported.
+Only connections to Socks 5 servers are supported. TCP uses CONNECT and UDP uses UDP ASSOCIATE, so the remote server must have UDP support enabled to proxy UDP.
 :::
 
 > `port`: number
@@ -41,9 +41,9 @@ Password, string type. Required if the remote server requires authentication; ot
 
 > `level`: number
 
-User level. The connection will use the [local policy](../policy.md#levelpolicyobject) corresponding to this user level. Optional if the remote server requires authentication; otherwise, do not include this item.
+User level. The connection will use the [local policy](/en/config/policy.md#levelpolicyobject) corresponding to this user level. Optional if the remote server requires authentication; otherwise, do not include this item.
 
-The value of `userLevel` corresponds to the value of `level` in [policy](../policy.md#policyobject). If not specified, the default is 0.
+The value of `userLevel` corresponds to the value of `level` in [policy](/en/config/policy.md#policyobject). If not specified, the default is 0.
 
 > `email`: string
 

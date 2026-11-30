@@ -6,7 +6,7 @@ HTTPS tunnels, HTTP/2 over HTTPS tunnels, WebSocket over HTTP/2 over HTTPS tunne
 
 Network Structure:
 
-xray_client ---tcp--- nginx_client ---HTTPS--- nginx_sever ---tcp--- xray_server
+acore_client ---tcp--- nginx_client ---HTTPS--- nginx_sever ---tcp--- acore_server
 
 ## Compile Nginx --with-stream
 
@@ -34,7 +34,7 @@ Edit the nginx configuration file `nginx.conf`.
 
 Add the following configuration to the **Server**:
 
-(I won't go into detail about applying for server certificates; refer to the [Plain Language Guide](../level-0/ch06-certificates.md)).
+(Obtaining a certificate for the server is not covered again here; refer to [Absolute Beginner's Plain Guide: Certificate Management](/en/document/level-0/ch06-certificates)).
 
 ```nginx
 stream {
@@ -79,7 +79,7 @@ Write the following:
 [Unit]
 Description=The NGINX HTTP and reverse proxy server
 After=syslog.target network-online.target remote-fs.target nss-lookup.target
-After=xray.service
+After=acore.service
 
 [Service]
 Type=forking
@@ -97,9 +97,9 @@ Enable auto-start on boot:
 
 `systemctl enable nginx`
 
-## Xray Configuration
+## Acore Configuration
 
-**Server-side** Xray Configuration:
+**Server-side** Acore Configuration:
 
 ```json
 {
@@ -119,7 +119,7 @@ Enable auto-start on boot:
         "decryption": "none"
       },
       "streamSettings": {
-        "network": "tcp"
+        "network": "raw"
       },
       "sniffing": {
         "enabled": true,
@@ -135,7 +135,7 @@ Enable auto-start on boot:
 }
 ```
 
-**Client-side** Xray Configuration (Taking transparent proxy on a side-router/gateway as an example):
+**Client-side** Acore Configuration (Taking transparent proxy on a side-router/gateway as an example):
 
 ```json
 {
@@ -148,7 +148,7 @@ Enable auto-start on boot:
       {
         "address": "119.29.29.29",
         "domains": ["geosite:cn"],
-        "expectIP": ["geoip:cn"]
+        "expectIPs": ["geoip:cn"]
       }
     ],
     "disableFallback": true,
@@ -207,7 +207,7 @@ Enable auto-start on boot:
         "sockopt": {
           "mark": 255
         },
-        "network": "tcp"
+        "network": "raw"
       }
     },
     {
@@ -230,7 +230,6 @@ Enable auto-start on boot:
     }
   ],
   "routing": {
-    "domainMatcher": "mph",
     "domainStrategy": "AsIs",
     "rules": [
       {
@@ -244,7 +243,7 @@ Enable auto-start on boot:
       },
       {
         "ip": ["1.1.1.1"],
-        "outboundTag": "proxy"
+        "outboundTag": "nginxtls"
       },
       {
         "domain": ["geosite:cn"],
@@ -278,14 +277,15 @@ ip route add local 0.0.0.0/0 dev lo table 100
 ip -6 rule add fwmark 1 table 106
 ip -6 route add local ::/0 dev lo table 106
 
-# VPS IP Direct Connection
-iptables -t mangle -A XRAY_MASK -d VSP_IPv4/32 -j RETURN
-ip6tables -t mangle -A XRAY6_MASK -d VPS_IPv6/128 -j RETURN
+# VPS IP direct connection (chain names follow ACORE_MASK / ACORE6_MASK from the TProxy IPv4/IPv6 tutorial)
+# Insert at the head of the chain with -I: both chains end with a non-terminating MARK rule, so a rule appended after it with -A sees packets that already carry mark 1, and the RETURN no longer has any effect
+iptables -t mangle -I ACORE_MASK -d VPS_IPv4/32 -j RETURN
+ip6tables -t mangle -I ACORE6_MASK -d VPS_IPv6/128 -j RETURN
 ```
 
 ## Start Services on Client & Server
 
-`systemctl restart xray`
+`systemctl restart acore`
 
 `systemctl restart nginx`
 
@@ -305,7 +305,7 @@ The Nginx HTTPS tunnel described above can also be easily achieved with HAProxy.
 
 Network Structure:
 
-xray_client ---tcp--- haproxy_client ---HTTPS--- haproxy_sever ---tcp--- xray_server
+acore_client ---tcp--- haproxy_client ---HTTPS--- haproxy_sever ---tcp--- acore_server
 
 ### haproxy_client Configuration (Uncomment before running)
 
@@ -329,12 +329,12 @@ defaults
     timeout client  300s
     timeout server  300s
 
-frontend xray
+frontend acore
     bind 127.0.0.1:6666 # Listen on local port 6666
     default_backend tunnel
 
 backend tunnel
-    server tunnel [www.example.com:443](https://www.example.com:443) ssl verify none sni req.hdr(host) alpn h2,http/1.1
+    server tunnel www.example.com:443 ssl verify none sni req.hdr(host) alpn h2,http/1.1
     # Domain or IP are both fine. If using a domain, it's recommended to specify the IP in hosts to reduce resolution time.
     # alpn negotiates with the server. If the server side is alpn h2,http1.1:
     # Specifying h2 on the client means the tunnel connects via HTTP2.
@@ -367,35 +367,36 @@ defaults
 
 frontend tls-in
     bind :::443 ssl crt /path/to/pem alpn h2,http/1.1 # haproxy uses pem for ssl decryption. pem is obtained by: cat www.example.com.crt www.example.com.key > www.example.com.pem
-    default_backend xray
+    default_backend acore
     tcp-request inspect-delay 5s
     tcp-request content accept if HTTP
     use_backend web if HTTP
 
-backend xray
-    server xray /dev/shm/vless.sock # Supports abstract format: "abns@vless.sock"; loopback method: 127.0.0.1:6666
+backend acore
+    server acore /dev/shm/vless.sock # Supports abstract format: "abns@vless.sock"; loopback method: 127.0.0.1:6666
 
 backend web
     server web /dev/shm/h1h2c.sock # Fallback to web page
 ```
 
-### Xray Configuration
+### Acore Configuration
 
-Same as the Nginx section above: Simplest TCP configuration. It works with any protocol. It is recommended to use VLESS+TCP without extra encryption. Refer to the documentation or other examples.
+Same as the Nginx section above: the simplest RAW (TCP) configuration. It works with any protocol. VLESS+RAW is recommended, as no extra encryption is needed. Refer to the documentation or other examples.
+
+::: tip Unix domain socket syntax
+- Regular file path: write `"listen": "/dev/shm/vless.sock,0666"` in the Acore inbound (the part after the comma is the file permission), and `server acore /dev/shm/vless.sock` in haproxy.
+- Abstract socket (Linux/Android only): haproxy's `abns@vless.sock` pads the address with zeros to the full length, so the Acore inbound must use `"listen": "@@vless.sock"` to match. An address starting with a single `@` (such as `@vless.sock`) is an abstract address without padding and does not interoperate with haproxy's `abns@`.
+:::
 
 ## WebSocket over HTTP/2
 
 HAProxy supports inbound and outbound HTTP/2 h2c.
 
-However, quoting the Xray documentation on HTTP/2:
-
-"According to HTTP/2 recommendations, both the client and server must enable TLS to use this transport method normally... The current version of HTTP/2 transport does not enforce TLS configuration for inbound (server side)."
-
-This means inbound can use h2c, but outbound does not support h2c. Therefore, you cannot use: `xray_client ---h2c--- haproxy_client ---HTTP/2+TLS--- haproxy_sever ---h2c--- xray_server`.
+However, apart from gRPC (see the next section), an Acore client cannot connect over plaintext h2c: Acore has removed the HTTP/2 (`h2`/`http`) transport, and configuring it is an error; XHTTP uses HTTP/1.1 when there is no TLS/REALITY. Therefore, you cannot use: `acore_client ---h2c--- haproxy_client ---HTTP/2+TLS--- haproxy_sever ---h2c--- acore_server`.
 
 However, we can use a trick with WS (WebSocket). HAProxy supports WS over HTTP/2.
 
-So the network structure is: `xray_client ---ws--- haproxy_client ---ws over HTTP/2 over HTTPS--- haproxy_sever ---ws--- xray_server`.
+So the network structure is: `acore_client ---ws--- haproxy_client ---ws over HTTP/2 over HTTPS--- haproxy_sever ---ws--- acore_server`.
 
 ### haproxy_client Configuration
 
@@ -422,12 +423,12 @@ defaults
     timeout client  300s
     timeout server  300s
 
-frontend xray
+frontend acore
     bind 127.0.0.1:6666
     default_backend tunnel
 
 backend tunnel
-    server tunnel [www.example.com:443](https://www.example.com:443) ssl verify none sni req.hdr(host) ws h2 alpn h2
+    server tunnel www.example.com:443 ssl verify none sni req.hdr(host) ws h2 alpn h2
     # ws over HTTP/2
 ```
 
@@ -460,15 +461,15 @@ defaults
 
 frontend tls-in
     bind :::443 ssl crt /path/to/pem alpn h2,http/1.1
-    use_backend xray if { ssl_fc_alpn -i h2 } { path_beg /tunnel }
+    use_backend acore if { ssl_fc_alpn -i h2 } { path_beg /tunnel }
     use_backend server1 if { ssl_fc_alpn -i h2 } { path_beg /path1 }
     use_backend server2 if { ssl_fc_alpn -i h2 } { path_beg /path2 }
     use_backend server3 if { ssl_fc_alpn -i h2 } { path_beg /path3 }
     default_backend web
     # haproxy using http mode can route based on path
 
-backend xray
-    server xray abns@vless.sock ws h1
+backend acore
+    server acore abns@vless.sock ws h1
 
 backend server1
     server server1 abns@server1.sock ws h1
@@ -483,15 +484,15 @@ backend web
     server web /dev/shm/h1h2c.sock
 ```
 
-### Xray Configuration
+### Acore Configuration
 
-A simple WebSocket configuration is sufficient. No TLS required. See Xray documentation examples. Configuration of "path" can be used for server-side HAProxy routing (if the client has routing needs, it can also be done via client-side HAProxy; the principle is similar, refer to the server-side path routing configuration).
+A simple WebSocket configuration is sufficient. No TLS required. See [WebSocket](/en/config/transports/websocket) for the configuration. Configuration of "path" can be used for server-side HAProxy routing (if the client has routing needs, it can also be done via client-side HAProxy; the principle is similar, refer to the server-side path routing configuration).
 
 ## gRPC over HTTP/2
 
 Although dual-end h2c doesn't work, gRPC does not mandate TLS, so we can go straight ahead.
 
-Network Structure: `xray_client ---gRPC h2c--- haproxy_client ---gRPC over HTTP/2 over HTTPS--- haproxy_sever ---gRPC h2c--- xray_server`
+Network Structure: `acore_client ---gRPC h2c--- haproxy_client ---gRPC over HTTP/2 over HTTPS--- haproxy_sever ---gRPC h2c--- acore_server`
 
 ### haproxy_client Configuration
 
@@ -517,12 +518,12 @@ defaults
     timeout client  300s
     timeout server  300s
 
-frontend xray
+frontend acore
     bind 127.0.0.1:6666 proto h2 # Specify proto h2 to use h2c
     default_backend tunnel
 
 backend tunnel
-    server tunnel [www.example.com:443](https://www.example.com:443) ssl verify none sni req.hdr(host) alpn h2
+    server tunnel www.example.com:443 ssl verify none sni req.hdr(host) alpn h2
 ```
 
 ### haproxy_server Configuration
@@ -553,14 +554,14 @@ defaults
 
 frontend tls-in
     bind :::443 ssl crt /path/to/pem alpn h2,http/1.1
-    use_backend xray if { ssl_fc_alpn -i h2 } { path_beg /tunnel } # The "serviceName" configured in xray gRPC can be used for routing in haproxy via path. For convenience when using "multiMode", use the path_beg parameter to match the path.
+    use_backend acore if { ssl_fc_alpn -i h2 } { path_beg /tunnel } # The "serviceName" configured in Acore gRPC can be used for routing in haproxy via path. For convenience when using "multiMode", use the path_beg parameter to match the path.
     use_backend server1 if { ssl_fc_alpn -i h2 } { path_beg /path1 }
     use_backend server2 if { ssl_fc_alpn -i h2 } { path_beg /path2 }
     use_backend server3 if { ssl_fc_alpn -i h2 } { path_beg /path3 }
     default_backend web
 
-backend xray
-    server xray abns@vless.sock proto h2
+backend acore
+    server acore abns@vless.sock proto h2
 
 backend server1
     server server1 abns@server1.sock proto h2
@@ -575,15 +576,15 @@ backend web
     server web /dev/shm/h1h2c.sock
 ```
 
-### Xray Configuration
+### Acore Configuration
 
-Simple gRPC configuration, no TLS needed. See documentation for configuration. The configured `serviceName` can be used for routing.
+Simple gRPC configuration, no TLS needed. See [gRPC](/en/config/transports/grpc) for the configuration. The configured `serviceName` can be used for routing.
 
 # HAProxy Using Self-Signed Certificates for Mutual Authentication (gRPC Example)
 
 Here, we use self-signed certificates with mutual authentication (mTLS) to strengthen tunnel security (at the cost of a little latency, though not very noticeable with gRPC). The server handles both trusted certificates and self-signed certificates simultaneously, and routes traffic for the camouflage site and tunnel traffic accordingly.
 
-Where `www.example.com` is the trusted certificate for the camouflage site (like certificates applied for in the Plain Language Guide).
+Where `www.example.com` is the trusted certificate for the camouflage site (such as the certificate obtained in the Absolute Beginner's Plain Guide).
 
 `tunnel.example.com` is the URL for the self-signed certificate. For self-signed certificates, refer to: <https://learn.microsoft.com/en-us/azure/application-gateway/self-signed-certificates>
 
@@ -617,7 +618,7 @@ defaults
     timeout client 300s
     timeout server 300s
 
-frontend xray
+frontend acore
     bind 127.0.0.1:6666 proto h2
     default_backend tunnel
 
@@ -654,7 +655,7 @@ defaults
 
 frontend tls-in
     bind :::443 tfo allow-0rtt ssl crt /path/to/server.pem verify optional ca-file /path/to/fullchain.crt crt /path/to/www.example.com.pem alpn h2,http/1.1
-    use_backend xray if { ssl_fc_sni tunnel.example.com } { ssl_c_used } { ssl_fc_alpn -i h2 } { path_beg /tunnel }
+    use_backend acore if { ssl_fc_sni tunnel.example.com } { ssl_c_used } { ssl_fc_alpn -i h2 } { path_beg /tunnel }
     use_backend server1 if { ssl_fc_sni atunnel.example.com } { ssl_c_used }  { ssl_fc_alpn -i h2 } { path_beg /path2 }
     use_backend server2 if { ssl_fc_sni btunnel.example.com } { ssl_c_used }  { ssl_fc_alpn -i h2 } { path_beg /path3 }
     use_backend server3 if { ssl_fc_sni ctunnel.example.com } { ssl_c_used }  { ssl_fc_alpn -i h2 } { path_beg /path4 }
@@ -662,8 +663,8 @@ frontend tls-in
     # Haproxy supports multiple pem decryptions
     # Can route based on different client SNIs, or based on path. Various methods available. See Haproxy docs for more ACLs.
 
-backend xray
-    server xray abns@vless.sock proto h2
+backend acore
+    server acore abns@vless.sock proto h2
 
 backend server1
     server server1 abns@server1.sock proto h2
@@ -678,6 +679,6 @@ backend web
     server web /dev/shm/h1h2c.sock
 ```
 
-### Xray Configuration
+### Acore Configuration
 
-Simple gRPC configuration, no TLS needed. See documentation for configuration. The configured `serviceName` can be used for routing.
+Simple gRPC configuration, no TLS needed. See [gRPC](/en/config/transports/grpc) for the configuration. The configured `serviceName` can be used for routing.

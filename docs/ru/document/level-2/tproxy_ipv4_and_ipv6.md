@@ -1,8 +1,8 @@
 # Руководство по настройке прозрачного проксирования TProxy (ipv4 и ipv6)
 
-Эта конфигурация основана на [Новом руководстве по V2Ray на русском языке - Прозрачное проксирование (TPROXY)](https://guide.v2fly.org/app/tproxy.html), [Руководстве по настройке прозрачного проксирования (TProxy)](https://xtls.github.io/document/level-2/tproxy.html#%E5%BC%80%E5%A7%8B%E4%B9%8B%E5%89%8D) и [Прозрачное проксирование: Исключение трафика Xray с помощью GID](https://xtls.github.io/document/level-2/iptables_gid.html). Она включает поддержку IPv6 для прозрачного проксирования и использует схему VLESS-TCP-XTLS-RPRX-Vision для обхода блокировок (рекомендуется использовать версии 1.7.2 и выше).
+Эта конфигурация основана на [Новом руководстве по V2Ray простым языком — Прозрачное проксирование (TPROXY)](https://guide.v2fly.org/app/tproxy.html), [Руководстве по настройке прозрачного проксирования (TProxy)](/ru/document/level-2/tproxy#перед-началом-работы) и [Прозрачное проксирование: Исключение трафика Acore с помощью GID](/ru/document/level-2/iptables_gid). Она включает поддержку IPv6 для прозрачного проксирования и использует схему VLESS-RAW-XTLS-RPRX-Vision (TLS) для обхода блокировок.
 
-Настройка Xray не является основной темой данной статьи. Пользователи могут изменять ее в соответствии со своими потребностями. Подробную информацию можно найти в [примерах официальной документации](https://github.com/XTLS/Xray-examples) или в других отличных примерах, таких как [@chika0801](https://github.com/chika0801/Xray-examples) и [@lxhao61](https://github.com/lxhao61/integrated-examples).
+Настройка Acore не является основной темой данной статьи. Пользователи могут изменять ее в соответствии со своими потребностями. Конфигурация стандартных протоколов, таких как VLESS и Trojan, совместима с исходным проектом Xray-core, поэтому можно опираться на его [примеры конфигураций](https://github.com/XTLS/Xray-examples) или на другие отличные примеры, такие как [@chika0801](https://github.com/chika0801/Xray-examples) и [@lxhao61](https://github.com/lxhao61/integrated-examples).
 
 ::: warning Внимание
 
@@ -15,13 +15,13 @@
 
 В данной статье используется сетевая структура с пограничным маршрутизатором с одним интерфейсом.
 
-Все конфигурации, представленные в этой статье, были успешно протестированы в среде Arch Linux (Kernel: 6.0.10). В других средах настройка аналогична.
+Исходные конфигурации этой статьи были успешно протестированы в среде Arch Linux (Kernel: 6.0.10); первоначальное руководство было написано для исходного проекта Xray-core. В других средах настройка аналогична.
 
-Убедитесь, что установлены необходимые программы: `# sudo apt install iptables ip6tables` или `# sudo apt install nftables`.
+Убедитесь, что установлены необходимые программы: `# sudo apt install iptables` (включает ip6tables) или `# sudo apt install nftables`.
 
-Если на пограничном маршрутизаторе не установлена программа Xray, можно вручную скачать соответствующую версию Xray, например [Xray-linux-64.zip](https://github.com/XTLS/Xray-core/releases/download/v1.7.0/Xray-linux-64.zip), а затем скопировать файл [install-release.sh](https://github.com/XTLS/Xray-install/blob/main/install-release.sh) на пограничный маршрутизатор. Предоставьте файлу права на выполнение `# chmod 700 install-release.sh` и запустите его с помощью команды `# ./install-release.sh --local Xray-linux-64.zip`. Следуйте инструкциям для локальной установки.
+Если на пограничном маршрутизаторе не установлен Acore, скачайте со страницы [Releases](https://github.com/ImAubrey/acore/releases) архив для своей платформы (например, `Acore-linux-64.zip`) и файл контрольной суммы `.dgst`, проверьте архив и установите его вручную по шагам из раздела [Загрузка и установка](/ru/document/install). Официального скрипта установки в одну команду у Acore нет.
 
-## Настройка Xray
+## Настройка Acore
 
 ### Конфигурация клиента
 
@@ -76,8 +76,8 @@
             "port": 443,
             "users": [
               {
-                "id": "uuid", // Введите UUID, который можно сгенерировать, выполнив команду xray uuid в терминале.
-                // Также поддерживаются произвольные строки (https://xtls.github.io/config/inbounds/vless.html#clientobject).
+                "id": "uuid", // Введите UUID, который можно сгенерировать, выполнив команду acore uuid в терминале.
+                // Также можно указать произвольную строку длиной 1-30 байт, Acore преобразует ее в UUID (см. ClientObject на странице /ru/config/inbounds/vless этого сайта).
                 "encryption": "none",
                 "flow": "xtls-rprx-vision"
               }
@@ -89,13 +89,11 @@
         "sockopt": {
           "mark": 255
         },
-        "network": "tcp",
-        "security": "tls", // При использовании управления потоком xtls-rprx-vision здесь должно быть указано tls.
+        "network": "raw",
+        "security": "tls", // При использовании управления потоком xtls-rprx-vision здесь указывается tls или reality.
         "tlsSettings": {
-          // При использовании управления потоком xtls-rprx-vision здесь должно быть указано tlsSettings.
-          "allowInsecure": false,
           "serverName": "yourdomain.domain", // Замените на ваше доменное имя.
-          "fingerprint": "chrome" // Рекомендуется сначала ознакомиться с разделом Release: https://github.com/XTLS/Xray-core/releases/tag/v1.7.3
+          "fingerprint": "chrome" // Отпечаток uTLS, возможные значения см. в TLSObject на странице /ru/config/transport этого сайта.
         }
       }
     },
@@ -151,7 +149,6 @@
     ]
   },
   "routing": {
-    "domainMatcher": "mph",
     "domainStrategy": "IPIfNonMatch",
     "rules": [
       {
@@ -215,7 +212,7 @@
     "rules": [
       {
         // Блокировка китайских IP-адресов для повышения безопасности.
-        // Также можно направить китайский трафик через Warp, см. https://xtls.github.io/document/level-2/warp.html
+        // Также можно направить китайский трафик через Warp, см. страницу /ru/document/level-2/warp этого сайта.
         "ip": ["geoip:cn"],
         "outboundTag": "block"
       }
@@ -240,13 +237,13 @@
         ]
       },
       "streamSettings": {
-        "network": "tcp",
+        "network": "raw",
         "security": "tls",
         "tlsSettings": {
           "certificates": [
             {
               "certificateFile": "/etc/ssl/private/fullchain.crt",
-              "keyFile": "/etc/ssl/private/crt.key" // Укажите пути к файлам fullchain.crt и cert.key, сгенерированным в соответствии с руководством (https://xtls.github.io/document/level-0/ch06-certificates.html#_6-4-%E6%AD%A3%E5%BC%8F%E8%AF%81%E4%B9%A6%E7%94%B3%E8%AF%B7).
+              "keyFile": "/etc/ssl/private/crt.key" // Укажите пути к сертификату и закрытому ключу, полученным по руководству для начинающих (страница /ru/document/level-0/ch06-certificates этого сайта); файлы должны быть доступны для чтения пользователю, от имени которого запущен Acore.
             }
           ]
         }
@@ -328,48 +325,48 @@ static domain_name_servers=192.168.31.1 fd00:6868:6868::1
 
 ```bash
 # Проксирование устройств локальной сети (IPv4)
-iptables -t mangle -N XRAY
-iptables -t mangle -A XRAY -d 127.0.0.1/32 -j RETURN
-iptables -t mangle -A XRAY -d 224.0.0.0/4 -j RETURN
-iptables -t mangle -A XRAY -d 255.255.255.255/32 -j RETURN
-iptables -t mangle -A XRAY -d 192.168.0.0/16 -p tcp -j RETURN
-iptables -t mangle -A XRAY -d 192.168.0.0/16 -p udp ! --dport 53 -j RETURN
-iptables -t mangle -A XRAY -j RETURN -m mark --mark 0xff
-iptables -t mangle -A XRAY -p udp -j TPROXY --on-ip 127.0.0.1 --on-port 12345 --tproxy-mark 1
-iptables -t mangle -A XRAY -p tcp -j TPROXY --on-ip 127.0.0.1 --on-port 12345 --tproxy-mark 1
-iptables -t mangle -A PREROUTING -j XRAY
+iptables -t mangle -N ACORE
+iptables -t mangle -A ACORE -d 127.0.0.1/32 -j RETURN
+iptables -t mangle -A ACORE -d 224.0.0.0/4 -j RETURN
+iptables -t mangle -A ACORE -d 255.255.255.255/32 -j RETURN
+iptables -t mangle -A ACORE -d 192.168.0.0/16 -p tcp -j RETURN
+iptables -t mangle -A ACORE -d 192.168.0.0/16 -p udp ! --dport 53 -j RETURN
+iptables -t mangle -A ACORE -j RETURN -m mark --mark 0xff
+iptables -t mangle -A ACORE -p udp -j TPROXY --on-ip 127.0.0.1 --on-port 12345 --tproxy-mark 1
+iptables -t mangle -A ACORE -p tcp -j TPROXY --on-ip 127.0.0.1 --on-port 12345 --tproxy-mark 1
+iptables -t mangle -A PREROUTING -j ACORE
 
 # Проксирование устройств локальной сети (IPv6)
-ip6tables -t mangle -N XRAY6
-ip6tables -t mangle -A XRAY6 -d ::1/128 -j RETURN
-ip6tables -t mangle -A XRAY6 -d fe80::/10 -j RETURN
-ip6tables -t mangle -A XRAY6 -d fd00::/8 -p tcp -j RETURN
-ip6tables -t mangle -A XRAY6 -d fd00::/8 -p udp ! --dport 53 -j RETURN
-ip6tables -t mangle -A XRAY6 -j RETURN -m mark --mark 0xff
-ip6tables -t mangle -A XRAY6 -p udp -j TPROXY --on-ip ::1 --on-port 12345 --tproxy-mark 1
-ip6tables -t mangle -A XRAY6 -p tcp -j TPROXY --on-ip ::1 --on-port 12345 --tproxy-mark 1
-ip6tables -t mangle -A PREROUTING -j XRAY6
+ip6tables -t mangle -N ACORE6
+ip6tables -t mangle -A ACORE6 -d ::1/128 -j RETURN
+ip6tables -t mangle -A ACORE6 -d fe80::/10 -j RETURN
+ip6tables -t mangle -A ACORE6 -d fd00::/8 -p tcp -j RETURN
+ip6tables -t mangle -A ACORE6 -d fd00::/8 -p udp ! --dport 53 -j RETURN
+ip6tables -t mangle -A ACORE6 -j RETURN -m mark --mark 0xff
+ip6tables -t mangle -A ACORE6 -p udp -j TPROXY --on-ip ::1 --on-port 12345 --tproxy-mark 1
+ip6tables -t mangle -A ACORE6 -p tcp -j TPROXY --on-ip ::1 --on-port 12345 --tproxy-mark 1
+ip6tables -t mangle -A PREROUTING -j ACORE6
 
 # Проксирование хоста шлюза (IPv4)
-iptables -t mangle -N XRAY_MASK
-iptables -t mangle -A XRAY_MASK -d 224.0.0.0/4 -j RETURN
-iptables -t mangle -A XRAY_MASK -d 255.255.255.255/32 -j RETURN
-iptables -t mangle -A XRAY_MASK -d 192.168.0.0/16 -p tcp -j RETURN
-iptables -t mangle -A XRAY_MASK -d 192.168.0.0/16 -p udp ! --dport 53 -j RETURN
-iptables -t mangle -A XRAY_MASK -j RETURN -m mark --mark 0xff
-iptables -t mangle -A XRAY_MASK -p udp -j MARK --set-mark 1
-iptables -t mangle -A XRAY_MASK -p tcp -j MARK --set-mark 1
-iptables -t mangle -A OUTPUT -j XRAY_MASK
+iptables -t mangle -N ACORE_MASK
+iptables -t mangle -A ACORE_MASK -d 224.0.0.0/4 -j RETURN
+iptables -t mangle -A ACORE_MASK -d 255.255.255.255/32 -j RETURN
+iptables -t mangle -A ACORE_MASK -d 192.168.0.0/16 -p tcp -j RETURN
+iptables -t mangle -A ACORE_MASK -d 192.168.0.0/16 -p udp ! --dport 53 -j RETURN
+iptables -t mangle -A ACORE_MASK -j RETURN -m mark --mark 0xff
+iptables -t mangle -A ACORE_MASK -p udp -j MARK --set-mark 1
+iptables -t mangle -A ACORE_MASK -p tcp -j MARK --set-mark 1
+iptables -t mangle -A OUTPUT -j ACORE_MASK
 
 # Проксирование хоста шлюза (IPv6)
-ip6tables -t mangle -N XRAY6_MASK
-ip6tables -t mangle -A XRAY6_MASK -d fe80::/10 -j RETURN
-ip6tables -t mangle -A XRAY6_MASK -d fd00::/8 -p tcp -j RETURN
-ip6tables -t mangle -A XRAY6_MASK -d fd00::/8 -p udp ! --dport 53 -j RETURN
-ip6tables -t mangle -A XRAY6_MASK -j RETURN -m mark --mark 0xff
-ip6tables -t mangle -A XRAY6_MASK -p udp -j MARK --set-mark 1
-ip6tables -t mangle -A XRAY6_MASK -p tcp -j MARK --set-mark 1
-ip6tables -t mangle -A OUTPUT -j XRAY6_MASK
+ip6tables -t mangle -N ACORE6_MASK
+ip6tables -t mangle -A ACORE6_MASK -d fe80::/10 -j RETURN
+ip6tables -t mangle -A ACORE6_MASK -d fd00::/8 -p tcp -j RETURN
+ip6tables -t mangle -A ACORE6_MASK -d fd00::/8 -p udp ! --dport 53 -j RETURN
+ip6tables -t mangle -A ACORE6_MASK -j RETURN -m mark --mark 0xff
+ip6tables -t mangle -A ACORE6_MASK -p udp -j MARK --set-mark 1
+ip6tables -t mangle -A ACORE6_MASK -p tcp -j MARK --set-mark 1
+ip6tables -t mangle -A OUTPUT -j ACORE6_MASK
 
 # Создание правила DIVERT, чтобы избежать повторного прохождения пакетов с существующими подключениями через TPROXY, что теоретически повышает производительность (IPv4)
 iptables -t mangle -N DIVERT
@@ -401,7 +398,7 @@ ip6tables -t mangle -I PREROUTING -p tcp -m socket -j DIVERT
 
 flush ruleset
 
-table inet xray {
+table inet acore {
         chain prerouting {
                 type filter hook prerouting priority filter; policy accept;
                 ip daddr { 127.0.0.0/8, 224.0.0.0/4, 255.255.255.255 } return
@@ -442,7 +439,7 @@ table inet xray {
 Наконец, выполните файл от имени пользователя root: `# ./nftables.rules` или `# source nftables.rules`.
 :::
 
-Адреса шлюза `192.168.0.0/16`, `fd00::/8` и т.д. можно получить с помощью команд `ip address | grep -w inet | awk '{print $2}'` и `ip address | grep -w inet6 | awk '{print $2}'` [ссылка](https://xtls.github.io/document/level-2/iptables_gid.html#_4-%E8%AE%BE%E7%BD%AE-iptables-%E8%A7%84%E5%88%99).
+Адреса шлюза `192.168.0.0/16`, `fd00::/8` и т.д. можно получить с помощью команд `ip address | grep -w inet | awk '{print $2}'` и `ip address | grep -w inet6 | awk '{print $2}'` [подробнее](/ru/document/level-2/iptables_gid#_4-настроика-правил-iptables).
 
 Или посмотреть в настройках сети Windows.
 

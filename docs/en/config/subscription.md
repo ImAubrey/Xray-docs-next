@@ -1,12 +1,12 @@
 # Subscription
 
-Subscriptions fetch external config fragments at load time and merge them into the current config.
+Subscriptions fetch outbound nodes or database files from external sources, merging them when the configuration is loaded or refreshing them periodically at runtime.
 
-Currently, there are three types:
+There are currently three kinds of subscriptions:
 
-- `full`: reserved, not implemented yet (logs a warning and ignored)
-- `outbound`: implemented, fetches and merges `outbounds`
-- `database`: implemented, downloads and overwrites database files (`geoip.dat` / `geosite.dat` / `ja4.db`)
+- `full`: Reserved, not implemented yet (logs a warning and is ignored)
+- `outbound`: Fetches and merges `outbounds`
+- `database`: Downloads database files and writes them to the asset directory (by default `geoip.dat` / `geosite.dat` / `ja4.db`; a custom file name can also be specified)
 
 ## SubscriptionObject
 
@@ -39,12 +39,13 @@ Currently, there are three types:
       {
         "type": "geosite",
         "url": "https://example.com/geosite.dat",
+        "file": "adguard-geosite.dat",
         "cron": "0 3 * * *",
         "enabled": true
       },
       {
         "type": "ja4",
-        "url": "https://ja4db.com/api/download/",
+        "url": "https://example.com/ja4.db",
         "interval": "24h",
         "enabled": true
       }
@@ -54,46 +55,55 @@ Currently, there are three types:
 ```
 
 ::: tip
-`subscription.outbound`, `subscription.full`, and `subscription.database` accept either a single object or an array.
+`subscription.outbound` / `subscription.full` / `subscription.database` each accept either a single object or an array.
+
+When multiple configuration files are merged, `subscription` is not replaced as a whole: `subscription-inbound` takes the later value, and the three arrays are concatenated in order.
 :::
 
 > `subscription-inbound`: string
 
-(Optional) A virtual `inboundTag` for subscription fetch/update traffic. When set, subscription HTTP requests are sent through Xray's internal router:
+(Optional) A virtual `inboundTag` used for subscription fetches and updates. When set:
 
-- routing rules can match this traffic via `inboundTag` and select an outbound (e.g. force subscriptions through a proxy)
-- when unset: subscription HTTP fetch uses the system `net/http` client directly (not routed through Xray)
+- Subscriptions are fetched at runtime, and their HTTP requests are sent through Acore's internal routing module, so routing rules can match this traffic by `inboundTag` and select an outbound (for example, to send subscriptions through a proxy);
+- All enabled `outbound` and `database` subscriptions switch to runtime mode (see below).
+
+When unset, HTTP fetches go directly through the system network and do not enter the Acore routing module.
+
+Either way, HTTP requests time out after 30 seconds, and a response status code other than 2xx is treated as a failure.
 
 ## OutboundSubscriptionObject
 
-`subscription.outbound` parses the subscription payload into a list of `outbounds` and merges them into the current config.
+`subscription.outbound` parses the subscription content into a list of `outbounds` and merges them into the current configuration.
 
 > `name`: string
 
-Subscription name (used for default tags and log identification).
+The subscription name, used to generate default tags, to mark managed outbounds and to identify the subscription in logs. When empty, `subscription` is used.
 
 > `url`: string
 
-Subscription source:
+The subscription source:
 
-- Supports `http://` / `https://`
-- Supports local file paths (absolute or relative)
+- `http://` / `https://`
+- A local file path (absolute or relative), which may also be written as `file://<path>`
+- A Base64-encoded address, see [Base64 URL](#base64-url)
 - `stdin:` is not allowed
 
-Relative path resolution priority:
+A relative path is resolved to the first existing file in the following order (when none exists, the first directory is used):
 
-- The directory passed by `xray run -confdir <dir>`
-- The config directory (single file: that file's directory; multiple files: only when all files share the same directory)
-- `cwd` (startup working directory)
+- The `dir` of `acore run -confdir <dir>`
+- The directory of the configuration file (with multiple configuration files, they must all be in the same directory)
+- The working directory at startup
 
 > `format`: string
 
-Payload format:
+The subscription content format:
 
-- `auto` (default): infer by extension (`.json/.jsonc` -> json, `.yaml/.yml` -> yaml), otherwise defaults to json; if parsing fails, Xray will fall back to standard share subscriptions automatically
-- `json`: JSON / JSONC
-- `yaml` / `yml`: YAML (converted to JSON before parsing; field names must still follow the JSON schema)
-- `xray` / `share` / `sharelink` / `base64`: standard share subscription (see below)
+- `auto` (default): Inferred from the extension of `url` (`.yaml/.yml` is parsed as YAML first); if YAML fails, or in any other case, the content is parsed as JSON; if that still fails, it is parsed as a standard share subscription
+- `json` / `jsonc`: JSON / JSONC
+- `yaml` / `yml`: YAML (converted to JSON before parsing)
+- `share` / `sharelink` / `sharelinks` / `base64` / `b64` / `acore`: Standard share subscription (see below)
+
+Unrecognized values cause an error. The old value `xray` is no longer accepted; use `share` (or `acore`) instead.
 
 ::: warning
 Subscriptions do not support TOML yet. Even with a `.toml` extension, `format=auto` cannot parse it correctly.
@@ -101,14 +111,16 @@ Subscriptions do not support TOML yet. Even with a `.toml` extension, `format=au
 
 > `tagPrefix`: string
 
-Prefix added to the `tag` of every outbound generated from this subscription (recommended to avoid tag collisions).
+A common prefix added to the `tag` of every outbound generated by the subscription (recommended, to avoid collisions with local outbounds).
 
 > `insert`: "head" | "tail"
 
-Merge position:
+Where the outbounds are merged at load time:
 
-- `tail` (default, also accepts `append`): append to the end of existing `outbounds`
-- `head` (also accepts `prepend`): insert before existing `outbounds`
+- `tail` (default; `append` is also accepted): Appended to the end of the existing `outbounds`
+- `head` (`prepend` is also accepted): Inserted before the existing `outbounds`
+
+Other values cause an error. In runtime mode, outbounds are registered directly into the running instance, and `insert` does not affect routing.
 
 > `enabled`: true | false
 
@@ -116,53 +128,82 @@ Whether this subscription is enabled. Default `true`.
 
 > `observatory`: true | false | object
 
-(Optional) Enable observatory integration for this subscription.
+(Optional) Enables observatory integration for this subscription.
 
-- When enabled: after each successful runtime refresh, tags generated by this subscription are injected into observatory targets (equivalent to dynamically adding them into `subjectSelector`)
-- `true` is equivalent to `{ "enabled": true }`
+- When enabled: after each successful refresh of this subscription, the node tags it generated are injected into the observatory probe targets (equivalent to adding them to `subjectSelector` dynamically), and a probe round is triggered immediately
+- `true` is equivalent to `{ "enabled": true }`; strings such as `"true"` / `"false"` are also accepted
 - Object form:
-  - `enabled`: true | false
-  - `testUrl`: string (optional, per-subscription probe URL)
-  - `testURL` / `probeURL`: compatibility aliases of `testUrl`
-- If subscription-level `testUrl` is not set: Xray uses global `observatory.testUrl` (and then observatory's built-in default if global is also unset)
+  - `enabled`: true | false (`true` when omitted in the object)
+  - `testUrl`: string (optional, a probe address dedicated to this subscription's nodes)
+  - `testURL` / `probeURL`: Compatibility aliases of `testUrl`
+- When no subscription-level `testUrl` is set: the top-level `observatory.testUrl` is used (and the observatory built-in default if that is not set either)
 
 ::: tip
-`subscription.outbound.observatory` only wires subscription nodes into observatory. If there is no top-level `observatory {}`, no actual probing is performed.
+When the configuration has no top-level `observatory`, Acore creates one with the default values and logs a warning, so the subscription nodes are actually probed. See [Observatory](/en/config/observatory.md).
 :::
 
 > `interval`: string
 
-(Optional) Runtime refresh interval (e.g. `"10m"` / `"1h"`). Mutually exclusive with `cron/crontab`.
+(Optional) The runtime refresh interval, in Go duration format (for example `"10m"` / `"1h"`). Mutually exclusive with `cron` / `crontab`; setting both causes an error.
 
 > `cron`: string
 
-(Optional) Runtime refresh schedule (standard 5-field crontab: `min hour day month dow`, e.g. `"0 3 * * *"`). Descriptors like `@daily` / `@weekly` / `@every 1h` are also supported.
+(Optional) Runtime refresh schedule (a crontab expression with the standard 5 fields `minute hour day month weekday`, for example `"0 3 * * *"`). Descriptors such as `@daily` / `@weekly` / `@every 1h` are also supported.
 
 Alias: `crontab`.
 
-::: tip
-When `subscription.subscription-inbound` is set, `interval/cron/crontab` is configured, or `subscription.outbound.observatory` is enabled, this subscription is fetched/applied at runtime; otherwise it is fetched/merged during config load.
-:::
+### Load-Time Mode and Runtime Mode
+
+A subscription is in **runtime mode** when any of the following is true, and in **load-time mode** otherwise:
+
+- `subscription.subscription-inbound` is configured
+- `interval` or `cron` / `crontab` is set
+- `observatory` is enabled (`outbound` subscriptions only)
+
+Load-time mode: The subscription is fetched and merged when the configuration is loaded; a fetch or parse failure causes startup to fail. These subscription items are not kept in the merged configuration.
+
+Runtime mode:
+
+- A refresh runs immediately after the core starts, and then periodically according to `interval` / `cron`.
+- When the first refresh fails and there is no schedule, it is retried every minute until it succeeds; with a schedule, the next scheduled run is awaited.
+- After a successful refresh, the outbounds managed by this subscription are added, removed or replaced by tag: old outbounds that no longer appear in the result are removed; a node whose tag collides with an outbound not managed by this subscription is skipped with a warning.
+- The refreshed outbounds are written back to the startup configuration file (the first JSON / JSONC / YAML file that contains `outbounds`) with a `managed` marker, so they are available directly on the next startup.
+- A failed refresh only logs a warning and does not affect the running instance.
 
 ## DatabaseSubscriptionObject
 
-`subscription.database` downloads and overwrites database files:
+`subscription.database` downloads database files and writes them to the asset directory:
 
 - `geoip.dat` (used by `geoip:` rules)
 - `geosite.dat` (used by `geosite:` rules)
-- `ja4.db` (used by `routing.rules.attrs.ja4`)
+- `ja4.db` (used by `routing.rules.attrs.ja4` rules)
 
 > `type`: "geoip" | "geosite" | "ja4"
 
-Database type:
+The database type. **Required**:
 
-- `geoip`: overwrites `geoip.dat`
-- `geosite`: overwrites `geosite.dat`
-- `ja4`: overwrites `ja4.db`
+- `geoip`: Written to `geoip.dat` by default
+- `geosite`: Written to `geosite.dat` by default
+- `ja4`: Written to `ja4.db` by default
+
+> `file`: string
+
+(Optional) The file name to save the download as. When empty, the default file name for `type` is used; setting it lets a third-party database coexist with the default one.
+
+For example, a `geosite` database can be written to `adguard-geosite.dat` and then referenced in routing rules as `ext:adguard-geosite.dat:ADGUARD-BLOCK`.
+
+`file` must be a single-level file name in the asset directory: it cannot contain `/`, `\` or `:`, and cannot be an absolute path, `.` or `..`, so that database subscriptions cannot write outside the asset directory.
+
+> `sourceType`: "auto" | "db"
+
+(Optional, only effective for `type=ja4`) The content type of the subscription source. The alias field `format` can also be used; `sourceType` takes precedence over `format`.
+
+- `auto` (default), `db`: The content must be a compiled binary JA4 database; it is written as-is after validation;
+- `json`: No longer supported and causes an error. Acore no longer compiles JSON / text into `ja4.db` during subscription; provide a precompiled binary file instead.
 
 > `url`: string
 
-Subscription source. Supports `http://` / `https://` / local file paths (relative path resolution is the same as `subscription.outbound.url`).
+The subscription source. Supports `http://` / `https://` / local file paths / Base64-encoded addresses; relative paths are resolved the same way as `subscription.outbound.url`. `stdin:` is not allowed.
 
 > `enabled`: true | false
 
@@ -170,27 +211,31 @@ Whether this subscription is enabled. Default `true`.
 
 > `interval`: string
 
-(Optional) Runtime refresh interval (e.g. `"24h"`). Mutually exclusive with `cron/crontab`.
+(Optional) The runtime refresh interval (for example `"24h"`). Mutually exclusive with `cron` / `crontab`.
 
 > `cron`: string
 
 (Optional) Runtime refresh schedule. Alias: `crontab`.
 
-Install location:
+Where the file is written:
 
-- On success, the downloaded file is written into the asset directory and overwrites the existing file. The asset directory is controlled by `xray.location.asset` / `XRAY_LOCATION_ASSET`.
+- After a successful download, the file is written to the asset directory under the name given by `file`; when `file` is not set, the default file name derived from `type` is used. The asset directory is determined by the environment variable `ACORE_LOCATION_ASSET` (`acore.location.asset`); see [Environment Variables](/en/config/features/env.md).
+- The write is an atomic replacement: a temporary file `<file name>.tmp` is written first and then `rename`d over the target, so a half-written file never appears.
 
-Extra behavior for `ja4`:
+### JA4 Database Subscription Flow
 
-- If the downloaded payload is JSON / text, core compiles it to binary `ja4.db` before writing.
-- Runtime and hot-reload matching prefer this binary database for lower CPU/memory overhead.
+<a id="ja4-subscription-compile-flow"></a>
+
+When `subscription.database[].type` is `ja4`:
+
+1. **When it runs**: Without runtime conditions (`subscription-inbound` / `interval` / `cron`), the database is fetched and written when the configuration is loaded (`infra/conf/subscription.go`); otherwise the runtime subscription module performs the first refresh and the periodic refreshes (`core/subscription_runtime.go`).
+2. **Fetching**: Supports `http://` / `https://` / local file paths; `stdin:` is not allowed.
+3. **Validation**: `ja4db.PrepareForSubscription(body, sourceType)` (`common/ja4db/db.go`) is called. It only accepts a compiled binary JA4 database and checks that the `all` tag index in it is readable. When the content is not in binary format, startup fails in load-time mode, and the current refresh fails in runtime mode.
+4. **Writing**: `ja4.db` (or the file name given by `file`) in the asset directory is replaced atomically.
+5. **Use in routing**: `routing.rules.attrs.ja4` can be a JA4 fingerprint (exact match) or a tag (the fingerprint set of that tag is looked up in `ja4.db` and matched through a hash index). See [Routing](/en/config/routing.md) (`app/router/condition.go`, `app/router/ja4_db_matcher.go`).
 
 ::: warning
-Overwriting database files (`geoip.dat` / `geosite.dat` / `ja4.db`) does not automatically rebuild already-running routing rules. You usually need to restart the core or reload the config for new data to take effect.
-:::
-
-::: warning
-When `ja4` is used for routing matching, the database is deduplicated/indexed by JA4 fingerprint set, so business metadata fields in source JSON (such as `user_agent_string` / `notes`) are not preserved for matching.
+After a database file is replaced, routing rules that have already been built are not rebuilt automatically. The new data is used only after the core is restarted, or after routing is reloaded through Metrics `/core/hotreload`.
 :::
 
 ## Payload Formats
@@ -199,7 +244,7 @@ When `ja4` is used for routing matching, the database is deduplicated/indexed by
 
 Two structures are supported:
 
-1. An outbound list:
+1. A plain list of outbounds:
 
 ```jsonc
 [
@@ -208,7 +253,7 @@ Two structures are supported:
 ]
 ```
 
-2. A wrapper object (reads only `outbounds`):
+2. Wrapped in an object (only `outbounds` in it is read):
 
 ```jsonc
 {
@@ -216,7 +261,7 @@ Two structures are supported:
 }
 ```
 
-::: details JSON Response Example (With streamSettings)
+::: details JSON response example (with streamSettings)
 ```jsonc
 [
   {
@@ -232,7 +277,7 @@ Two structures are supported:
       "network": "ws",
       "security": "tls",
       "tlsSettings": { "serverName": "vless.example.com" },
-      "wsSettings": { "host": "cdn.example.com", "path": "/xrayws" }
+      "wsSettings": { "host": "cdn.example.com", "path": "/acorews" }
     }
   },
   {
@@ -256,86 +301,89 @@ Two structures are supported:
 
 ### YAML
 
-YAML is converted to JSON before parsing; field names must match the JSON schema (e.g. `streamSettings`, `tlsSettings`).
-
-Example (outbound list):
+YAML is converted to JSON first and then parsed by the JSON rules, so field names must be the same as in JSON (for example `streamSettings`, `tlsSettings`). As with JSON, it can be a list or wrapped under `outbounds:`. Wrapping with `outbounds:` is recommended: it matches the structure of global YAML configurations, and Base64-encoded YAML is only recognized when wrapped with `outbounds:`.
 
 ```yaml
-- protocol: freedom
-  tag: direct
-- protocol: blackhole
-  tag: block
+outbounds:
+  - protocol: freedom
+    tag: direct
+  - protocol: blackhole
+    tag: block
 ```
 
-::: details YAML Response Example (With streamSettings)
+::: details YAML response example (with streamSettings)
 ```yaml
-- tag: sub-vless-ws-tls
-  protocol: vless
-  settings:
-    address: vless.example.com
-    port: 443
-    id: "d4b9ad8a-1c7f-4b9c-b1f7-7b12e3e2c0a1"
-    encryption: none
-  streamSettings:
-    network: ws
-    security: tls
-    tlsSettings:
-      serverName: vless.example.com
-    wsSettings:
-      host: cdn.example.com
-      path: /xrayws
-- tag: sub-trojan-grpc-tls
-  protocol: trojan
-  settings:
-    address: trojan.example.com
-    port: 443
-    password: "password123"
-  streamSettings:
-    network: grpc
-    security: tls
-    tlsSettings:
-      serverName: trojan.example.com
-    grpcSettings:
-      serviceName: grpc_service
+outbounds:
+  - tag: sub-vless-ws-tls
+    protocol: vless
+    settings:
+      address: vless.example.com
+      port: 443
+      id: "d4b9ad8a-1c7f-4b9c-b1f7-7b12e3e2c0a1"
+      encryption: none
+    streamSettings:
+      network: ws
+      security: tls
+      tlsSettings:
+        serverName: vless.example.com
+      wsSettings:
+        host: cdn.example.com
+        path: /acorews
+  - tag: sub-trojan-grpc-tls
+    protocol: trojan
+    settings:
+      address: trojan.example.com
+      port: 443
+      password: "password123"
+    streamSettings:
+      network: grpc
+      security: tls
+      tlsSettings:
+        serverName: trojan.example.com
+      grpcSettings:
+        serviceName: grpc_service
 ```
 :::
 
 ## Standard Share Subscriptions (Base64)
 
-Many subscription servers return a Base64-encoded text payload. After decoding, it becomes multiple share links, e.g. (dummy values for format demonstration only):
+Common subscription services return Base64-encoded text that decodes to multiple lines of share links, for example (the values are not usable; they only demonstrate the format):
 
 ```text
-vless://d4b9ad8a-1c7f-4b9c-b1f7-7b12e3e2c0a1@vless.example.com:443?encryption=none&security=tls&sni=vless.example.com&type=ws&host=cdn.example.com&path=%2Fxrayws#VLESS%20WS%20TLS
+vless://d4b9ad8a-1c7f-4b9c-b1f7-7b12e3e2c0a1@vless.example.com:443?encryption=none&security=tls&sni=vless.example.com&type=ws&host=cdn.example.com&path=%2Facorews#VLESS%20WS%20TLS
 vmess://eyJwcyI6IlZNZXNzIFdTIFRMUyIsImFkZCI6InZtZXNzLmV4YW1wbGUuY29tIiwicG9ydCI6IjQ0MyIsImlkIjoiYTM0ODJlODgtNjg2YS00YTU4LTgxMjYtOTljOWRmNjRiN2JmIiwic2N5IjoiYXV0byIsIm5ldCI6IndzIiwiaG9zdCI6ImNkbi5leGFtcGxlLmNvbSIsInBhdGgiOiIvdm1lc3N3cyIsInRscyI6InRscyIsInNuaSI6InZtZXNzLmV4YW1wbGUuY29tIiwiYWxwbiI6ImgyLGh0dHAvMS4xIiwiZnAiOiJjaHJvbWUifQ==
 trojan://password123@trojan.example.com:443?security=tls&sni=trojan.example.com&type=grpc&serviceName=grpc_service#Trojan%20gRPC%20TLS
 ss://YWVzLTEyOC1nY206cGFzc3cwcmQ@ss.example.com:8388#SS%20AES-128-GCM
 ```
 
-::: details Base64 Payload Example (HTTP Response Body)
+::: details Base64 response body example (HTTP response body)
 ```text
-dmxlc3M6Ly9kNGI5YWQ4YS0xYzdmLTRiOWMtYjFmNy03YjEyZTNlMmMwYTFAdmxlc3MuZXhhbXBsZS5jb206NDQzP2VuY3J5cHRpb249bm9uZSZzZWN1cml0eT10bHMmc25pPXZsZXNzLmV4YW1wbGUuY29tJnR5cGU9d3MmaG9zdD1jZG4uZXhhbXBsZS5jb20mcGF0aD0lMkZ4cmF5d3MjVkxFU1MlMjBXUyUyMFRMUwp2bWVzczovL2V5SndjeUk2SWxaTlpYTnpJRmRUSUZSTVV5SXNJbUZrWkNJNkluWnRaWE56TG1WNFlXMXdiR1V1WTI5dElpd2ljRzl5ZENJNklqUTBNeUlzSW1sa0lqb2lZVE0wT0RKbE9EZ3ROamcyWVMwMFlUVTRMVGd4TWpZdE9UbGpPV1JtTmpSaU4ySm1JaXdpYzJONUlqb2lZWFYwYnlJc0ltNWxkQ0k2SW5keklpd2lhRzl6ZENJNkltTmtiaTVsZUdGdGNHeGxMbU52YlNJc0luQmhkR2dpT2lJdmRtMWxjM04zY3lJc0luUnNjeUk2SW5Sc2N5SXNJbk51YVNJNkluWnRaWE56TG1WNFlXMXdiR1V1WTI5dElpd2lZV3h3YmlJNkltZ3lMR2gwZEhBdk1TNHhJaXdpWm5BaU9pSmphSEp2YldVaWZRPT0KdHJvamFuOi8vcGFzc3dvcmQxMjNAdHJvamFuLmV4YW1wbGUuY29tOjQ0Mz9zZWN1cml0eT10bHMmc25pPXRyb2phbi5leGFtcGxlLmNvbSZ0eXBlPWdycGMmc2VydmljZU5hbWU9Z3JwY19zZXJ2aWNlI1Ryb2phbiUyMGdSUEMlMjBUTFMKc3M6Ly9ZV1Z6TFRFeU9DMW5ZMjA2Y0dGemMzY3djbVFAc3MuZXhhbXBsZS5jb206ODM4OCNTUyUyMEFFUy0xMjgtR0NN
+dmxlc3M6Ly9kNGI5YWQ4YS0xYzdmLTRiOWMtYjFmNy03YjEyZTNlMmMwYTFAdmxlc3MuZXhhbXBsZS5jb206NDQzP2VuY3J5cHRpb249bm9uZSZzZWN1cml0eT10bHMmc25pPXZsZXNzLmV4YW1wbGUuY29tJnR5cGU9d3MmaG9zdD1jZG4uZXhhbXBsZS5jb20mcGF0aD0lMkZhY29yZXdzI1ZMRVNTJTIwV1MlMjBUTFMKdm1lc3M6Ly9leUp3Y3lJNklsWk5aWE56SUZkVElGUk1VeUlzSW1Ga1pDSTZJblp0WlhOekxtVjRZVzF3YkdVdVkyOXRJaXdpY0c5eWRDSTZJalEwTXlJc0ltbGtJam9pWVRNME9ESmxPRGd0TmpnMllTMDBZVFU0TFRneE1qWXRPVGxqT1dSbU5qUmlOMkptSWl3aWMyTjVJam9pWVhWMGJ5SXNJbTVsZENJNkluZHpJaXdpYUc5emRDSTZJbU5rYmk1bGVHRnRjR3hsTG1OdmJTSXNJbkJoZEdnaU9pSXZkbTFsYzNOM2N5SXNJblJzY3lJNkluUnNjeUlzSW5OdWFTSTZJblp0WlhOekxtVjRZVzF3YkdVdVkyOXRJaXdpWVd4d2JpSTZJbWd5TEdoMGRIQXZNUzR4SWl3aVpuQWlPaUpqYUhKdmJXVWlmUT09CnRyb2phbjovL3Bhc3N3b3JkMTIzQHRyb2phbi5leGFtcGxlLmNvbTo0NDM/c2VjdXJpdHk9dGxzJnNuaT10cm9qYW4uZXhhbXBsZS5jb20mdHlwZT1ncnBjJnNlcnZpY2VOYW1lPWdycGNfc2VydmljZSNUcm9qYW4lMjBnUlBDJTIwVExTCnNzOi8vWVdWekxURXlPQzFuWTIwNmNHRnpjM2N3Y21RQHNzLmV4YW1wbGUuY29tOjgzODgjU1MlMjBBRVMtMTI4LUdDTQ==
 ```
 :::
 
-Xray automatically:
+Acore automatically tries to:
 
-- tries Base64 decoding (supports Base64(JSON/YAML) and Base64(share links))
-- parses recognized share links and converts them into `outbounds`
+- Decode the subscription content as Base64 (both Base64(JSON/YAML) and Base64(share links) are handled, in standard or URL-safe encoding, with or without padding)
+- Parse the recognizable share links in it, convert them into `outbounds` and merge them
 
 Supported share schemes:
 
 - `vless://`
 - `vmess://` (the common base64(json) form)
 - `trojan://`
-- `ss://` (`plugin` query is ignored for now)
+- `ss://` (the `plugin` parameter is not handled yet)
+- `hysteria2://` / `hy2://` (converted into a `hysteria` outbound, with TLS enforced)
+
+`security` (`tls` / `reality`), `sni`, `alpn` and `fp` in a link, as well as REALITY's `pbk`, `sid` and `spx`, are converted into the corresponding settings. For transport parameters, only `host` / `path` / `serviceName` of `ws`, `httpupgrade` and `grpc` are parsed; for any other `type`, only `network` is set.
 
 ::: warning
-Unparseable lines are skipped with warnings. If no supported share links are found, Xray fails to start.
+Lines that cannot be parsed are skipped with a warning. If the whole subscription contains no recognizable share link, an error is reported (startup fails in load-time mode).
 :::
 
 ## Base64 URL
 
-If your `url` itself is Base64-encoded, you can use:
+If your `url` itself is Base64-encoded, use one of the following forms:
 
 - `base64:<BASE64>`
 - `b64:<BASE64>`
@@ -344,22 +392,79 @@ If your `url` itself is Base64-encoded, you can use:
 
 Example: `b64:aHR0cHM6Ly9leGFtcGxlLmNvbS9zdWI` is equivalent to `https://example.com/sub`.
 
-Xray will decode it into the real URL/path first, then fetch it.
+The real URL/path is decoded first and then fetched.
 
 ## Merge And Tag Rules
 
-- If a generated outbound has an empty `tag`, Xray auto-generates `"<name>-<index>"` (when `name` is empty, it uses `subscription` as the default name).
+- If an outbound parsed from the subscription has an empty `tag`, `"<name>-<index>"` is generated automatically (`subscription` is used when `name` is empty).
 - If `tagPrefix` is set, it is prepended to the final tag.
-- Merge is tag-based: outbounds with the same tag overwrite existing ones; new tags are inserted at head/tail depending on `insert`.
-- For subscription management, every outbound generated from a subscription will have a `managed` field set to the subscription name (and also a `subscription` field as an equivalent alias). The value comes from `subscription.outbound.name` (auto-filled when omitted). On subsequent config loads, Xray removes outbounds with the same `managed/subscription` value before merging the new subscription result, so subscription deletions/additions/updates take effect.
+- Every outbound generated by a subscription carries the managed marker `"managed": { "subscription": "<name>" }`. When reading, the old forms `"managed": "<name>"` and `"subscription": "<name>"` are also accepted.
+- When merging, the outbounds already managed by the same subscription (same name) are removed first and then the new result is inserted, so deletions, additions and updates in the subscription all take effect.
+- When a tag in the result equals that of an unmanaged (local) outbound or of an outbound managed by another subscription, the existing outbound is kept and this subscription item is skipped.
+
+### Local Rewrites of Managed Outbounds (`managed.rewrite`)
+
+To change some fields of a subscription node permanently (for example, to add `mux` or change `sockopt`), write `managed.rewrite` on that managed outbound in the configuration file:
+
+```jsonc
+{
+  "tag": "sub-hk-01",
+  "protocol": "vless",
+  "managed": {
+    "subscription": "mySub",
+    "rewrite": {
+      "mux": { "enabled": true, "concurrency": 8 }
+    }
+  }
+}
+```
+
+Each time the same subscription is refreshed, if the result contains a node with the same tag, `rewrite` is deep-merged into the new node (objects are merged level by level, other values are replaced directly, `null` is ignored, and `tag` cannot be rewritten). The rewrite itself is kept along with the outbound that is written back.
 
 ::: tip
-Always use `tagPrefix` to avoid tag collisions between subscription content and local outbounds.
+Always using `tagPrefix` is recommended, to avoid tag collisions between subscription content and the local configuration.
 :::
 
 ## -dump Behavior
 
-`xray run -dump` fetches/merges subscriptions:
+`acore run -dump` performs the subscription fetch and merge:
 
-- When subscriptions are expanded during config load, the `subscription {}` block is removed in the output (expanded into `outbounds`).
-- When runtime refresh is enabled (`subscription-inbound` / `interval` / `cron`), the `subscription {}` block is kept, and the output will not include runtime-updated outbounds.
+- Load-time subscriptions have been expanded into outbounds, so their subscription items no longer appear in the output; when no subscription items remain and `subscription-inbound` is not set, the whole `subscription {}` block is omitted.
+- Runtime subscription items are kept in `subscription {}`, and the output does not include the outbounds updated dynamically at runtime.
+
+## Editing Subscription via the Metrics API
+
+The `subscription` block can be read and written directly through the metrics configuration interfaces:
+
+- `GET /config/subscription`: Reads the current `subscription` and the path of its source file (`?path=` selects a file)
+- `POST /config/subscription`: Writes / deletes `subscription`
+
+Example (write):
+
+```json
+{
+  "path": "/usr/local/etc/acore/config.json",
+  "subscription": {
+    "subscription-inbound": "sub-in",
+    "outbound": [
+      {
+        "name": "my-sub",
+        "url": "https://example.com/sub",
+        "enabled": true
+      }
+    ]
+  }
+}
+```
+
+Example (delete the whole `subscription` block):
+
+```json
+{
+  "subscription": null
+}
+```
+
+::: tip
+This interface only modifies the configuration file. After the change, run `/core/hotreload` (target `subscription`) or `/core/restart` so that the running core reads the new configuration.
+:::

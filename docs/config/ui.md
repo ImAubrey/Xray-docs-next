@@ -1,100 +1,79 @@
 # UI 面板
 
-本仓库包含一个本地 UI 面板，用于查看节点、连接、规则、日志，并提供基础的配置写入能力。
+Acore 的面板 **acore-dash** 是一个纯静态的网页前端，用于查看连接、节点与负载均衡、路由与防火墙规则、日志、访问历史，并提供配置编辑、热重载与重启等操作。它没有独立的后端，浏览器直接调用内核的 [Metrics](/config/metrics.md) HTTP API。
 
 ## 组成与数据流
 
-- `ui/`：React 前端（Vite 构建）。
-- `controller-ui/`：本地控制台服务（Node.js），提供 `/api/*` 接口并代理到核心。
+- 前端源码：仓库 `ui/dash/acore-dash`（React + Vite），发布包为 `acore-dash.zip`。
+- 后端：内核的 `metrics` 模块，需要在配置中启用 [`metrics`](/config/metrics.md)（建议同时设置 `access_key`）。
+
+仓库中的 `ui/web` 是较早的单文件前端，发布包不包含它；本页只描述 acore-dash。
 
 数据流：
 
-1. 浏览器访问 `controller-ui` 暴露的页面；
-2. 前端调用 `controller-ui` 的 `/api/*`；
-3. `controller-ui` 通过 HTTP 调用核心 metrics API，并通过 gRPC 读取出站/观测信息。
+1. 用任意静态文件服务器托管 acore-dash 的构建产物并在浏览器中打开（产物使用相对路径，可以放在子路径下）；
+2. 在页面中填写 metrics 地址（例如 `http://127.0.0.1:11111`）和访问密钥；
+3. 浏览器带着 `X-Access-Key` 请求头直接访问 metrics 接口。metrics 响应带 `Access-Control-Allow-Origin: *`，因此面板可以部署在与内核不同的源上。
+
+页面填写的地址、密钥、刷新间隔、未保存的规则草稿等保存在浏览器本地存储中，只对当前浏览器有效。
+
+::: warning
+访问历史接口的跨源规则更严格：未设置 `access_key` 时，只接受来自回环地址且同源的请求。远程使用面板的历史页时，请设置 `access_key`。
+:::
 
 ## 启动与构建
 
-构建前端（生成 `ui/dist`）：
-
 ```bash
-cd ui
-npm install
-npm run build
+cd ui/dash/acore-dash
+npm ci
+npm run build     # 产物在 dist/
 ```
 
-启动 controller：
+本地开发：
 
 ```bash
-cd controller-ui
-npm install
-npm run start
+npm run dev       # 监听 0.0.0.0:5173
 ```
 
-默认端口为 `5100`（可用 `PORT` 环境变量覆盖）。
-
-## controller-ui 配置
-
-controller 默认读取 `controller-ui/settings.json`，路径可通过 `SETTINGS_FILE` 修改。  
-常用环境变量：
-
-- `XRAY_GRPC`：核心 gRPC 地址（默认 `127.0.0.1:10085`）
-- `XRAY_METRICS`：核心 metrics 地址（默认 `http://127.0.0.1:8080`）
-- `XRAY_METRICS_KEY`：metrics HTTP 访问密钥
-- `PORT`：controller 监听端口
-- `UI_DIST`：前端静态文件目录（默认 `ui/dist`）
-- `LOG_FILE`：controller 直接读取的日志文件路径
-- `HOT_RELOAD_FILE`：（deprecated）旧版用于 touch 文件触发外部热更新；当前建议直接调用核心 metrics 的 `POST /core/hotreload`（重新载入启动配置并尽可能在不重启的情况下应用）
-- `RESTART_COMMAND`：外部重启命令
-- `BALANCER_TAGS`：限定展示的 balancer tags（逗号分隔）
-- `OBSERVATORY_PROBE_MODE`：默认探测模式
+构建产物默认把 API 地址视为与页面同源（适合用反向代理把面板和 metrics 放在同一个站点下），也可以在页面中改填任意 metrics 地址；构建时可用环境变量 `VITE_API_BASE` 指定默认的 API 地址。开发模式下，前端默认请求同源的 `/api`，Vite 把 `/api/*` 去掉前缀后代理到 `VITE_API_PROXY_TARGET`（默认 `http://localhost:5100`）。
 
 ## 核心侧 UI 文件
 
-核心 metrics 会维护以下文件：
+metrics 会维护一个 UI 设置文件，同时保存 UI 设置与 UI 状态：
 
-- `xray.ui.json`：UI/metrics 设置 + UI 状态（`controller.uiState`，通过 `/settings` 与 `/ui/state` 更新）
-- 当主配置文件（包含 `log` 的那份）为 YAML 时，以上内容会写入 `xray.ui.yaml`
+- `acore.ui.json`：UI/metrics 设置，以及 UI 状态（`controller.uiState`），分别通过 `/settings` 与 `/ui/state` 读写。
+- 当主配置文件（包含 `log` 的那份）为 YAML 时，改为写入 `acore.ui.yaml`（扩展名为 `.yml` 时为 `acore.ui.yml`）。
 
-路径由 core 自动推断，也可通过 `SETTINGS_FILE` 覆盖。若需要使用独立的 UI 状态文件（兼容模式），可通过 `UI_STATE_FILE` 指定。
+文件位置按以下顺序确定：
+
+1. 环境变量 `SETTINGS_FILE`（相对路径按启动工作目录解析）；
+2. 使用 `-confdir` 启动时，放在该目录中；
+3. 否则放在主配置文件所在目录；
+4. 再否则放在启动工作目录。
+
+加载 `-confdir` 时会跳过 `acore.ui.json` / `acore.ui.yaml` / `acore.ui.yml`，它们不会被当作配置片段合并。
+
+若需要使用独立的 UI 状态文件（兼容旧版），可通过环境变量 `UI_STATE_FILE` 指定，此时 UI 状态不再写入 `acore.ui.*`。
 
 ::: warning
-若使用独立 UI 状态文件（`UI_STATE_FILE`），请避免将该文件放入 `-confdir` 目录中。
+使用独立 UI 状态文件（`UI_STATE_FILE`）时，请不要把它放进 `-confdir` 目录。
 :::
 
-## UI 使用的 /api 接口
+### UI 设置字段
 
-以下为 controller 对外暴露的主要接口（`/api/*`），其内部会代理到核心 metrics 或 gRPC：
+`/settings` 读写的字段如下，括号内为未写入文件时的默认值来源（环境变量）：
 
-### 状态与设置
+- `logFile`（`LOG_FILE`）：`/logs` 读取的日志文件；为空时读取内存日志缓冲区。
+- `balancerTags`（`BALANCER_TAGS`，逗号分隔）：`/nodes` 只返回这些负载均衡组。
+- `probeMode`（`OBSERVATORY_PROBE_MODE`）：`tcp` 或 `http`；没有可控制的 observatory 时，`/observatory/probe` 读写这个值。
+- `acoreGrpc`（`ACORE_GRPC`）、`acoreMetrics`（`ACORE_METRICS`）、`restartCommand`（`RESTART_COMMAND`）：仅保存，供外部工具使用，内核不读取。
 
-- `GET /api/health`
-- `GET /api/settings` / `POST /api/settings`（controller 设置）
-- `GET /api/ui/state` / `POST /api/ui/state`（代理到核心）
+### UI 状态
 
-### 连接与节点
+UI 状态是面板自己的数据（如节点页的选择）。其中负载均衡器的手动选择会在内核启动时恢复为覆盖目标：通过 `POST /balancer/override` 设置的覆盖会写入这里，重启后仍然生效，见 [负载均衡](/config/balancer.md#运行时覆盖)。
 
-- `GET /api/connections`
-- `GET /api/connections/stream`
-- `POST /api/connections/close`
-- `GET /api/nodes`
-- `POST /api/balancer/override`（`{ balancerTag, target }`；`target: ""` 表示清除覆写）
-- `GET /api/balancer/:tag`
-- `GET /api/outbounds`
+## 面板使用的接口
 
-### 路由与配置
+面板使用的全部是 metrics 的 HTTP 接口，包括连接（`/connections*`）、节点与负载均衡（`/nodes`、`/balancer/override`、`/observatory/probe*`）、规则（`/rules`、`/rules/runtime`）、配置读写（`/config/*`）、DNS（`/dns/*`）、设置与状态（`/settings`、`/ui/state`）、日志（`/logs*`）、控制（`/core/hotreload`、`/core/restart`）和访问历史（`/access-history/*`）。
 
-- `GET /api/rules`
-- `GET /api/config/routing`
-- `POST /api/config/routing`
-- `GET /api/config/subscription`
-- `POST /api/config/subscription`
-
-### 日志与控制
-
-- `GET /api/logs`
-- `GET /api/logs/stream`
-- `POST /api/core/hotreload`
-- `POST /api/core/restart`
-
-更多核心侧 metrics API 详情请参考 [Metrics](./metrics.md)。
+接口详情请参考 [Metrics](/config/metrics.md)。

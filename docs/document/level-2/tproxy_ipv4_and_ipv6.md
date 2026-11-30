@@ -1,8 +1,8 @@
 # TProxy 透明代理（ipv4 and ipv6）配置教程
 
-本配置参考了[TProxy 透明代理的新 V2Ray 白话文教程](https://guide.v2fly.org/app/tproxy.html)，[透明代理（TProxy）配置教程](https://xtls.github.io/document/level-2/tproxy.html#%E5%BC%80%E5%A7%8B%E4%B9%8B%E5%89%8D)以及[透明代理通过 gid 规避 Xray 流量](https://xtls.github.io/document/level-2/iptables_gid.html)，加入了透明代理对 ipv6 的支持，并且使用 VLESS-TCP-XTLS-RPRX-Vision 方案对抗封锁 (推荐使用 1.7.2 及之后版本)。
+本配置参考了[TProxy 透明代理的新 V2Ray 白话文教程](https://guide.v2fly.org/app/tproxy.html)，[透明代理（TProxy）配置教程](/document/level-2/tproxy#开始之前)以及[透明代理通过 gid 规避 Acore 流量](/document/level-2/iptables_gid)，加入了透明代理对 ipv6 的支持，并且使用 VLESS-RAW-XTLS-RPRX-Vision（TLS）方案对抗封锁。
 
-关于 Xray 的配置并不是本文重点，使用者可依实际情况进行修改，具体可以参考[官方文档示例](https://github.com/XTLS/Xray-examples)或其他优秀示例 比如[@chika0801](https://github.com/chika0801/Xray-examples) 又如[@lxhao61](https://github.com/lxhao61/integrated-examples)。
+关于 Acore 的配置并不是本文重点，使用者可依实际情况进行修改。VLESS、Trojan 等标准协议的配置与上游 Xray-core 兼容，可以参考上游的[配置示例](https://github.com/XTLS/Xray-examples)或其他优秀示例，比如[@chika0801](https://github.com/chika0801/Xray-examples)，又如[@lxhao61](https://github.com/lxhao61/integrated-examples)。
 
 ::: warning 注意
 
@@ -15,13 +15,13 @@
 
 本文网络结构为单臂旁路由
 
-本文中所有配置已在 Arch Linux (Kernel: 6.0.10) 环境下测试成功，如在其它环境中同理
+本文的原始配置在 Arch Linux (Kernel: 6.0.10) 环境下测试成功（原教程基于上游 Xray-core），如在其它环境中同理
 
-注意安装相应程序 `# sudo apt install iptables ip6tables` 或 `# sudo apt install nftables`。
+注意安装相应程序 `# sudo apt install iptables`（已包含 ip6tables）或 `# sudo apt install nftables`。
 
-若旁路由未安装 xray 程序，可以手动下载相应 xray 程序如 [Xray-linux-64.zip](https://github.com/XTLS/Xray-core/releases/download/v1.7.0/Xray-linux-64.zip) ，然后复制 [install-release.sh](https://github.com/XTLS/Xray-install/blob/main/install-release.sh) 文件到旁路由，赋予可执行权限 `# chmod 700 install-release.sh`，然后使用 `# ./install-release.sh --local Xray-linux-64.zip` 根据提示进行本地安装。
+若旁路由未安装 Acore，从 [Releases](https://github.com/ImAubrey/acore/releases) 下载对应平台的压缩包（如 `Acore-linux-64.zip`）及其 `.dgst` 校验文件，校验后按 [下载安装](/document/install) 中的步骤手动安装。Acore 没有官方一键安装脚本。
 
-## Xray 配置
+## Acore 配置
 
 ### 客户端配置
 
@@ -74,7 +74,7 @@
             "port": 443,
             "users": [
               {
-                "id": "uuid", //填写uuid，可通过在终端中输入 xray uuid 生成；此处也支持任意字符串（https://xtls.github.io/config/inbounds/vless.html#clientobject）
+                "id": "uuid", //填写uuid，可通过在终端中输入 acore uuid 生成；也可以填 1-30 字节的任意字符串，Acore 会把它映射为 UUID（见本站 /config/inbounds/vless 的 ClientObject）
                 "encryption": "none",
                 "flow": "xtls-rprx-vision"
               }
@@ -86,13 +86,11 @@
         "sockopt": {
           "mark": 255
         },
-        "network": "tcp",
-        "security": "tls", //注意使用 xtls-rprx-vision 流控此处需为 tls
+        "network": "raw",
+        "security": "tls", //使用 xtls-rprx-vision 流控时此处为 tls 或 reality
         "tlsSettings": {
-          //注意使用 xtls-rprx-vision 流控此处需为 tlsSettings
-          "allowInsecure": false,
           "serverName": "yourdomain.domain", //改为你自己的域名
-          "fingerprint": "chrome" //此设置建议先看下Release, https://github.com/XTLS/Xray-core/releases/tag/v1.7.3
+          "fingerprint": "chrome" //uTLS 指纹，可选值见本站 /config/transport 的 TLSObject
         }
       }
     },
@@ -146,7 +144,6 @@
     ]
   },
   "routing": {
-    "domainMatcher": "mph",
     "domainStrategy": "IPIfNonMatch",
     "rules": [
       {
@@ -209,7 +206,7 @@
     "domainStrategy": "IPIfNonMatch",
     "rules": [
       {
-        //阻止 cnip 提高安全性，或者可以将 cn 流量导入 warp 中，详见https://xtls.github.io/document/level-2/warp.html
+        //阻止 cnip 提高安全性，或者可以将 cn 流量导入 warp 中，详见本站 /document/level-2/warp
         "ip": ["geoip:cn"],
         "outboundTag": "block"
       }
@@ -234,13 +231,13 @@
         ]
       },
       "streamSettings": {
-        "network": "tcp",
+        "network": "raw",
         "security": "tls",
         "tlsSettings": {
           "certificates": [
             {
               "certificateFile": "/etc/ssl/private/fullchain.crt",
-              "keyFile": "/etc/ssl/private/crt.key" //参照小小白话文将生成的 fullchain.crt 以及 cert.key证书的路径相应填于此处(https://xtls.github.io/document/level-0/ch06-certificates.html#_6-4-%E6%AD%A3%E5%BC%8F%E8%AF%81%E4%B9%A6%E7%94%B3%E8%AF%B7)
+              "keyFile": "/etc/ssl/private/crt.key" //参照小小白话文（本站 /document/level-0/ch06-certificates）将生成的证书和私钥路径填于此处，文件需对运行 Acore 的用户可读
             }
           ]
         }
@@ -316,48 +313,48 @@ static domain_name_servers=192.168.31.1 fd00:6868:6868::1
 
 ```bash
 # 代理局域网设备 v4
-iptables -t mangle -N XRAY
-iptables -t mangle -A XRAY -d 127.0.0.1/32 -j RETURN
-iptables -t mangle -A XRAY -d 224.0.0.0/4 -j RETURN
-iptables -t mangle -A XRAY -d 255.255.255.255/32 -j RETURN
-iptables -t mangle -A XRAY -d 192.168.0.0/16 -p tcp -j RETURN
-iptables -t mangle -A XRAY -d 192.168.0.0/16 -p udp ! --dport 53 -j RETURN
-iptables -t mangle -A XRAY -j RETURN -m mark --mark 0xff
-iptables -t mangle -A XRAY -p udp -j TPROXY --on-ip 127.0.0.1 --on-port 12345 --tproxy-mark 1
-iptables -t mangle -A XRAY -p tcp -j TPROXY --on-ip 127.0.0.1 --on-port 12345 --tproxy-mark 1
-iptables -t mangle -A PREROUTING -j XRAY
+iptables -t mangle -N ACORE
+iptables -t mangle -A ACORE -d 127.0.0.1/32 -j RETURN
+iptables -t mangle -A ACORE -d 224.0.0.0/4 -j RETURN
+iptables -t mangle -A ACORE -d 255.255.255.255/32 -j RETURN
+iptables -t mangle -A ACORE -d 192.168.0.0/16 -p tcp -j RETURN
+iptables -t mangle -A ACORE -d 192.168.0.0/16 -p udp ! --dport 53 -j RETURN
+iptables -t mangle -A ACORE -j RETURN -m mark --mark 0xff
+iptables -t mangle -A ACORE -p udp -j TPROXY --on-ip 127.0.0.1 --on-port 12345 --tproxy-mark 1
+iptables -t mangle -A ACORE -p tcp -j TPROXY --on-ip 127.0.0.1 --on-port 12345 --tproxy-mark 1
+iptables -t mangle -A PREROUTING -j ACORE
 
 # 代理局域网设备 v6
-ip6tables -t mangle -N XRAY6
-ip6tables -t mangle -A XRAY6 -d ::1/128 -j RETURN
-ip6tables -t mangle -A XRAY6 -d fe80::/10 -j RETURN
-ip6tables -t mangle -A XRAY6 -d fd00::/8 -p tcp -j RETURN
-ip6tables -t mangle -A XRAY6 -d fd00::/8 -p udp ! --dport 53 -j RETURN
-ip6tables -t mangle -A XRAY6 -j RETURN -m mark --mark 0xff
-ip6tables -t mangle -A XRAY6 -p udp -j TPROXY --on-ip ::1 --on-port 12345 --tproxy-mark 1
-ip6tables -t mangle -A XRAY6 -p tcp -j TPROXY --on-ip ::1 --on-port 12345 --tproxy-mark 1
-ip6tables -t mangle -A PREROUTING -j XRAY6
+ip6tables -t mangle -N ACORE6
+ip6tables -t mangle -A ACORE6 -d ::1/128 -j RETURN
+ip6tables -t mangle -A ACORE6 -d fe80::/10 -j RETURN
+ip6tables -t mangle -A ACORE6 -d fd00::/8 -p tcp -j RETURN
+ip6tables -t mangle -A ACORE6 -d fd00::/8 -p udp ! --dport 53 -j RETURN
+ip6tables -t mangle -A ACORE6 -j RETURN -m mark --mark 0xff
+ip6tables -t mangle -A ACORE6 -p udp -j TPROXY --on-ip ::1 --on-port 12345 --tproxy-mark 1
+ip6tables -t mangle -A ACORE6 -p tcp -j TPROXY --on-ip ::1 --on-port 12345 --tproxy-mark 1
+ip6tables -t mangle -A PREROUTING -j ACORE6
 
 # 代理网关本机 v4
-iptables -t mangle -N XRAY_MASK
-iptables -t mangle -A XRAY_MASK -d 224.0.0.0/4 -j RETURN
-iptables -t mangle -A XRAY_MASK -d 255.255.255.255/32 -j RETURN
-iptables -t mangle -A XRAY_MASK -d 192.168.0.0/16 -p tcp -j RETURN
-iptables -t mangle -A XRAY_MASK -d 192.168.0.0/16 -p udp ! --dport 53 -j RETURN
-iptables -t mangle -A XRAY_MASK -j RETURN -m mark --mark 0xff
-iptables -t mangle -A XRAY_MASK -p udp -j MARK --set-mark 1
-iptables -t mangle -A XRAY_MASK -p tcp -j MARK --set-mark 1
-iptables -t mangle -A OUTPUT -j XRAY_MASK
+iptables -t mangle -N ACORE_MASK
+iptables -t mangle -A ACORE_MASK -d 224.0.0.0/4 -j RETURN
+iptables -t mangle -A ACORE_MASK -d 255.255.255.255/32 -j RETURN
+iptables -t mangle -A ACORE_MASK -d 192.168.0.0/16 -p tcp -j RETURN
+iptables -t mangle -A ACORE_MASK -d 192.168.0.0/16 -p udp ! --dport 53 -j RETURN
+iptables -t mangle -A ACORE_MASK -j RETURN -m mark --mark 0xff
+iptables -t mangle -A ACORE_MASK -p udp -j MARK --set-mark 1
+iptables -t mangle -A ACORE_MASK -p tcp -j MARK --set-mark 1
+iptables -t mangle -A OUTPUT -j ACORE_MASK
 
 # 代理网关本机 v6
-ip6tables -t mangle -N XRAY6_MASK
-ip6tables -t mangle -A XRAY6_MASK -d fe80::/10 -j RETURN
-ip6tables -t mangle -A XRAY6_MASK -d fd00::/8 -p tcp -j RETURN
-ip6tables -t mangle -A XRAY6_MASK -d fd00::/8 -p udp ! --dport 53 -j RETURN
-ip6tables -t mangle -A XRAY6_MASK -j RETURN -m mark --mark 0xff
-ip6tables -t mangle -A XRAY6_MASK -p udp -j MARK --set-mark 1
-ip6tables -t mangle -A XRAY6_MASK -p tcp -j MARK --set-mark 1
-ip6tables -t mangle -A OUTPUT -j XRAY6_MASK
+ip6tables -t mangle -N ACORE6_MASK
+ip6tables -t mangle -A ACORE6_MASK -d fe80::/10 -j RETURN
+ip6tables -t mangle -A ACORE6_MASK -d fd00::/8 -p tcp -j RETURN
+ip6tables -t mangle -A ACORE6_MASK -d fd00::/8 -p udp ! --dport 53 -j RETURN
+ip6tables -t mangle -A ACORE6_MASK -j RETURN -m mark --mark 0xff
+ip6tables -t mangle -A ACORE6_MASK -p udp -j MARK --set-mark 1
+ip6tables -t mangle -A ACORE6_MASK -p tcp -j MARK --set-mark 1
+ip6tables -t mangle -A OUTPUT -j ACORE6_MASK
 
 # 新建 DIVERT 规则，避免已有连接的包二次通过 TPROXY，理论上有一定的性能提升 v4
 iptables -t mangle -N DIVERT
@@ -389,7 +386,7 @@ ip6tables -t mangle -I PREROUTING -p tcp -m socket -j DIVERT
 
 flush ruleset
 
-table inet xray {
+table inet acore {
         chain prerouting {
                 type filter hook prerouting priority filter; policy accept;
                 ip daddr { 127.0.0.0/8, 224.0.0.0/4, 255.255.255.255 } return
@@ -430,13 +427,13 @@ table inet xray {
 最后使用 root 权限执行该文件即可：`# ./nftables.rules`或`# source nftables.rules`
 :::
 
-其中，网关地址`192.168.0.0/16`, `fd00::/8`等可由`ip address | grep -w inet | awk '{print $2}'`以及`ip address | grep -w inet6 | awk '{print $2}'`[获得](https://xtls.github.io/document/level-2/iptables_gid.html#_4-%E8%AE%BE%E7%BD%AE-iptables-%E8%A7%84%E5%88%99)
+其中，网关地址`192.168.0.0/16`, `fd00::/8`等可由`ip address | grep -w inet | awk '{print $2}'`以及`ip address | grep -w inet6 | awk '{print $2}'`[获得](/document/level-2/iptables_gid#_4-设置-iptables-规则)
 
 或者在 windows 网络设置中查看。
 
 又或者在路由器“上网设置”中查看。
 
-如果前缀`192.168`, `fd00:`相同可不更改，若不同如 `fc00:`, `fe00:` 等则更改为相应值，写法可通过 Goolge 搜索得到如 `fc00::/7`, `fe00::/9`。
+如果前缀`192.168`, `fd00:`相同可不更改，若不同如 `fc00:`, `fe00:` 等则更改为相应值，写法可通过 Google 搜索得到如 `fc00::/7`, `fe00::/9`。
 
 ### 开机自动运行 Netfilter 配置
 

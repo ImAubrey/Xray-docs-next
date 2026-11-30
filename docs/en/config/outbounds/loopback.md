@@ -1,6 +1,6 @@
 # Loopback
 
-Loopback is an outbound data protocol. Its function is to re-inject data sent through this outbound back into the routing inbound, allowing the data to be processed by the routing system again without leaving Xray-core.
+Loopback is an outbound data protocol. Its function is to re-inject data sent through this outbound back into the routing inbound, allowing the data to be processed by the routing system again without leaving Acore.
 
 ## OutboundConfigurationObject
 
@@ -15,6 +15,8 @@ Loopback is an outbound data protocol. Its function is to re-inject data sent th
 The inbound protocol identifier used for re-routing.
 
 This identifier can be used for `inboundTag` in routing rules, indicating that data from this outbound can be processed again by the corresponding routing rules.
+
+Re-routing only replaces the inbound tag; the inbound information of the original connection, such as the source address and user (`user`), stays unchanged.
 
 ### How to use?
 

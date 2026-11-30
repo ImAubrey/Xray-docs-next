@@ -1,19 +1,19 @@
-# Xray Working Modes
+# Acore Working Modes
 
 ## Single Server Mode
 
-Like other network proxy tools, you need a server configured with Xray. Then, install and configure the Xray client on your device to access the Internet smoothly.
+Like other network proxy tools, you need a server configured with Acore. Then install and configure a client on your own device (Acore, or a client based on upstream Xray-core) to access the Internet smoothly.
 
 ```mermaid
 graph LR;
 A(PC) -.- B(Firewall);
 B -.-> C(Foreign Websites);
-A --> D(Xray/VPS);
+A --> D(Acore/VPS);
 D --> C;
 A --> E(Domestic Websites);
 ```
 
-A single Xray server can support multiple devices accessing via different proxy protocols simultaneously. Meanwhile, with reasonable configuration, Xray can identify and distinguish traffic that needs proxying from traffic that doesn't; direct traffic does not need to take a detour.
+A single Acore server can support multiple devices accessing it via different proxy protocols at the same time. Meanwhile, with reasonable configuration, Acore can identify and distinguish traffic that needs proxying from traffic that doesn't; direct traffic does not need to take a detour.
 
 ## Bridge Mode
 
@@ -31,24 +31,29 @@ D --> F(Domestic Websites);
 
 ## Working Principle
 
-Before configuring Xray, it is helpful to look at how Xray works. The following is a schematic diagram of the internal structure of a single Xray process. Multiple Xray instances are independent of each other and do not affect one another.
+Before configuring Acore, it is helpful to look at how Acore works. The following is a schematic diagram of the internal structure of a single Acore process. Multiple Acore processes are independent of each other and do not affect one another.
 
 ```mermaid
 graph LR;
-A1(inbound) --> D(Dispatcher / Router / DNS);
+A1(inbound) --> D(Dispatcher / Sniffer / Router / DNS);
 A2(inbound) --> D;
 A3(inbound) --> D;
 A4(inbound) --> D;
-D --> B1(outbound);
-D --> B2(outbound);
-D --> B3(outbound);
-D --> B4(outbound);
+D --> F(Firewall);
+F --> B1(outbound);
+F --> B2(outbound);
+F --> B3(outbound);
+F --> B4(outbound);
 ```
 
 - You need to configure at least one **Inbound** and one **Outbound** connection for it to work properly.
   - **Inbound** connections are responsible for communicating with clients (such as browsers):
     - Inbound connections can usually be configured with user authentication, such as IDs and passwords.
     - After receiving data, the inbound connection hands it over to the **Dispatcher** for distribution.
-  - **Outbound** connections are responsible for sending data to the destination, such as Xray on another host.
-- When there are multiple outbound connections, you can configure **Routing** to specify that a certain category of traffic is sent via a specific outbound connection.
+  - **Outbound** connections are responsible for sending data to the server, such as Acore on another host.
+- Before routing, the Dispatcher uses global sniffing (`sniffer`, enabled by default) to identify the traffic's protocol; the result can be matched by routing and firewall rules.
+- When there are multiple outbound connections, you can configure **Routing** to specify that a certain category of traffic is sent via a specific outbound connection (or balancer). Traffic that matches no rule goes to the first outbound.
   - The Router will query DNS when necessary to obtain more information for decision-making.
+- After routing has chosen a destination, the firewall (`firewall`, optional) applies its own rules to allow, block, rate-limit, or cap the number of connections.
+
+For detailed configuration of each module, see [Routing](/en/config/routing.md), [Sniffing](/en/config/sniffing.md), [Firewall](/en/config/firewall.md), and [DNS](/en/config/dns.md).

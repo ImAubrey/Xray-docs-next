@@ -2,6 +2,8 @@
 
 Tunnel, formerly known as dokodemo-door (Arbitrary Door), can listen on multiple local ports and send all received data to a specific port on a specified server via an outbound, thereby achieving the effect of port mapping.
 
+`protocol` can be `"tunnel"` or `"dokodemo-door"`; the two are equivalent.
+
 ## InboundConfigurationObject
 
 ```json
@@ -21,7 +23,9 @@ Tunnel, formerly known as dokodemo-door (Arbitrary Door), can listen on multiple
 
 > `address`: address
 
-Forward traffic to this address. It can be an IP address, like `"1.2.3.4"`, or a domain name, like `"xray.com"`. String type, defaults to `"localhost"`.
+Forward traffic to this address. It can be an IP address, like `"1.2.3.4"`, or a domain name, like `"example.com"`. String type.
+
+When omitted, traffic is forwarded to the local loopback address: `127.0.0.1` when the inbound listens on an IPv4 address, `::1` when it listens on an IPv6 address (`localhost` if the listen address is unavailable).
 
 > `port`: number
 
@@ -31,21 +35,27 @@ Forward traffic to the specified port of the target address. Range \[0, 65535\],
 
 A map mapping local ports to required remote addresses/ports (if the inbound listens on multiple ports). If the local port is not included in this map, it is handled according to the `address`/`port` settings.
 
-> `network`: "tcp" | "udp" | "tcp,udp"
+Values have the form `host:port`, and either side may be omitted (`":8888"` overrides only the port, `"example.com:"` overrides only the address); an invalid value causes a startup error. `portMap` only takes effect when `followRedirect` is `false`, and does not apply to ICMP.
 
-Accepted network protocol types. For example, when specified as `"tcp"`, only TCP traffic will be received. Default value is `"tcp"`.
+> `network`: "tcp" | "udp" | "icmp" | "tcp,udp" | ...
+
+Accepted network protocol types, written either as a comma-separated string (such as `"tcp,udp"`) or as an array (such as `["tcp", "udp"]`). For example, when specified as `"tcp"`, only TCP traffic will be received. Default value is `"tcp"`.
+
+`icmp` is an Acore extension: the inbound receives ICMP packets addressed to the local machine through a raw ICMP socket, bringing ICMP into transparent proxying and routing (routing rules can match it with `"network": "icmp"`, for example handing it to [Blackhole](/en/config/outbounds/blackhole.md) to answer Echo Requests). ICMP listening is only supported on Linux; on other platforms only a warning is logged. When `network` contains only `icmp`, the inbound `port` can be omitted.
 
 > `followRedirect`: true | false
 
-When set to `true`, dokodemo-door will recognize data forwarded by iptables and forward it to the corresponding target address.
+When set to `true`, Tunnel recognizes data forwarded by iptables/nftables and forwards it to the corresponding original destination.
 
-Please refer to the `tproxy` setting in [Transport Configuration](../transport.md#sockoptobject).
+When enabled and `tproxy` is not set in [sockopt](/en/config/transport.md#sockoptobject), Acore obtains the original destination in `"redirect"` mode by default; TProxy transparent proxying requires `sockopt.tproxy` to be set explicitly.
+
+When used with the eBPF transparent proxy (`sockopt.tproxy: "ebpf"`; see the top-level [`ebpfTproxy`](/en/config/ebpftproxy.md) configuration and [EBPF_TPROXY.md](https://github.com/ImAubrey/acore/blob/main/docs/design/EBPF_TPROXY.md)), the inbound can omit `port` and let the kernel assign the listening port.
 
 > `userLevel`: number
 
-User level. Connections will use the [Local Policy](../policy.md#levelpolicyobject) corresponding to this user level.
+User level. Connections will use the [Local Policy](/en/config/policy.md#levelpolicyobject) corresponding to this user level.
 
-The value of `userLevel` corresponds to the value of `level` in [policy](../policy.md#policyobject). If not specified, it defaults to 0.
+The value of `userLevel` corresponds to the value of `level` in [policy](/en/config/policy.md#policyobject). If not specified, it defaults to 0.
 
 ## Usage
 
@@ -71,8 +81,8 @@ For example, the following Config (assuming the default outbound is a valid prox
 }
 ```
 
-In this case, the core will listen on 127.0.0.1:25565 and forward it to mc.hypixel.net:25565 (a MC server) via the default outbound. Connecting the Minecraft client to 127.0.0.1:25565 is equivalent to connecting to the Hypixel server via a proxy.
+In this case, Acore will listen on 127.0.0.1:25565 and forward it to mc.hypixel.net:25565 (a MC server) via the default outbound. Connecting the Minecraft client to 127.0.0.1:25565 is equivalent to connecting to the Hypixel server via a proxy.
 
 ## Transparent Proxy Configuration Example
 
-For this section, please refer to [Transparent Proxy (TProxy) Configuration Tutorial](../../document/level-2/tproxy).
+For this section, please refer to [Transparent Proxy (TProxy) Configuration Tutorial](/en/document/level-2/tproxy.md).

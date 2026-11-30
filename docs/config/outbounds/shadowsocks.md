@@ -31,7 +31,7 @@ Shadowsocks 2022 新协议格式提升了性能并带有完整的重放保护，
 
 ```json
 {
-  "email": "love@xray.com",
+  "email": "love@example.com",
   "address": "127.0.0.1",
   "port": 1234,
   "method": "加密方式",
@@ -45,7 +45,7 @@ Shadowsocks 2022 新协议格式提升了性能并带有完整的重放保护，
 
 > `email`: string
 
-邮件地址，可选，用于标识用户
+邮件地址，可选，用于标识用户。仅旧协议（非 2022）使用。
 
 > `address`: address
 
@@ -57,11 +57,29 @@ Shadowsocks 服务端端口。必填。
 
 > `method`: string
 
-Shadowsocks 加密方式，必填。
+Shadowsocks 加密方式，必填。旧加密方式的名称不区分大小写；2022 加密方式必须按上面的小写名称书写。
 
 > `password`: string
 
 Shadowsocks 认证密码，必填。
+
+- Shadowsocks 2022
+
+使用与 WireGuard 类似的预共享密钥作为密码（base64 编码）。服务端为多用户时，写成 `服务端密钥:用户密钥`。
+
+使用 `openssl rand -base64 <长度>` 以生成与 shadowsocks-rust 兼容的密钥，长度取决于所使用的加密方法。
+
+| 加密方法                      | 密钥长度 |
+| ----------------------------- | -------: |
+| 2022-blake3-aes-128-gcm       |       16 |
+| 2022-blake3-aes-256-gcm       |       32 |
+| 2022-blake3-chacha20-poly1305 |       32 |
+
+在 Go 实现中，32 字节密钥始终工作（比要求更长的密钥会被派生为所需长度）。
+
+- 其他加密方法
+
+任意字符串。不限制密码长度，但短密码会更可能被破解，建议使用 16 字符或更长的密码。
 
 > `ivCheck`: bool
 
@@ -73,34 +91,16 @@ Shadowsocks 认证密码，必填。
 
 > `uot`: bool
 
-启用`udp over tcp`。
+启用`udp over tcp`。仅对 Shadowsocks 2022 加密方式生效，旧加密方式会忽略此项。
 
 > `uotVersion`: number
 
 `UDP over TCP` 的实现版本。
 
-当前可选值：`1`, `2`
-
-- Shadowsocks 2022
-
-使用与 WireGuard 类似的预共享密钥作为密码。
-
-使用 `openssl rand -base64 <长度>` 以生成与 shadowsocks-rust 兼容的密钥，长度取决于所使用的加密方法。
-
-| 加密方法                      | 密钥长度 |
-| ----------------------------- | -------: |
-| 2022-blake3-aes-128-gcm       |       16 |
-| 2022-blake3-aes-256-gcm       |       32 |
-| 2022-blake3-chacha20-poly1305 |       32 |
-
-在 Go 实现中，32 位密钥始终工作。
-
-- 其他加密方法
-
-任意字符串。不限制密码长度，但短密码会更可能被破解，建议使用 16 字符或更长的密码。
+当前可选值：`1`, `2`。不填写或为 `0` 时使用 `2`。
 
 > `level`: number
 
-用户等级，连接会使用这个用户等级对应的 [本地策略](../policy.md#levelpolicyobject)。
+用户等级，连接会使用这个用户等级对应的 [本地策略](/config/policy.md#levelpolicyobject)。仅旧协议（非 2022）使用。
 
-`level` 的值, 对应 [policy](../policy.md#policyobject) 中 `level` 的值。 如不指定, 默认为 0。
+`level` 的值, 对应 [policy](/config/policy.md#policyobject) 中 `level` 的值。 如不指定, 默认为 0。

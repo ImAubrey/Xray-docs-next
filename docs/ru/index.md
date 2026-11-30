@@ -2,12 +2,12 @@
 layout: home
 
 hero:
-  name: Project X
-  text: Xray-core
-  tagline: Не бойтесь облаков, застилающих вид – золотые глаза, словно факел, озаряют небо.
+  name: Acore
+  text: Сетевое прокси-ядро
+  tagline: Производное от Xray-core, с расширенной маршрутизацией, межсетевым экраном, многопутевым транспортом и наблюдением за трафиком
   image:
-    src: /LogoX2.png
-    alt: Xray, Penetrates Everything
+    src: /logo.svg
+    alt: Acore
   actions:
     - theme: brand
       text: Первые шаги
@@ -16,87 +16,51 @@ hero:
       text: Руководство по конфигурации
       link: /ru/config/
     - theme: alt
-      text: Sponsor & Donation & NFTs
-      link: /ru/about/sponsor.md
+      text: Переход с Xray-core
+      link: /ru/about/migrate.md
 
 features:
-  - title: Высокоскоростной протокол
-    icon: 🚀
-    details: Оригинальные протоколы VLESS и XTLS, свободные от избыточного шифрования, высвобождают вычислительную мощность процессора.
-  - title: Свободная комбинация
-    icon: 🧩
-    details: Безупречный механизм fallback, эффективно предотвращающий активное зондирование, совместное использование портов несколькими сервисами
-  - title: Сверхнизкое потребление ресурсов
-    icon: 🌱
-    details: Можно использовать на OpenWRT RaspberryPi и других подобных устройствах.
-  - title: Мощная маршрутизация
-    icon: ⚙️
-    details: Высоконастраиваемая система маршрутизации, отвечающая разнообразным требованиям использования и позволяющая максимально эффективно использовать производительность сети.
-  - title: Полная совместимость
-    icon: 🤝
-    details: Полная совместимость с конфигурационными файлами и вызовами API v2ray-core.
-  - title: Сообщество
-    icon: 💖
-    details: Активные обсуждения и вклад сообщества, лицензия с открытым исходным кодом MPL 2.0.
+  - title: Прокси-протоколы
+    details: Входящие — VLESS, VMess, Trojan, Shadowsocks, SOCKS / mixed, HTTP, Tunnel, TUN, WireGuard, Hysteria; среди исходящих также есть Freedom, Blackhole, Loopback и DNS. VLESS поддерживает XTLS Vision и REALITY.
+    link: /ru/config/inbounds/
+    linkText: Входящие протоколы
+  - title: Транспорт и AXPath
+    details: RAW, XHTTP, WebSocket, gRPC, HTTPUpgrade, mKCP, Hysteria. Собственный транспорт Acore — AXPath — распределяет одно логическое соединение по нескольким параллельным TCP-подпотокам.
+    link: /ru/config/transports/axpath.md
+    linkText: AXPath
+  - title: Единая цель маршрутизации
+    details: Правило одним полем destination указывает на исходящее подключение или балансировщик; поддерживаются цепочки правил ruleTag, быстрые цели vlessRoute и вложенные балансировщики, а при запуске проверяются совпадения имён и циклы.
+    link: /ru/config/routing.md
+    linkText: Маршрутизация
+  - title: Межсетевой экран
+    details: Независимый от маршрутизации модуль firewall после выбора исходящего подключения выполняет контроль допуска, ограничение числа соединений и скорости, а также блокировку по признакам трафика.
+    link: /ru/config/firewall.md
+    linkText: Firewall
+  - title: Наблюдение и управление
+    details: Metrics предоставляет интерфейсы HTTP и gRPC для просмотра соединений, узлов, правил и журналов, а также для изменения конфигурации; поддерживаются экспорт потоков IPFIX и локальная история доступа.
+    link: /ru/config/metrics.md
+    linkText: Metrics
+  - title: Конфигурация и совместимость
+    details: JSON / JSONC / YAML / TOML, объединение нескольких -c и -confdir; подписка на внешние исходящие подключения и файлы данных; при встраивающем вызове можно преобразовывать конфигурации Xray 26, созданные v2rayN / v2rayNG.
+    link: /ru/config/
+    linkText: Конфигурационный файл
 ---
 
-## XTLS? Xray? V2Ray?
+## Что такое Acore
 
-**XTLS — это блестящая идея для TLS, которую мы изучаем, в то время как Xray — это лучшая практика, которую мы поддерживаем.**
+Acore — сетевое прокси-ядро, производное от [XTLS/Xray-core](https://github.com/XTLS/Xray-core) (MPL-2.0) v25.12.8, а точнее — от следующего за ним коммита upstream main `a54e1f2`. Внутренний номер совместимой версии, используемый в рукопожатии REALITY, по-прежнему 25.12.8; начиная с v2026.11.29 `acore version` показывает дату выпуска (см. [Ограничение версии](/ru/config/version.md)). Acore — не официальный проект XTLS. VLESS, VMess, Trojan, Shadowsocks и другие протоколы совместимы с вышестоящим Xray-core на уровне сетевого протокола. Поверх этого Acore добавляет единые цели маршрутизации, межсетевой экран, глобальный сниффинг, многопутевой транспорт AXPath, интерфейсы Metrics, экспорт потоков IPFIX и другие функции. Подробнее — в разделе [Об Acore](/ru/about/acore.md).
 
-- Xray-core - это расширенная версия v2ray-core с улучшенной общей производительностью, включающая XTLS и другие улучшения. Xray-core ~~полностью~~ совместим с функциональностью и конфигурацией v2ray-core.
-  - Только один исполняемый файл, включающий функциональность ctl, команда run используется по умолчанию.
-  - Конфигурация ~~полностью~~ совместима, переменные среды и вызовы API должны начинаться с XRAY\_
-  - Открытый raw протокол ReadV на всех платформах.
-  - Полная поддержка VLESS XTLS, везде используется ReadV
-  - Предоставляет несколько режимов управления потоком XTLS, непревзойденная производительность!
+## С чего начать
 
-> Конфигурация без изменений, результат — значительно лучше.
+- Установка: [Загрузка и установка](/ru/document/install.md); скачайте `Acore-<платформа>.zip` со страницы [GitHub Releases](https://github.com/ImAubrey/acore/releases)
+- Конфигурация: [Конфигурационный файл](/ru/config/), [Переменные среды](/ru/config/features/env.md)
+- Переход с вышестоящего проекта: [Переход с Xray-core](/ru/about/migrate.md)
+- Руководство для новичков: [Простые разговоры о сложном](/ru/document/level-0/)
+- Разработка и сборка: [Руководство по разработке](/ru/development/)
+- Релизы: [Выпуски](/ru/about/news.md)
+- Обратная связь: [GitHub Issues](https://github.com/ImAubrey/acore/issues)
 
-### Кто мы?
+## Лицензия
 
-> **Неважно, кто мы. Важно то, что мы будем продолжать двигаться вперед и никогда не оглядываться назад.**
-
-### Помогите Xray стать сильнее
-
-Мы будем рады вашей помощи в развитии Xray!
-
-- 🖥️ Помогите в разработке и тестировании Xray, отправляйте качественные запросы на включение (Pull Request).
-- 📩 Создавайте конструктивные или важные задачи и обсуждения в [GitHub Issues](https://github.com/XTLS/Xray-core/issues) или [Discussion area](https://github.com/XTLS/Xray-core/discussions).
-- 📝 Поделитесь своим опытом использования и отправьте его на [сайт документации](https://github.com/XTLS/Xray-docs-next) Xray.
-- 💬 Помогите участникам группы / общайтесь в группе Telegram.
-- **... На самом деле, любая поддержка Xray сделает его сильнее.**
-
-### Telegram
-
-- [Группа обсуждения Project X](https://t.me/projectXray)
-  - В группе обсуждения можно свободно общаться, не допускаются оскорбления и злоупотребления.
-  - Не стесняйтесь задавать вопросы, а если знаете ответ - помогите другим.
-  - Запрещены политика и контент для взрослых (NSFW).
-
-- [Project VLESS Group](https://t.me/projectVless)
-  - Официальная группа для некитайскоговорящих пользователей (в основном русскоязычных).
-
-- [Канал Project X](https://t.me/projectXtls)
-  - Публикация последних новостей о Project X.
-
-### Благодарности
-
-- Спасибо всем за вашу поддержку!
-- Спасибо создателям всевозможных скриптов, образов Docker, клиентам... Спасибо всем, кто помогает улучшать экосистему!
-- Спасибо всем, кто вносит свой вклад в веб-сайт и документацию Xray.
-- Спасибо всем, кто высказывает ценные предложения и замечания.
-- Спасибо каждому участнику группы Telegram, который помогает другим.
-
-### Подробнее о Project X
-
-- Если вы хотите узнать больше об истории и развитии Project X, нажмите [здесь](./about/news.md)
-- Now Project X releases NFTs! If you would like to have one Project X NFT, or want to donate to or sponsoring Project X, please click [here](https://github.com/XTLS/Xray-core/discussions/3633#discussioncomment-10231076)
-
-### Лицензия
-
-[Mozilla Public License Version 2.0](https://github.com/XTLS/Xray-core/blob/main/LICENSE)
-
-### Динамика звезд на GitHub
-
-[![Stargazers over time](https://starchart.cc/XTLS/Xray-core.svg?variant=adaptive)](https://starchart.cc/XTLS/Xray-core)
+- Код: [Mozilla Public License 2.0](https://github.com/ImAubrey/acore/blob/main/docs/LICENSE). Файлы, производные от Xray-core, сохраняют исходные условия MPL-2.0.
+- Документация: CC-BY-SA 4.0. Этот сайт создан на основе документации Xray сообщества Project X.

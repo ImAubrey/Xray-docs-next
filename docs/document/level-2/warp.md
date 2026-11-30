@@ -1,12 +1,12 @@
 # 通过 Cloudflare Warp 增强代理安全性
 
-Xray（1.6.5+）新加入了 WireGuard 出站，虽然增加的代码和依赖会增大 core 体积，但是我们认为这是一个很有必要的新功能，原因有三：
+Acore 内置 WireGuard 出站（[配置说明](/config/outbounds/wireguard)），可以直接连接 Cloudflare Warp。它的用处主要有三点：
 
 1. 通过近期的一些讨论和[实验](https://github.com/net4people/bbs/issues/129#issuecomment-1308102504)，我们知道代理回国流量是不安全的。一种应对方式是将回国流量路由至黑洞，它的缺点是由于 geosite 和 geoip 更新的不及时或者新手不知道如何在客户端适当分流，结果流量进入黑洞，影响使用体验。
    这时我们只需要将回国流量导入 Cloudflare Warp，可以在不影响使用体验的情况下达到同样的安全性。
 2. 众所周知，大部分机场会记录用户访问域名的日志，某些机场还会审计和阻断一些用户流量。保护用户私密性的一个方法，就是在客户端使用链式代理。
    Warp 使用的 WireGuard 轻量级 VPN 协议会在代理层内增加一层加密。对于机场而言，用户所有流量的目标都是 Warp，从而最大程度保护自己的隐私。
-3. 方便使用，只需要一个 core 即可完成分流，Wireguard Tun，链式代理的设置。
+3. 方便使用，只需要一个 Acore 即可完成分流、WireGuard 隧道和链式代理的设置。
 
 ## 申请 Warp 账户
 
@@ -34,11 +34,7 @@ Endpoint = engage.cloudflareclient.com:2408
 
 #### 方法 2：
 
-1. 使用 [warp-reg.sh](https://github.com/chise0713/warp-reg.sh)，运行：
-
-```
-bash -c "$(curl -L warp-reg.vercel.app)"
-```
+1. 使用第三方脚本 [warp-reg.sh](https://github.com/chise0713/warp-reg.sh)，按其 README 运行（运行前请先阅读脚本内容）。
 
 - 输出
 
@@ -62,11 +58,7 @@ bash -c "$(curl -L warp-reg.vercel.app)"
 
 #### 方法 3：
 
-1. 使用[wgcf-cli](https://github.com/ArchiveNetwork/wgcf-cli)，运行以下内容进行安装：
-
-```
-bash -c "$(curl -L wgcf-cli.vercel.app)"
-```
+1. 按 [wgcf-cli](https://github.com/ArchiveNetwork/wgcf-cli) 的 README 安装该第三方工具。
 
 2. 运行 `wgcf-cli register` 进行注册，输出：
 
@@ -95,7 +87,7 @@ bash -c "$(curl -L wgcf-cli.vercel.app)"
 
 - 完整文件将会保存到工作目录的 `wgcf.json` 内。
 
-3. 运行 `wgcf-cli generate --xray` 来生成一个WireGurad出站，他会将内容保存到 `wgcf.xray.json` 内
+3. 运行 `wgcf-cli generate --xray` 来生成一个 WireGuard 出站，它会将内容保存到 `wgcf.xray.json` 内。该工具生成的是上游 Xray-core 格式的出站，Acore 可以直接使用。
 
 - 示例文件：
 
@@ -124,7 +116,7 @@ bash -c "$(curl -L wgcf-cli.vercel.app)"
 
 ## 在服务端分流回国流量至 warp
 
-在现有出站中新增一个 WireGurad 出站
+在现有出站中新增一个 WireGuard 出站
 
 ```json
 {
@@ -141,11 +133,21 @@ bash -c "$(curl -L wgcf-cli.vercel.app)"
         "endpoint": "engage.cloudflareclient.com:2408"
       }
     ],
-    "reserved": [0, 0, 0] // 如果你有的话，粘贴reserved到这里
+    "reserved": [0, 0, 0], // 如果你有的话，粘贴reserved到这里
+    "mtu": 1280
   },
   "tag": "wireguard-1"
 }
 ```
+
+::: tip WireGuard 出站字段说明
+- `secretKey`、`publicKey` 可以填 base64（标准或 URL 安全编码）或十六进制。
+- `reserved` 必须为空或正好 3 个字节。可以写成数字数组（即上面输出中的 `reserved_dec`），也可以写成 base64 字符串（即 `reserved_str`）。
+- `mtu` 默认为 1420；Warp 推荐 1280，与 wgcf 生成的配置一致。
+- `peers[].allowedIPs` 默认为 `["0.0.0.0/0", "::/0"]`，`address` 不写时使用一组保留地址。
+- `domainStrategy` 控制解析目标域名的方式，默认 `ForceIP`，可选 `ForceIPv4`、`ForceIPv6`、`ForceIPv4v6`、`ForceIPv6v4`。
+- 其他字段（`workers`、`peers[].keepAlive`、`peers[].preSharedKey` 等）见 [WireGuard 出站](/config/outbounds/wireguard)。上游教程里的 `noKernelTun` 在 Acore 中可以解析但没有作用：Acore 始终使用用户态网络栈，不创建系统虚拟网卡。
+:::
 
 路由策略推荐`IPIfNonMatch`
 
@@ -175,13 +177,18 @@ bash -c "$(curl -L wgcf-cli.vercel.app)"
          "protocol":"wireguard",
          "settings":{
             "secretKey":"我的私钥",
+            "address":[
+               "172.16.0.2/32",
+               "2606:4700:110:8949:fed8:2642:a640:c8e1/128"
+            ], // 改为注册得到的 Warp 地址
             "peers":[
                {
                   "publicKey":"Warp公钥",
                   "endpoint":"engage.cloudflareclient.com:2408"
                }
             ],
-            "reserved":[0, 0, 0] // 如果你有的话，粘贴reserved到这里
+            "reserved":[0, 0, 0], // 如果你有的话，粘贴reserved到这里
+            "mtu":1280
          },
          "streamSettings":{
             "sockopt":{
@@ -208,9 +215,11 @@ bash -c "$(curl -L wgcf-cli.vercel.app)"
             ]
          },
          "streamSettings":{
-            "network":"tcp"
+            "network":"raw"
          }
       }
    ]
 }
 ```
+
+`wireguard-1` 的 `sockopt.dialerProxy` 指向 `proxy`，WireGuard 的 UDP 报文会经由 `proxy` 出站发往 Warp，机场只能看到发往 Warp 的流量。Acore 的 `dialerProxy` 也可以填负载均衡器的 tag，见 [SockoptObject](/config/transport#sockoptobject)。需要走 Warp 的流量，用路由规则指向 `wireguard-1` 即可。

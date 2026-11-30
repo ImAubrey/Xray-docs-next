@@ -33,6 +33,9 @@ export const sidebar: DefaultTheme.Config["sidebar"] = {
         { text: "本地策略", link: "/config/policy.md" },
         { text: "反向代理", link: "/config/reverse.md" },
         { text: "路由", link: "/config/routing.md" },
+        { text: "Firewall", link: "/config/firewall.md" },
+        { text: "流量导出（flowExport）", link: "/config/flowexport.md" },
+        { text: "访问历史（accessHistory）", link: "/config/accesshistory.md" },
         { text: "负载均衡", link: "/config/balancer.md" },
         { text: "统计信息", link: "/config/stats.md" },
         {
@@ -41,7 +44,13 @@ export const sidebar: DefaultTheme.Config["sidebar"] = {
         },
         { text: "Metrics", link: "/config/metrics.md" },
         { text: "UI 面板", link: "/config/ui.md" },
-        { text: "连接观测", link: "/config/observatory.md" }
+        { text: "连接观测", link: "/config/observatory.md" },
+        { text: "报文 TTL（packetTTL）", link: "/config/packetttl.md" },
+        {
+          text: "eBPF 透明代理（ebpfTproxy）",
+          link: "/config/ebpftproxy.md"
+        },
+        { text: "版本限制", link: "/config/version.md" }
       ]
     },
     {
@@ -54,15 +63,17 @@ export const sidebar: DefaultTheme.Config["sidebar"] = {
           link: "/config/inbounds/tunnel.md"
         },
         { text: "HTTP", link: "/config/inbounds/http.md" },
+        { text: "Hysteria", link: "/config/inbounds/hysteria.md" },
         { text: "Shadowsocks", link: "/config/inbounds/shadowsocks.md" },
         { text: "Socks", link: "/config/inbounds/socks.md" },
         { text: "Trojan", link: "/config/inbounds/trojan.md" },
+        { text: "TUN", link: "/config/inbounds/tun.md" },
         {
           text: "VLESS（XTLS Vision Seed）",
           link: "/config/inbounds/vless.md"
         },
         { text: "VMess", link: "/config/inbounds/vmess.md" },
-        { text: "Wireguard", link: "/config/inbounds/wireguard.md" },
+        { text: "Wireguard", link: "/config/inbounds/wireguard.md" }
       ]
     },
     {
@@ -97,10 +108,7 @@ export const sidebar: DefaultTheme.Config["sidebar"] = {
       items: [
         { text: "RAW", link: "/config/transports/raw.md" },
         { text: "AXPath", link: "/config/transports/axpath.md" },
-        {
-          text: "XHTTP: Beyond REALITY",
-          link: "/config/transports/xhttp.md"
-        },
+        { text: "XHTTP", link: "/config/transports/xhttp.md" },
         { text: "mKCP", link: "/config/transports/mkcp.md" },
         { text: "gRPC", link: "/config/transports/grpc.md" },
         { text: "WebSocket", link: "/config/transports/websocket.md" },
@@ -118,7 +126,7 @@ export const sidebar: DefaultTheme.Config["sidebar"] = {
         { text: "下载安装", link: "/document/install.md" },
         { text: "配置运行", link: "/document/config.md" },
         { text: "命令参数", link: "/document/command.md" },
-        { text: "为 Project X 的文档贡献", link: "/document/document.md" }
+        { text: "为 Acore 的文档贡献", link: "/document/document.md" }
       ]
     },
     {
@@ -151,12 +159,12 @@ export const sidebar: DefaultTheme.Config["sidebar"] = {
           link: "/document/level-0/ch06-certificates.md"
         },
         {
-          text: "【第 7 章】Xray 服务器篇",
-          link: "/document/level-0/ch07-xray-server.md"
+          text: "【第 7 章】Acore 服务器篇",
+          link: "/document/level-0/ch07-acore-server.md"
         },
         {
-          text: "【第 8 章】Xray 客户端篇",
-          link: "/document/level-0/ch08-xray-clients.md"
+          text: "【第 8 章】Acore 客户端篇",
+          link: "/document/level-0/ch08-acore-clients.md"
         },
         {
           text: "【第 9 章】附录",
@@ -181,7 +189,7 @@ export const sidebar: DefaultTheme.Config["sidebar"] = {
           text: "路由 (routing) 功能简析（下）",
           link: "/document/level-1/routing-lv1-part2.md"
         },
-        { text: "Xray 的工作模式", link: "/document/level-1/work.md" },
+        { text: "Acore 的工作模式", link: "/document/level-1/work.md" },
         {
           text: "SNI 回落",
           link: "/document/level-1/fallbacks-with-sni.md"
@@ -220,6 +228,17 @@ export const sidebar: DefaultTheme.Config["sidebar"] = {
           link: "/document/level-2/warp.md"
         },
         { text: "流量统计", link: "/document/level-2/traffic_stats.md" }
+      ]
+    }
+  ],
+  "/about/": [
+    {
+      text: "关于",
+      collapsed: false,
+      items: [
+        { text: "关于 Acore", link: "/about/acore.md" },
+        { text: "从 Xray-core 迁移", link: "/about/migrate.md" },
+        { text: "发布记录", link: "/about/news.md" }
       ]
     }
   ],

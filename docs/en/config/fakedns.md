@@ -3,7 +3,7 @@
 FakeDNS obtains target domain names by forging DNS responses. It can reduce latency during DNS queries and assist transparent proxies in acquiring target domain names.
 
 ::: warning
-FakeDNS may pollute the local DNS cache, causing "no network access" after Xray is closed.
+FakeDNS may pollute the local DNS cache, causing "no network access" after Acore is closed.
 :::
 
 ## FakeDNSObject
@@ -19,7 +19,7 @@ FakeDNS may pollute the local DNS cache, causing "no network access" after Xray 
 }
 ```
 
-`FakeDNSObject` can also be configured as an array containing multiple FakeIP Pools. When a DNS query request is received, FakeDNS will return a set of FakeIPs derived from multiple FakeIP Pools simultaneously.
+`FakeDNSObject` can also be configured as an array containing multiple FakeIP Pools. When a DNS query request is received, FakeDNS will return a set of FakeIPs derived from multiple FakeIP Pools simultaneously (A queries only draw from IPv4 pools, AAAA queries only from IPv6 pools).
 
 ```json
 {
@@ -38,20 +38,20 @@ FakeDNS may pollute the local DNS cache, causing "no network access" after Xray 
 
 > `ipPool`: CIDR
 
-FakeDNS will allocate addresses using the IP block specified in this option.
+FakeDNS will allocate addresses using the IP block specified in this option. Required.
 
 > `poolSize`: int
 
-Specifies the maximum number of Domain-IP mappings stored by FakeDNS. When the number of mappings exceeds this value, mappings will be evicted according to LRU rules. Default is 65535.
+Specifies the maximum number of Domain-IP mappings stored by FakeDNS. When the number of mappings exceeds this value, mappings will be evicted according to LRU rules. When `fakeDns` is configured explicitly, this field is required and must not be 0; otherwise startup fails (error `invalid fakeDNS setting`). If you want the default pools, omit `fakeDns` entirely; see the tip below.
 
 ::: warning
-`poolSize` must be less than or equal to the total number of addresses in the `ipPool`.
+`poolSize` must be smaller than the total number of addresses in the `ipPool` (for example, a `/15` IPv4 pool has 131072 addresses); otherwise startup fails (error `LRU size is bigger than subnet size`).
 :::
 
 ::: tip
-If `fakedns` is set in the `dns` item of the configuration file but `FakeDNSObject` (`fakeDns`) is not configured, Xray will initialize `FakeDNSObject` based on the `queryStrategy` of the DNS component.
+If `fakedns` is set in the `dns` item of the configuration file but `FakeDNSObject` (`fakeDns`) is not configured, Acore will initialize `FakeDNSObject` based on the `queryStrategy` of the DNS component.
 
-When `queryStrategy` is `UseIP`, the initialized FakeIP Pool is equivalent to:
+When `queryStrategy` is `UseIP` (or `UseSystem`, or not set), the initialized FakeIP Pool is equivalent to:
 
 ```json
 [
@@ -88,9 +88,9 @@ When `queryStrategy` is `UseIPv6`, the initialized FakeIP Pool is equivalent to:
 
 ### How to use?
 
-FakeDNS is essentially a [DNS Server](./dns.md#serverobject) that can be used in conjunction with any DNS rules.
+FakeDNS is essentially a [DNS Server](/en/config/dns.md#dnsserverobject) that can be used in conjunction with any DNS rules.
 
-It only works when DNS queries are routed to FakeDNS.
+It only works when DNS queries are routed to FakeDNS: FakeDNS only answers A / AAAA queries that are hijacked into the built-in DNS through the [DNS outbound](/en/config/outbounds/dns.md). Lookups initiated by Acore itself (the routing `IPIfNonMatch` / `IPOnDemand` strategies, the `freedom` `domainStrategy`, and so on) skip FakeDNS and use the other servers instead.
 
 ```json
 {
@@ -111,24 +111,30 @@ It only works when DNS queries are routed to FakeDNS.
       {
         "inboundTag": ["dns-in"], // Hijack DNS traffic from DNS query entry points, or hijack DNS traffic from transparent proxy inbounds.
         "port": 53,
-        "outboundTag": "dns-out"
+        "destination": "dns-out"
       }
     ]
   }
 }
 ```
 
-When an external DNS request enters the FakeDNS component, it returns an IP address within its `ipPool` as the fictitious resolution result for the domain and records the mapping between the domain and the fictitious IP.
+When an external DNS request enters the FakeDNS component, it returns an IP address within its `ipPool` as the fictitious resolution result for the domain and records the mapping between the domain and the fictitious IP. The mappings are kept in memory only and are cleared on restart.
 
-Additionally, you need to enable `Sniffing` on the inbound of the **client** that receives traffic to be proxied, and use `fakedns` for destination address resetting.
+In addition, when a client connects to a fake IP, the fake IP has to be turned back into the domain name:
+
+- The global [`sniffer`](/en/config/sniffing.md) must have `fakedns` selected (it is selected by default). Routing then sees the recovered domain; if the payload is not recognized by any other detector, the protocol value is `fakedns` and can be matched with `protocol: ["fakedns"]`.
+- Enable `sniffing` on the **client** inbound that receives the traffic to be proxied, and add `fakedns` to `destOverride`; only then is the connection destination rewritten to the domain. When the destination is a fake IP, it is rewritten even if `routeOnly` is enabled (a fake IP cannot be connected to directly).
 
 ```json
 "sniffing": {
   "enabled": true,
-  "destOverride": ["fakedns"], // Use "fakedns", or combine with other sniffers
-  "metadataOnly": false        // When this is true, destOverride can only use fakedns
+  "destOverride": ["fakedns"] // Use "fakedns", or combine with other sniffers, e.g. ["fakedns", "http", "tls", "quic"]
 }
 ```
+
+Writing `"fakedns+others"` in `destOverride` is equivalent to `"fakedns"`. If the destination lies inside a fake IP pool but FakeDNS has no record for it (for example, the mapping has been evicted or Acore has restarted), the domain sniffed by the other detectors is used instead.
+
+If a `fakedns` server is configured but no inbound enables `fakedns` in `destOverride`, a warning is printed in the startup log.
 
 ::: warning
 If the FakeIP is not correctly reverted to the domain name, connection to the server will fail.
@@ -154,7 +160,7 @@ When using DNS routing (traffic splitting), to ensure `fakedns` has high priorit
     {
       "address": "1.2.3.4",
       "domains": ["geosite:cn"],
-      "expectIPs": ["geoip:cn"]
+      "expectedIPs": ["geoip:cn"]
     },
     {
       "address": "1.1.1.1",

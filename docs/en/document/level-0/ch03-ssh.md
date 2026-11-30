@@ -12,7 +12,7 @@ Now, follow me step by step.
 
    ![Download PuTTY](./ch03-img01-putty-download.png)
 
-2. After installation, open PuTTY. Now, take out the [notebook](./ch02-preparation.md#21-getting-a-vps) where you jotted things down in the previous chapter. Fill in your VPS **IP Address** and **Port** in the corresponding fields shown below. To avoid typing this every time, we can save the session. Just click `Save` under Saved Sessions, and in the future, click `Load` to restore settings instantly.
+2. After installation, open PuTTY. Now, take out the [notebook](./ch02-preparation.md#_2-1-obtain-a-vps) where you jotted things down in the previous chapter. Fill in your VPS **IP Address** and **Port** in the corresponding fields shown below. To avoid typing this every time, we can save the session. Just click `Save` under Saved Sessions, and in the future, click `Load` to restore settings instantly.
 
    ![Configure PuTTY](./ch03-img02-putty-settings.png)
 

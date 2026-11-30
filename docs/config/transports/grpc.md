@@ -3,15 +3,17 @@
 基于 gRPC 的传输方式。
 
 它基于 HTTP/2 协议，理论上可以通过其它支持 HTTP/2 的服务器（如 Nginx）进行中转。
-gRPC（HTTP/2）内置多路复用，不建议使用 gRPC 与 HTTP/2 时启用 mux.cool。
+gRPC（HTTP/2）内置多路复用，不建议使用 gRPC 时启用 Mux.Cool。
+
+`security` 可以是 `none`、`tls` 或 `reality`。使用 TLS 且未填写 `tlsSettings.alpn` 时，服务端只提供 ALPN `h2`。
 
 ::: danger
-**推荐换用 [XHTTP](https://github.com/XTLS/Xray-core/discussions/4113)，其相较于 gRPC 的优势已在 STREAM-UP/ONE 小节中注明。**
+**推荐换用 [XHTTP](/config/transports/xhttp.md)。** 使用 gRPC 时，Acore 加载配置会输出弃用警告，建议迁移到 XHTTP stream-up（HTTP/2）。
 :::
 
 ::: warning ⚠⚠⚠
 
-- gRPC 不支持指定 Host。请在出站代理地址中填写 **正确的域名** ，或在 `(x)tlsSettings` 中填写 `ServerName`，否则无法连接。
+- gRPC 的 `:authority` 依次取 `authority`、`tlsSettings.serverName`、出站地址中的域名（使用 REALITY 时不取出站地址）。经过 CDN 或按域名分流的反向代理时，请确保其中至少一项是 **正确的域名**。
 - gRPC 不支持回落到其他服务。
 - gRPC 服务存在被主动探测的风险。建议使用 Caddy 或 Nginx 等反向代理工具，通过 Path 前置分流。
   :::
@@ -20,16 +22,16 @@ gRPC（HTTP/2）内置多路复用，不建议使用 gRPC 与 HTTP/2 时启用 m
 如果您使用 Caddy 或 Nginx 等反向代理，请注意下列事项：
 
 - 请确定反向代理服务器开启了 HTTP/2
-- 请使用 HTTP/2 或 h2c (Caddy)，grpc_pass (Nginx) 连接到 Xray。
+- 请使用 HTTP/2 或 h2c (Caddy)，grpc_pass (Nginx) 连接到 Acore。
 - 普通模式的 Path 为 `/${serviceName}/Tun`, Multi 模式为 `/${serviceName}/TunMulti`
-- 如果需要接收客户端 IP，可以通过由 Caddy / Nginx 发送 `X-Real-IP` header 来传递客户端 IP。
+- 如果需要接收客户端 IP，由 Caddy / Nginx 在 metadata 中发送 `X-Forwarded-For`，并在入站配置 [`sockopt.trustedXForwardedFor`](/config/transport.md#sockoptobject)：请求带有其中列出的任一请求头时，Acore 才采用 `X-Forwarded-For` 中的第一个地址，否则忽略该头并记录日志。
   :::
 
 ::: tip
 如果你正在使用回落，请注意下列事项：
 
 - 不建议回落到 gRPC，存在被主动探测的风险。
-- 请确认`h2` 位于 (x)tlsSettings.alpn 中的第一顺位，否则 gRPC（HTTP/2）可能无法完成 TLS 握手。
+- 请确认`h2` 位于 `tlsSettings.alpn` 中的第一顺位，否则 gRPC（HTTP/2）可能无法完成 TLS 握手。
 - gRPC 无法通过进行 Path 分流。
   :::
 
@@ -52,7 +54,7 @@ gRPC（HTTP/2）内置多路复用，不建议使用 gRPC 与 HTTP/2 时启用 m
 
 > `authority`: string
 
-一个字符串，可以当 Host 来用，实现一些其它用途。
+仅客户端。作为 HTTP/2 的 `:authority`（相当于 Host）发送，优先于 `tlsSettings.serverName` 和出站地址。服务端不校验该值。
 
 > `serviceName`: string
 
@@ -79,7 +81,7 @@ gRPC（HTTP/2）内置多路复用，不建议使用 gRPC 与 HTTP/2 时启用 m
 这是一个 **实验性** 选项，可能不会被长期保留，也不保证跨版本兼容。此模式在 **测试环境中** 能够带来约 20% 的性能提升，实际效果因传输速率不同而不同。
 
 ::: tip
-**只需**在**出站**（**客户端**）配置。
+**只需**在**出站**（**客户端**）配置。服务端同时接受两种模式。
 :::
 
 > `idle_timeout`: number
@@ -90,7 +92,7 @@ gRPC（HTTP/2）内置多路复用，不建议使用 gRPC 与 HTTP/2 时启用 m
 如果没有使用 Caddy 或 Nginx 等反向代理工具（**通常不会**），设为 `60` 以下，服务端可能发送意外的 h2 GOAWAY 帧以关闭现有连接。
 :::
 
-健康检查默认**不启用**。
+健康检查默认**不启用**：`idle_timeout`、`health_check_timeout` 均为 `0` 且 `permit_without_stream` 为 `false` 时不启用。服务端填写 `idle_timeout` 或 `health_check_timeout` 时，服务端也会按同样的参数向客户端发送 keepalive ping。
 
 ::: tip
 **只需**在**出站**（**客户端**）配置。

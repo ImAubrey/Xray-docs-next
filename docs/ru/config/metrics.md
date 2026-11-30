@@ -1,46 +1,61 @@
 # Метрики
 
-Более простой (и, надеемся, лучший) способ экспорта статистики.
+metrics — HTTP-интерфейс управления и наблюдения Acore. Помимо expvar и pprof он предоставляет список соединений, узлы и балансировщики нагрузки, правила маршрутизации и брандмауэра, чтение и запись файлов конфигурации, горячую перезагрузку и перезапуск, журналы, кэш DNS, историю доступа и другие интерфейсы. [Панель UI (acore-dash)](/ru/config/ui.md) обращается к этим интерфейсам напрямую.
 
 ## Соответствующая конфигурация
 
-Добавьте метрики в основную конфигурацию:
+Добавьте `metrics` (MetricsObject) в верхний уровень конфигурации:
 
 ```json
-    "metrics": {
-        "tag": "Metrics",
-        "listen": "127.0.0.1:11111"
-    }
+{
+  "metrics": {
+    "tag": "Metrics",
+    "listen": "127.0.0.1:11111",
+    "access_key": "change-me"
+  }
+}
 ```
 
 > `tag`: string
 
-Тег исходящего прокси для метрик. Настроив входящее соединение AnyDoor и маршрутизацию AnyDoor на этот исходящий прокси, вы сможете получить доступ к метрикам через AnyDoor.
+Тег исходящего подключения для metrics. Acore регистрирует одноимённое исходящее подключение; если направить на него трафик входящего подключения `dokodemo-door` с помощью правила маршрутизации, metrics будет доступен через это входящее подключение.
 
 > `listen`: string
 
-Более простой способ — просто прослушивать указанный адрес и порт для предоставления сервиса.
+Напрямую прослушивать адрес и порт и обслуживать HTTP. Даже при заданном `listen` одноимённое исходящее подключение всё равно регистрируется, поэтому оба способа можно использовать одновременно.
 
-Если при установке этого поля `tag` пустой, он автоматически устанавливается в `Metrics`. Если оба поля не заданы, ядро не запустится.
+Если `tag` пуст, а `listen` задан, `tag` автоматически принимает значение `Metrics`; если не задано ни то, ни другое, запуск завершается ошибкой.
+
+> `access_key`: string
+
+Ключ доступа к HTTP / gRPC metrics. Пустое значение означает отсутствие аутентификации.
+
+- HTTP: заголовок запроса `X-Access-Key` или параметр запроса `access_key`.
+- gRPC (`MetricsService`): metadata `x-access-key` (также принимаются `access-key` / `access_key`).
+- Интерфейсы истории доступа (`/access-history/*`, `/config/access-history`) принимают только заголовок `X-Access-Key`; если ключ не задан, принимаются только запросы с loopback-адреса, у которых `Host` — loopback-адрес и нет межсайтового `Origin`.
+
+::: danger
+metrics может читать и записывать файлы конфигурации и перезапускать ядро. При прослушивании внешнего адреса обязательно задайте `access_key` и открывайте доступ только в доверенной сети.
+:::
 
 ## Способы использования
 
 ### pprof
 
-Перейдите по адресу `http://127.0.0.1:11111/debug/pprof/` или используйте `go tool pprof` для отладки.
+`/debug/pprof/` доступен только при заданном `access_key` (иначе возвращается 404), и при обращении тоже нужно передавать ключ, например `http://127.0.0.1:11111/debug/pprof/?access_key=change-me`; также можно использовать `go tool pprof`.
 
-Для сообщения о проблемах с высоким потреблением памяти или утечками памяти необходимо предоставить файлы `/debug/pprof/heap` и `/debug/pprof/goroutine`.
+Сообщая о чрезмерном потреблении памяти или утечке памяти, приложите вывод `/debug/pprof/heap` и `/debug/pprof/goroutine`.
 
 ### expvars
 
-Перейдите по адресу `http://127.0.0.1:11111/debug/vars`.
+Откройте `http://127.0.0.1:11111/debug/vars`.
 
 Содержит следующие переменные:
 
-- `stats`: включает все данные о входящих и исходящих соединениях, а также о пользователях.
-- `observatory`: содержит результаты наблюдений observatory.
+- `stats`: счётчики трафика всех inbound, outbound и user (нужно включить [stats](/ru/config/stats.md) и соответствующую статистику в [policy](/ru/config/policy.md));
+- `observatory`: результаты наблюдения [observatory](/ru/config/observatory.md).
 
-Например, в [luci-app-xray](https://github.com/yichya/luci-app-xray) вы можете получить следующий вывод (стандартное содержимое expvar, такое как cmdline и memstats, опущено):
+Пример вывода (стандартное содержимое expvar, такое как `cmdline` и `memstats`, опущено):
 
 <details><summary>Нажмите, чтобы посмотреть</summary><br>
 
@@ -134,16 +149,16 @@
 
 </details>
 
-Для лучшей визуализации можно использовать [Netdata](https://github.com/netdata/netdata) (с плагином python.d):
+Для более наглядной визуализации можно использовать [Netdata](https://github.com/netdata/netdata) (плагин python.d):
 
-1. Отредактируйте соответствующий конфигурационный файл (`sudo /etc/netdata/edit-config python.d/go_expvar.conf`).
-2. Используйте следующую примерную конфигурацию:
+1. Отредактируйте соответствующий файл конфигурации (`sudo /etc/netdata/edit-config python.d/go_expvar.conf`).
+2. Используйте конфигурацию наподобие следующей:
 
 <details><summary>Нажмите, чтобы посмотреть</summary><br>
 
-```
-xray:
-  name: 'xray'
+```yaml
+acore:
+  name: 'acore'
   update_every: 2
   url: 'http://127.0.0.1:11111/debug/vars'
   collect_memstats: false
@@ -151,10 +166,10 @@ xray:
      - id: 'inbounds'
        options:
          name: 'inbounds'
-         title: 'Xray System Inbounds'
+         title: 'Acore System Inbounds'
          units: bytes
-         family: xray
-         context: xray.inbounds
+         family: acore
+         context: acore.inbounds
          chart_type: line
        lines:
          - expvar_key: stats.inbound.tproxy_tcp_inbound.downlink
@@ -200,10 +215,10 @@ xray:
      - id: 'outbounds'
        options:
          name: 'outbounds'
-         title: 'Xray System Outbounds'
+         title: 'Acore System Outbounds'
          units: bytes
-         family: xray
-         context: xray.outbounds
+         family: acore
+         context: acore.outbounds
          chart_type: line
        lines:
          - expvar_key: stats.outbound.tcp_outbound.downlink
@@ -233,10 +248,10 @@ xray:
      - id: 'observatory'
        options:
          name: 'observatory'
-         title: 'Xray Observatory Metrics'
+         title: 'Acore Observatory Metrics'
          units: milliseconds
-         family: xray
-         context: xray.observatory
+         family: acore
+         context: acore.observatory
          chart_type: line
        lines:
          - expvar_key: observatory.tcp_outbound.delay
@@ -249,6 +264,139 @@ xray:
 
 </details>
 
-Вы получите результат, подобный этому:
+Пользователи OpenWrt также могут использовать плагин LuCI из репозитория `plugins/luci/luci-app-acore-metrics`, который показывает вывод metrics API на странице LuCI.
 
-![160428235-2988bf69-5d6c-41ec-8267-1bd512508aa8](https://github.com/chika0801/Xray-docs-next/assets/88967758/455e88ce-ced2-4593-a9fa-425bb293215b)
+## HTTP API (локальный)
+
+Все перечисленные ниже интерфейсы возвращают JSON (кроме потоков SSE), а ответы содержат `Access-Control-Allow-Origin: *`, поэтому их можно вызывать со страниц с другим источником (origin). При заданном `access_key` требуется аутентификация.
+
+### Соединения и трафик
+
+- `GET /connections`: снимок соединений (агрегированные группы соединений, суммарный объём и скорость в обоих направлениях; суммарный объём учитывает и уже закрытые соединения).
+- `GET /connections/stream?interval=1000`: снимки соединений через SSE; `interval` в миллисекундах, по умолчанию 1000, минимум 200.
+- `POST /connections/close`: закрыть соединения.
+  Тело запроса: `{ "ids": [1,2,3] }`
+  Ответ: `{ "requested": 3, "closed": [1,2], "failed": [3] }`
+- `GET /connections/counters`: исходные счётчики соединений conntrack, например:
+  - `/connections/counters?type=srcIp&mode=active`
+  - `/connections/counters?type=srcIp&mode=new&windowSeconds=30`
+  - `/connections/counters?type=srcDstIp&mode=active&sourceIP=192.168.1.10&destinationIP=1.1.1.1`
+  - `/connections/counters?type=srcPrefix&mode=active&sourcePrefix=192.168.1.0/24`
+
+Параметры запроса `/connections/counters`:
+
+- `type`: `srcIp` / `dstIp` / `srcDstIp` / `srcPrefix` / `dstPrefix`
+- `mode`: `active` (по умолчанию) / `new`
+- `windowSeconds`: обязателен при `mode=new`, 1–300; при `mode=active` указывать нельзя
+- `sourceIP` / `destinationIP`: необязательные, фильтр по IP; если для `srcIp` указан `sourceIP`, для `dstIp` — `destinationIP`, а для `srcDstIp` — оба, возвращается значение одного счётчика
+- `sourcePrefix` / `destinationPrefix`: обязательны для типов `srcPrefix` / `dstPrefix`
+- `limit`: необязательный, ограничивает число возвращаемых счётчиков
+
+Эти счётчики не разделяются по правилам брандмауэра; `limit` брандмауэра использует внутренние счётчики, изолированные по правилам, поэтому значения могут различаться, см. [Брандмауэр](/ru/config/firewall.md).
+
+У входящих подключений с [`is-dns-inbound`](/ru/config/inbound.md) (начиная с v2026.11.29) клиентские UDP-потоки не попадают в отслеживание соединений и не отображаются в `/connections` и этих счётчиках.
+
+Часто используемые поля метаданных соединения (`metadata`):
+
+- `network`, `type` (протокол, `unknown`, если не распознан), `inboundName`
+- `sourceIP`, `sourcePort`
+- `localIP`, `localPort`
+- `acoreSrcIP`, `acoreSrcPort` (локальный адрес, фактически используемый исходящим соединением Acore)
+- `destinationIP`, `destinationPort`, `host`
+- `inboundTag`, `outboundTag`, `user`
+- `alpn`, `ech`, `tlsOuterSNI`, `ja4`, `ja4Tag`, `tcpFirstLength`, `domainSource`, `firewallFlow`
+- `categories`, `geositeDomain`, `geositeVersion`, `geoipVersion`, `geoipFile`
+
+### Узлы / балансировка / наблюдение
+
+- `GET /nodes`: список исходящих подключений (`outbounds`), группы балансировки (`groups`) и состояние наблюдения (`statuses`). Если в настройках UI задан `balancerTags`, возвращаются только эти группы балансировки. Если исходящее подключение с [группами входа AXPath](/ru/config/transports/axpath.md#группы-входа) не наблюдается observatory, его состояние в `statuses` берётся из замеров рукопожатия групп входа (начиная с v2026.11.21-mux.1).
+- `POST /balancer/override`: вручную переопределить выбор балансировщика нагрузки.
+  Тело запроса: `{ "balancerTag": "auto", "target": "proxy-a" }`
+  `balancerTag` обязателен; пустая строка в `target` сбрасывает переопределение и возвращает автоматический выбор; `target` может быть тегом исходящего подключения или тегом другого балансировщика (он разрешается дальше во время работы). Переопределение записывается в файл состояния UI и автоматически восстанавливается при следующем запуске, см. [Балансировка нагрузки](/ru/config/balancer.md#переопределение-во-время-работы).
+- `GET /observatory/probe`: прочитать режим проверки (`tcp` / `http`).
+- `POST /observatory/probe`: задать режим проверки, тело запроса `{ "mode": "tcp" }`. Меняется только состояние во время работы, в файл конфигурации ничего не записывается.
+- `POST /observatory/probe/trigger`: немедленно запустить цикл проверок.
+
+### Маршрутизация и правила
+
+- `GET /rules`: текущие правила маршрутизации (включая исходный proto), балансировщики нагрузки, динамические правила, активированные триггерами брандмауэра (`dynamicRules`), и корзины триггеров в периоде блокировки (`activeTriggers`).
+- `GET /rules/runtime`: возвращает только `dynamicRules`, `activeTriggers` и `updatedAt`; подходит для частого опроса.
+
+### DNS
+
+- `GET /dns/cache`: занятость встроенного кэша DNS и статистика записей.
+- `POST /dns/cache/flush`: очистить кэш DNS.
+- `GET /dns/query/types`: типы записей, доступные для запроса.
+- `POST /dns/query`: запросить домен через встроенный DNS, тело запроса `{ "domain": "example.com", "type": "A", "outboundTag": "" }`; возвращает записи, TTL и состояние кэша до и после запроса.
+
+### Чтение и запись конфигурации (JSON/JSONC)
+
+Эти интерфейсы читают и записывают файлы конфигурации, использованные при запуске (JSON, JSONC или YAML). Для `GET` файл можно указать через `?path=`, для `POST` — полем `"path"` в теле запроса; если не указано, автоматически выбирается файл, содержащий соответствующий раздел.
+
+- `GET /config/routing` / `POST /config/routing`: чтение и запись `routing`. Тело запроса: `{ "routing": { ... } }` или сам объект routing; `rules` и `balancers` должны быть массивами.
+- `GET /config/firewall` / `POST /config/firewall`: чтение и запись `firewall`. Тело запроса: `{ "firewall": { ... } }` или сам объект firewall.
+- `GET /config/outbounds` / `POST /config/outbounds`: чтение / перезапись `outbounds` (тело запроса должно быть `{ "outbounds": [ ... ] }`).
+- `GET /config/inbounds` / `POST /config/inbounds`: чтение / перезапись `inbounds` (тело запроса должно быть `{ "inbounds": [ ... ] }`).
+- `GET /config/main` / `POST /config/main`: чтение и запись `log`, `dns`, `metrics`, `stats`, `observatory` основной конфигурации, тело запроса `{ "main": { ... } }`.
+- `GET /config/observatory` / `POST /config/observatory`: чтение и запись `observatory`, тело запроса `{ "observatory": { ... } }`.
+- `GET /config/subscription` / `POST /config/subscription`: чтение и запись `subscription`.
+  Запись: `{ "subscription": { ... }, "path": "/usr/local/etc/acore/config.json" }`
+  Удаление: `{ "subscription": null }`
+- `GET /config/access-history` / `POST /config/access-history`: чтение и запись отдельного файла конфигурации истории доступа, см. [История доступа](/ru/config/accesshistory.md).
+
+::: tip
+Перечисленные интерфейсы записи `/config/*` только сохраняют файлы на диск и не меняют работающий экземпляр сразу. После изменения вызовите `/core/hotreload` или `/core/restart`, чтобы конфигурация вступила в силу.
+:::
+
+### Информация о запуске
+
+- `GET /startup`: возвращает параметры запуска (`argv`), файлы конфигурации (`configFiles`), `confDir`, `configFormat` и рабочий каталог (`cwd`).
+
+### Настройки и состояние UI
+
+- `GET /settings` / `POST /settings`: чтение и запись файла настроек UI `acore.ui.json` (если основная конфигурация в YAML — `acore.ui.yaml` / `acore.ui.yml`).
+- `GET /ui/state` / `POST /ui/state`: чтение и запись `controller.uiState` в том же файле (`POST` выполняет слияние).
+
+Расположение файла и поля см. в разделе [Панель UI](/ru/config/ui.md#фаилы-ui-на-стороне-ядра).
+
+### Журналы и перезапуск
+
+- `GET /logs?tail=200&level=info`: прочитать конец журнала. `tail` по умолчанию 200, максимум 2000. Если в настройках UI задан `logFile`, читается этот файл, иначе — буфер журнала в памяти.
+- `GET /logs/stream?tail=200&level=info`: журнал через SSE; `type` каждого сообщения — `init`, `append` или `error`.
+- `GET /logs/config`: узнать переопределение уровня журнала в памяти.
+- `POST /logs/config`: задать уровень журнала в памяти, тело запроса `{ "level": "debug" }` (допустимы `default`, `error`, `warning`, `info`, `debug`) или `{ "debug": true }`. Влияет только на уровень записи в буфер в памяти и не меняет вывод в файлы и stdout, заданный конфигурацией [log](/ru/config/log.md).
+
+- `POST /core/hotreload`: заново прочитать файлы конфигурации запуска и применить указанные части без перезапуска ядра. Тело запроса `{ "targets": ["routing"] }`; допустимые цели: `routing` (по умолчанию), `outbounds`, `inbounds`, `firewall`, `subscription`, `dns`, `observatory`, `main` (`dns` + `observatory` + `log`), `all` (всё перечисленное). Сначала конфигурация полностью проверяется; при ошибке проверки сразу возвращается ошибка. После успешной проверки интерфейс немедленно возвращает `id` задачи, применение идёт в фоне, а результат можно узнать через `/core/restart/status`. Для `outbounds` / `inbounds` обработчики пересоздаются по новой конфигурации, а при неудачной замене выполняется откат к прежним обработчикам; `routing` и другие цели обычно влияют только на новые соединения (перезагрузка брандмауэра заново проверяет активные соединения по новым правилам, см. [Брандмауэр](/ru/config/firewall.md)).
+- `POST /core/restart`: проверить конфигурацию запуска и пересоздать экземпляр внутри процесса (сам процесс не завершается).
+- `GET /core/restart/status`: состояние последней задачи перезапуска или горячей перезагрузки; задачу можно указать через `?id=`.
+
+Одновременно может выполняться только одна задача перезапуска или горячей перезагрузки; при конфликте возвращается 409.
+
+::: warning
+`flowExport`, `accessHistory`, `ebpfTproxy`, `api`, `metrics`, `policy`, `stats` и т. п. не являются целями горячей перезагрузки; после их изменения нужен `/core/restart` или перезапуск процесса.
+:::
+
+### История доступа
+
+Доступно начиная с v2026.11.24.
+
+- `GET /access-history/status`: состояние компонента истории доступа (`disabled`, `unsupported` или рабочее состояние), счётчик отброшенных записей очереди, а также включён ли на этом узле `flowExport`.
+- `POST /access-history/query`: запрос истории доступа, например `{"sourceIp":"192.0.2.8","limit":50}`. Начиная с v2026.11.25 также поддерживаются просмотр по времени или по группам (`view`), сортировка, множественный выбор и фильтрация по исходящему подключению и правилам (`filters`).
+
+Подробнее см. [История доступа](/ru/config/accesshistory.md).
+
+## Metrics gRPC (MetricsService)
+
+Чтобы включить сервис, добавьте `MetricsService` (или `MetricsGrpcService`) в [`api.services`](/ru/config/api.md); имя gRPC-сервиса — `acore.app.metrics.MetricsService`. Аутентификация выполняется по metadata `x-access-key` (то же значение, что и `access_key`).
+
+Поддерживаемые RPC:
+
+- Соединения: `GetConnections` / `StreamConnections` / `CloseConnections`
+- DNS: `GetDNSCacheStats` / `FlushDNSCache` / `GetDNSQueryTypes` / `QueryDNS`
+- Узлы и наблюдение: `GetNodes` / `OverrideBalancer` / `GetObservatoryProbe` / `SetObservatoryProbe` / `TriggerObservatoryProbe`
+- Правила и конфигурация: `GetRules` / `GetRoutingConfig` / `UpdateRoutingConfig` / `GetOutboundsConfig` / `UpdateOutboundsConfig` / `GetInboundsConfig` / `UpdateInboundsConfig` / `GetMainConfig` / `UpdateMainConfig` / `GetObservatoryConfig` / `UpdateObservatoryConfig` / `GetSubscriptionConfig` / `UpdateSubscriptionConfig`
+- Настройки и запуск: `GetStartupInfo` / `GetSettings` / `UpdateSettings` / `GetUIState` / `UpdateUIState`
+- Управление: `RestartCore` / `GetRestartStatus` / `HotReload`
+- Журналы: `GetLogs` / `GetLogsConfig` / `SetLogsConfig` / `StreamLogs`
+
+`ConnectionMetadata` содержит поля `local_ip` / `local_port` и `acore_src_ip` / `acore_src_port`, которые помогают найти реальное соединение на выходе.

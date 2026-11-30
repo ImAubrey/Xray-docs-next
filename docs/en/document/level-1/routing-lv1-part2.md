@@ -1,6 +1,6 @@
 # Brief Analysis of Routing Functions (Part 2)
 
-Welcome back to the study of `Xray`'s **[Routing]** function!
+Welcome back to the study of `Acore`'s **[Routing]** function!
 
 In [Brief Analysis of Routing Functions (Part 1)](./routing-lv1-part1.md), we gained a clear understanding of the working logic of the **[Routing]** function and set up simple domain-based shunting based on the `geosite.dat` file.
 
@@ -44,9 +44,9 @@ Therefore, we need a way to have our cake and eat it too. Does such a way exist?
 
 1. If we need to match a specific subdomain, such as `a-name.yourdomain.com`, we use `full: "a-name.yourdomain.com"`.
 2. The previous `Question 1` and `Question 2` can be solved by assigning the `[proxy-out-vless]` outbound to `proxy.yourdomain.com` and the `[direct-out]` outbound to `direct.yourdomain.com`.
-3. If we need to match all subdomains of `yourdomain.com`, we use `domain: "yourdomain.com"` to implement it.
+3. If we need to match `yourdomain.com` itself and all of its subdomains, we use `domain:yourdomain.com` to implement it.
 4. The above two can become two independent routing rules, achieving a configuration where some subdomains are direct and others are proxied.
-5. Additionally, `[domain]` also supports matching methods like regular expressions. For details, please refer to the [[Basic Configuration Module - Routing] documentation](../../config/routing.md).
+5. Additionally, `[domain]` also supports matching methods such as `keyword:` (substring) and `regexp:` (regular expression). Note: a string without any prefix is matched as a substring, so `"yourdomain.com"` also matches domains such as `yourdomain.com.example.net`. For details, please refer to the [[Basic Configuration Module - Routing] documentation](../../config/routing.md).
 
 The configuration is as follows:
 
@@ -58,17 +58,17 @@ The configuration is as follows:
       // Specify subdomain for direct connection
       {
         "domain": ["full:direct.yourdomain.com"],
-        "outboundTag": "direct-out"
+        "destination": "direct-out"
       },
       // Specify subdomain for forwarding to VPS
       {
         "domain": ["full:proxy.yourdomain.com"],
-        "outboundTag": "proxy-out-vless"
+        "destination": "proxy-out-vless"
       },
       // Specify wildcard domain for forwarding to VPS
       {
-        "domain": ["yourdomain.com"],
-        "outboundTag": "proxy-out-vless"
+        "domain": ["domain:yourdomain.com"],
+        "destination": "proxy-out-vless"
       }
     ]
   }
@@ -81,7 +81,7 @@ Very similar to the `geosite.dat` rule file, we also have the `geoip.dat` rule f
 
 1. To solve the previous `[Question 3]` and `[Question 4]`, we use the `geoip:private` category to specify `[direct-out]`.
 2. To solve the previous `[Question 7]`, we use the `geoip:cn` category to specify `[direct-out]`.
-3. To solve the previous `[Question 8]`, since `geoip` does not have a category for "Non-Chinese IPs" (because this would mean collecting IP ranges from the entire world), we use the hidden rule instead, which is placing `[proxy-out-vless]` as the first outbound.
+3. To solve the previous `[Question 8]`, since `geoip` does not have a category for "Non-Chinese IPs" (because this would mean collecting IP ranges from the entire world), we use the hidden rule instead, which is placing `[proxy-out-vless]` as the first outbound (routing also supports the negated form `geoip:!cn` to match "IPs not in `geoip:cn`"; see [Routing](../../config/routing.md)).
 
 The configuration is as follows:
 
@@ -93,12 +93,12 @@ The configuration is as follows:
       // Local internal addresses and LAN addresses direct connection
       {
         "ip": ["geoip:private"],
-        "outboundTag": "direct-out"
+        "destination": "direct-out"
       },
       // Domestic IP set direct connection
       {
         "ip": ["geoip:cn"],
-        "outboundTag": "direct-out"
+        "destination": "direct-out"
       }
     ]
   }
@@ -122,12 +122,12 @@ The configuration is as follows:
       // Specific IP address direct connection
       {
         "ip": ["223.5.5.5"],
-        "outboundTag": "direct-out"
+        "destination": "direct-out"
       },
       // Specific IP address forwarding to VPS
       {
         "ip": ["1.1.1.1"],
-        "outboundTag": "proxy-out-vless"
+        "destination": "proxy-out-vless"
       }
     ]
   }
@@ -139,7 +139,7 @@ The configuration is as follows:
 1. To solve the previous `[Question 9]`, we use the `"protocol": ["bittorrent"]` category to specify `[direct-out]`.
 
 ::: tip
-You need to enable `sniffing` in the inbound proxy to use this method for shunting.
+`protocol` relies on the result of protocol detection. In Acore, protocol detection is done by the top-level global sniffer `sniffer`, which is enabled by default, so you can use this method for shunting without enabling `sniffing` in the inbound. The inbound's `sniffing` only decides whether the sniffed domain is used to rewrite the destination (`destOverride`, `routeOnly`). If you disable sniffing in `sniffer` or exclude `bittorrent`, this rule will not take effect. See [Sniffing](/en/config/sniffing.md) for details.
 :::
 
 ```json
@@ -150,7 +150,7 @@ You need to enable `sniffing` in the inbound proxy to use this method for shunti
       // Specific BT protocol direct connection
       {
         "protocol": ["bittorrent"],
-        "outboundTag": "direct-out"
+        "destination": "direct-out"
       }
     ]
   }
@@ -170,14 +170,16 @@ Covered in this article:
 
 Not yet covered in this article:
 
-- `port`
-- `sourcePort`
-- `network`
-- `source`
-- `user`
-- `attrs`
+- `port`, `network`
+- `sourceIP` (alias `source`), `sourcePort`
+- `localIP`, `localPort`
+- `user`, `vlessRoute`
+- `alpn`, `attrs`
+- `ttl`, `hopLimit`, `tcp-first-length`
+- `process`
+- `ruleTag`, `requireRuleTag` (rule tagging and chained matching)
 
-However, expanding on all these would be too much content, far beyond the scope of `level-1`. Therefore, friends who need these complex conditions, please carefully read the [[Basic Configuration Module - Routing] documentation](../../config/routing.md) to learn on your own! If you have questions, ask in the Telegram group!
+However, expanding on all these would be too much content, far beyond the scope of `level-1`. Therefore, friends who need these complex conditions, please carefully read the [[Basic Configuration Module - Routing] documentation](../../config/routing.md) to learn on your own! If you find a problem in the documentation, report it in the [ImAubrey/acore Issues](https://github.com/ImAubrey/acore/issues).
 
 ## 6. "The Empire is Set": A Comprehensive Review of Routing Rules
 
@@ -198,23 +200,23 @@ The order in which routing takes effect is: **[Top to bottom, judged sequentiall
       // 1.1 Ad domain set blocking
       {
         "domain": ["geosite:category-ads-all"],
-        "outboundTag": "block"
+        "destination": "block"
       },
       // [2-direct Domestic traffic direct connection]
       // 2.1 Domestic domain set, specific subdomain direct connection
       {
         "domain": ["geosite:cn", "full:direct.yourdomain.com"],
-        "outboundTag": "direct-out"
+        "destination": "direct-out"
       },
       // 2.2 Local internal address + LAN, Domestic IP, Specific IP direct connection
       {
         "ip": ["geoip:private", "geoip:cn", "223.5.5.5"],
-        "outboundTag": "direct-out"
+        "destination": "direct-out"
       },
       // 2.3 BT protocol traffic direct connection
       {
         "protocol": ["bittorrent"],
-        "outboundTag": "direct-out"
+        "destination": "direct-out"
       },
       // [3-proxy Foreign traffic forwarding to VPS]
       // 3.1 Foreign domain set, specific subdomain, specific wildcard domain forwarding to VPS
@@ -222,14 +224,14 @@ The order in which routing takes effect is: **[Top to bottom, judged sequentiall
         "domain": [
           "geosite:geolocation-!cn",
           "full:proxy.yourdomain.com",
-          "yourdomain.com"
+          "domain:yourdomain.com"
         ],
-        "outboundTag": "proxy-out-vless"
+        "destination": "proxy-out-vless"
       },
       // 3.2 Specific IP forwarding to VPS
       {
         "ip": ["1.1.1.1"],
-        "outboundTag": "proxy-out-vless"
+        "destination": "proxy-out-vless"
       }
       // [4-default-routing First outbound]
       // Traffic not matching any rules defaults to the first outbound handling
@@ -245,7 +247,7 @@ At this point, the routing rules have effectively become:
 
     S(App Data) .-> I[Inbound]
 
-    subgraph Xray
+    subgraph Acore
     I --> R[Routing] -- "geosite:category-ads-all" --> O1[block]
 
     R[Routing] -- "geosite:cn" --> O2[direct]
@@ -300,7 +302,7 @@ To achieve the above goals, they wrote the following routing rule:
       {
         "ip": ["223.5.5.5"],
         "domain": ["full:direct.yourdomain.com"],
-        "outboundTag": "direct-out"
+        "destination": "direct-out"
       }
     ]
   }
@@ -313,7 +315,7 @@ Can you spot the error here? At first glance, it seems correct?
 **Within the same rule, all criteria must be met simultaneously for the match to succeed.** The logical relationship is `AND`, not `OR`.
 :::
 
-In other words, this rule means: **[Xray will only forward traffic to `[direct-out]` when the target = `direct.yourdomain.com` **AND** at the same time the target = `223.5.5.5`]**.
+In other words, this rule means: **[Acore will only forward traffic to `[direct-out]` when the target = `direct.yourdomain.com` **AND** at the same time the target = `223.5.5.5`]**.
 
 Obviously, a target cannot equal two different values at the same time. So this is not only an invalid rule that can never be realized, but it also has nothing to do with the original goal.
 
@@ -328,11 +330,11 @@ The correct example is naturally to separate the different matching criteria:
     "rules": [
       {
         "ip": ["223.5.5.5"],
-        "outboundTag": "direct-out"
+        "destination": "direct-out"
       },
       {
         "domain": ["full:direct.yourdomain.com"],
-        "outboundTag": "direct-out"
+        "destination": "direct-out"
       }
     ]
   }
@@ -349,7 +351,7 @@ In section 5.4, we presented various **[criteria]** for traffic judgment. One is
 
 If you have a preliminary understanding of how DNS works, you know that when we initiate a request to a domain `[domain]`, we actually need to first initiate a request to `DNS` to resolve the `[IP]` corresponding to the domain `[domain]`, and then initiate the actual request to that `[IP]`.
 
-Therefore, facing an inbound domain request, `Xray` actually has two opportunities to judge its type. So, should we use these two opportunities? This is decided by the `domainStrategy` configuration. It has three options:
+Therefore, facing an inbound domain request, `Acore` actually has two opportunities to judge its type. So, should we use these two opportunities? This is decided by the `domainStrategy` configuration. It has three options:
 
 - `AsIs`
 - `IPIfNonMatch`
@@ -367,7 +369,7 @@ To understand it simply and crudely: **[Only use `[domain]` to match]**.
 The actual meaning of `AsIs` is "As shown in the original, without modification". Teacher Watermelon didn't describe it very precisely here.
 :::
 
-The processing of this method is completed within `Xray`, with no data exchange with the outside world, so it is the fastest. Its fallback strategy is also clear: that is, the unmatchable domains mentioned earlier are automatically transferred to the first outbound for processing. Therefore, this is the most recommended strategy for general routing usage.
+The processing of this method is completed within `Acore`, with no data exchange with the outside world, so it is the fastest. Its fallback strategy is also clear: that is, the unmatchable domains mentioned earlier are automatically transferred to the first outbound for processing. Therefore, this is the most recommended strategy for general routing usage.
 
 ### 8.2 Domain Strategy: `"IPIfNonMatch"`
 
@@ -383,17 +385,19 @@ It is actually more accurate to say `Demand IP` here, which implies **[When matc
 
 To understand it simply and crudely: **[As long as there are `IP` type rules in the routing rules, then all requests based on domain `[domain]` must be resolved into `[IP]` and then matched against `[IP]` type rules]**.
 
-It requires `DNS` resolution for all initial domain accesses, so the first query is relatively time-consuming. Although due to the existence of the `DNS` caching mechanism in `Xray`, subsequent access speeds to the same domain will return to peak performance, generally speaking, it is not the preferred recommended strategy either.
+It requires `DNS` resolution for all initial domain accesses, so the first query is relatively time-consuming. Although due to the existence of the `DNS` caching mechanism in `Acore`, subsequent access speeds to the same domain will return to peak performance, generally speaking, it is not the preferred recommended strategy either.
 
 ::: warning Mr. Wordy
 `domainStrategy` only takes effect for domains, don't get mixed up~
+
+Conversely, when the destination is only an IP, Acore also tries to recover the corresponding domain from the DNS answer cache or the sniffing result according to `routing.domainRecover` (enabled by default), so that domain rules also get a chance to match. See [Routing](/en/config/routing.md) for details.
 :::
 
 ## 9. Thought Exercises
 
 So far, we have been explaining the various configuration logics within **[Routing]** based on **[Single Inbound]** and **[Single Outbound]**.
 
-However, as you know, `Xray` itself supports multiple ports and multiple protocols. So, if I ask you:
+However, as you know, `Acore` itself supports multiple ports and multiple protocols. So, if I ask you:
 
 1. I want the `VLESS` protocol to forward my daily web browsing and App traffic to a high-traffic server in the US.
 2. I want the `trojan` protocol to forward all my Netflix traffic to a server in Japan to unlock various anime content.
@@ -408,7 +412,7 @@ The answer is, of course, **[Absolutely!]** But these are already beyond the sco
 
 ## 10. Conclusion
 
-This concludes the introduction to `Xray`'s **[Routing]** function. I hope this article helps you understand the flexibility of `Xray`.
+This concludes the introduction to `Acore`'s **[Routing]** function. I hope this article helps you understand the flexibility of routing.
 
 ## 11. Endnotes
 

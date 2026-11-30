@@ -4,8 +4,10 @@ mKCP 使用 UDP 来模拟 TCP 连接。
 
 mKCP 牺牲带宽来降低延迟。传输同样的内容，mKCP 一般比 TCP 消耗更多的流量。
 
+`network` 取值 `kcp`（别名 `mkcp`），配置项为 `kcpSettings`。
+
 ::: tip
-请确定主机上的防火墙配置正确
+mKCP 走 UDP，请确定主机上的防火墙放行了对应的 UDP 端口。
 :::
 
 ## KcpObject
@@ -32,14 +34,14 @@ mKCP 牺牲带宽来降低延迟。传输同样的内容，mKCP 一般比 TCP �
 > `mtu`: number
 
 最大传输单元（maximum transmission unit）
-请选择一个介于 576 - 1460 之间的值。
+请选择一个介于 576 - 1460 之间的值，超出范围时配置报错。
 
 默认值为 `1350`。
 
 > `tti`: number
 
 传输时间间隔（transmission time interval），单位毫秒（ms），mKCP 将以这个时间频率发送数据。
-请选译一个介于 10 - 100 之间的值。
+请选择一个介于 10 - 100 之间的值，超出范围时配置报错。
 
 默认值为 `50`。
 
@@ -68,7 +70,7 @@ mKCP 牺牲带宽来降低延迟。传输同样的内容，mKCP 一般比 TCP �
 
 是否启用拥塞控制。
 
-开启拥塞控制之后，Xray 会自动监测网络质量，当丢包严重时，会自动降低吞吐量；当网络畅通时，也会适当增加吞吐量。
+开启拥塞控制之后，Acore 会自动监测网络质量，当丢包严重时，会自动降低吞吐量；当网络畅通时，也会适当增加吞吐量。
 
 默认值为 `false`
 
@@ -76,19 +78,19 @@ mKCP 牺牲带宽来降低延迟。传输同样的内容，mKCP 一般比 TCP �
 
 单个连接的读取缓冲区大小，单位是 MB。
 
-默认值为 `2`。
+默认值为 `2`。填写 `0` 时使用 512 KB。
 
 > `writeBufferSize`: number
 
 单个连接的写入缓冲区大小，单位是 MB。
 
-默认值为 `2`。
+默认值为 `2`。填写 `0` 时使用 512 KB。
 
 ::: tip
 `readBufferSize` 和 `writeBufferSize` 指定了单个连接所使用的内存大小。
 在需要高速传输时，指定较大的 `readBufferSize` 和 `writeBufferSize` 会在一定程度上提高速度，但也会使用更多的内存。
 
-在网速不超过 20MB/s 时，默认值 1MB 可以满足需求；超过之后，可以适当增加 `readBufferSize` 和 `writeBufferSize` 的值，然后手动平衡速度和内存的关系。
+在网速不超过 20MB/s 时，默认值 2MB 可以满足需求；超过之后，可以适当增加 `readBufferSize` 和 `writeBufferSize` 的值，然后手动平衡速度和内存的关系。
 :::
 
 > `header`: [HeaderObject](#headerobject)
@@ -97,7 +99,7 @@ mKCP 牺牲带宽来降低延迟。传输同样的内容，mKCP 一般比 TCP �
 
 > `seed`: string
 
-可选的混淆密码，使用 AES-128-GCM 算法混淆流量数据，客户端和服务端需要保持一致。
+可选的混淆密码，使用 AES-128-GCM 算法混淆流量数据（密钥取自密码的 SHA-256 前 16 字节），客户端和服务端需要保持一致。不填写时只做简单的校验与混淆。
 
 本混淆机制不能用于保证通信内容的安全，但可能可以对抗部分封锁。
 
@@ -126,13 +128,17 @@ mKCP 牺牲带宽来降低延迟。传输同样的内容，mKCP 一般比 TCP �
 
 > `domain`: string
 
-配合伪装类型 `"dns"` 使用，可随便填一个域名。
+配合伪装类型 `"dns"` 使用，可随便填一个域名，默认值为 `"www.baidu.com"`。
+
+::: tip
+Acore 的 mKCP 没有上游 Xray-core 新版的 `finalmask`。设置环境变量 `ACORE_XRAY26_COMPAT=1` 时，出站里 Xray 26 风格的 `finalmask.udp` `mkcp-legacy` 项会被改写为这里的 `header` 或 `seed`（`network` 须写作 `kcp`，写别名 `mkcp` 时报错）。按当前代码，这只在把 JSON 以字节流交给内核的入口（嵌入调用、移动端绑定和运行时订阅刷新）生效，`acore run -c` / `-confdir` 加载文件时不改写，见 [环境变量](/config/features/env.md#xray-26-配置兼容)。
+:::
 
 ## 鸣谢
 
 - [@skywind3000](https://github.com/skywind3000) 发明并实现了 KCP 协议。
 - [@xtaci](https://github.com/xtaci) 将 KCP 由 C 语言实现翻译成 Go。
-- [@xiaokangwang](https://github.com/xiaokangwang) 测试 KCP 与 Xray 的整合并提交了最初的 PR。
+- [@xiaokangwang](https://github.com/xiaokangwang) 测试 KCP 与上游项目的整合并提交了最初的 PR。
 
 ## 对 KCP 协议的改进
 

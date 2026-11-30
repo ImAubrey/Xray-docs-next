@@ -1,12 +1,12 @@
 # 通过 SNI 回落功能实现伪装与按域名分流
 
-VLESS 是一种很轻的协议，和 Trojan 一样，不对流量进行复杂的加密和混淆，而是大隐隐于市，通过 TLS 协议加密，混杂在其他 HTTPS 流量中，在墙内外穿进穿出。为了更好的伪装以应对主动探测，Fallbacks 回落功能随 VLESS 同时出现。这篇教程将演示如何使用 Xray 中 VLESS 入站协议的回落功能配合 Nginx 或 Caddy 在保证伪装完全的前提下实现按域名分流。
+VLESS 是一种很轻的协议，和 Trojan 一样，不对流量进行复杂的加密和混淆，而是大隐隐于市，通过 TLS 协议加密，混杂在其他 HTTPS 流量中，在墙内外穿进穿出。为了更好的伪装以应对主动探测，Fallbacks 回落功能随 VLESS 同时出现。这篇教程将演示如何使用 Acore 中 VLESS 入站协议的回落功能配合 Nginx 或 Caddy 在保证伪装完全的前提下实现按域名分流。
 
 ## 应用情景
 
-由于 XTLS，Xray 需要监听 443 端口，这导致如果之前有网站运行在服务器上，那么此时网站无法运行或需要运行在其他端口上，这显然是不合理的。有以下三种方案可以解决这个问题：
+使用 XTLS Vision（`xtls-rprx-vision`）时，TLS 必须由 Acore 自己处理，Acore 需要直接监听 443 端口，这导致如果之前有网站运行在服务器上，那么此时网站无法运行或需要运行在其他端口上，这显然是不合理的。有以下三种方案可以解决这个问题：
 
-- Xray 监听其他常用端口（如 22、3389、8443）
+- Acore 监听其他常用端口（如 22、3389、8443）
 
   这个方案是最简单的，但不够完美。
 
@@ -14,7 +14,7 @@ VLESS 是一种很轻的协议，和 Trojan 一样，不对流量进行复杂的
 
   这个方案比较复杂，需要对 Nginx 或 HAProxy 的使用有一定了解，此处不作过多解释。
 
-- Xray 监听 443 端口，通过 Fallbacks 功能 SNI 分流将网站流量回落到 Nginx 或 Caddy
+- Acore 监听 443 端口，通过 Fallbacks 功能 SNI 分流将网站流量回落到 Nginx 或 Caddy
 
   这个方案难度适中，也是此教程接下来想要演示的方案。
 
@@ -34,9 +34,9 @@ SNI 的原理也很简单，它通过让客户端发送主机名作为 TLS 协�
 
 ## 思路
 
-![Xray 回落流程](./fallbacks-with-sni-resources/xray-fallbacks.svg)
+![Acore 回落流程](./fallbacks-with-sni-resources/xray-fallbacks.svg)
 
-从 443 端口接收到流量后，Xray 会把 TLS 解密后首包长度 < 18、协议版本无效或身份认证失败的流量通过对 name、path、alpn 的匹配转发到 dest 指定的地址。
+从 443 端口接收到流量后，Acore 会把 TLS 解密后首包长度 < 18、协议版本无效或身份认证失败的流量通过对 name、path、alpn 的匹配转发到 dest 指定的地址。其中 `name` 匹配 TLS 握手中的 SNI（没有完全相同的 `name` 时，取被 SNI 包含的最长 `name`，都不匹配则用不填 `name` 的回落），`alpn` 匹配 TLS ALPN 协商结果，`path` 匹配首包中 HTTP 请求的路径。
 
 ## 添加 DNS 记录
 
@@ -64,11 +64,11 @@ SNI 的原理也很简单，它通过让客户端发送主机名作为 TLS 协�
 curl https://get.acme.sh | sh # 安装 acme.sh
 export CF_Token="sdfsdfsdfljlbjkljlkjsdfoiwje" # 设定 API Token 变量
 acme.sh --issue -d example.com -d *.example.com --dns dns_cf # 使用 DNS-01 验证方式申请证书
-mkdir /etc/ssl/xray # 新建证书存放目录
-acme.sh --install-cert -d example.com --fullchain-file /etc/ssl/xray/cert.pem --key-file /etc/ssl/xray/privkey.key --reloadcmd "chown nobody:nogroup -R /etc/ssl/xray && systemctl restart xray" # 安装证书到指定目录并设定自动续签生效指令
+mkdir /etc/ssl/acore_cert # 新建证书存放目录
+acme.sh --install-cert -d example.com --fullchain-file /etc/ssl/acore_cert/cert.pem --key-file /etc/ssl/acore_cert/privkey.key --reloadcmd "chown nobody:nogroup -R /etc/ssl/acore_cert && systemctl restart acore" # 安装证书到指定目录并设定自动续签生效指令
 ```
 
-## Xray 配置
+## Acore 配置
 
 ```json
 {
@@ -117,14 +117,14 @@ acme.sh --install-cert -d example.com --fullchain-file /etc/ssl/xray/cert.pem --
         ]
       },
       "streamSettings": {
-        "network": "tcp",
+        "network": "raw",
         "security": "tls",
         "tlsSettings": {
           "alpn": ["h2", "http/1.1"],
           "certificates": [
             {
-              "certificateFile": "/etc/ssl/xray/cert.pem",
-              "keyFile": "/etc/ssl/xray/privkey.key"
+              "certificateFile": "/etc/ssl/acore_cert/cert.pem",
+              "keyFile": "/etc/ssl/acore_cert/privkey.key"
             }
           ]
         }
@@ -172,7 +172,7 @@ acme.sh --install-cert -d example.com --fullchain-file /etc/ssl/xray/cert.pem --
 
   此处，我们使用 Proxy Protocol 让被回落到的目标获取到客户端的真实 IP。
 
-  另外，当 Xray 的某个入站配置存在 `"acceptProxyProtocol": true` 时，ReadV 将失效。
+  另外，开启了 `"acceptProxyProtocol": true` 的入站，其连接不会使用 ReadV 读取优化（见环境变量 `acore.buf.readv`）。
 
 - 有关 HTTP/2
 

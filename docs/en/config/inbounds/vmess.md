@@ -1,9 +1,9 @@
 # VMess
 
-[VMess](../../development/protocols/vmess.md) is an encrypted transport protocol, commonly acting as a bridge between the Xray client and server.
+[VMess](/en/development/protocols/vmess.md) is an encrypted transport protocol, commonly acting as a bridge between the Acore client and server.
 
 ::: danger
-VMess depends on system time. Please ensure that the system UTC time of the device running Xray is within 120 seconds of the actual time, regardless of the time zone. On Linux systems, you can install the `ntp` service to automatically synchronize system time.
+VMess depends on system time. Please ensure that the system UTC time of the device running Acore is within 120 seconds of the actual time, regardless of the time zone. On Linux systems, you can install the `ntp` service to automatically synchronize system time.
 :::
 
 ## InboundConfigurationObject
@@ -13,15 +13,10 @@ VMess depends on system time. Please ensure that the system UTC time of the devi
   "clients": [
     {
       "id": "5783a3e7-e373-51cd-8642-c83782b807c5",
-      "security": "auto",
-      "experiments": "",
       "level": 0,
-      "email": "love@xray.com"
+      "userTag": "customer:alice"
     }
-  ],
-  "default": {
-    "level": 0
-  }
+  ]
 }
 ```
 
@@ -29,29 +24,25 @@ VMess depends on system time. Please ensure that the system UTC time of the devi
 
 An array representing a group of users accepted by the server.
 
-Each item is a [ClientObject](#clientobject).
-
-When this configuration is used for dynamic ports, Xray will automatically create users.
+Each item is a [ClientObject](#clientobject). Different users must not share the same `id` (compared after mapping to a UUID), otherwise startup fails.
 
 > `default`: [DefaultObject](#defaultobject)
 
-Optional. Default configuration for clients. Only valid when used in conjunction with `detour`.
+Kept only for compatibility with old configurations. It is parsed but has no effect: it was originally used for users created automatically by dynamic ports (`detour`), a feature Acore does not have.
 
 ### ClientObject
 
 ```json
 {
   "id": "5783a3e7-e373-51cd-8642-c83782b807c5",
-  "security": "auto",
-  "experiments": "",
   "level": 0,
-  "email": "love@xray.com"
+  "userTag": "customer:alice"
 }
 ```
 
 > `id`: string
 
-User ID for VMess. It can be any string less than 30 bytes, or a valid UUID.
+User ID for VMess. It can be any string of at most 30 bytes, or a valid UUID.
 
 ::: tip
 A custom string and its mapped UUID are equivalent. This means you can identify the same user in the configuration file by writing the ID in either way:
@@ -60,33 +51,28 @@ A custom string and its mapped UUID are equivalent. This means you can identify 
 - Or write `"id": "5783a3e7-e373-51cd-8642-c83782b807c5"` (This UUID is the UUID mapping of `我爱🍉老师1314`)
 :::
 
-The mapping standard is described in [VLESS UUID Mapping Standard: Mapping Custom Strings to UUIDv5](https://github.com/XTLS/Xray-core/issues/158).
+The mapping standard is described in [VLESS UUID Mapping Standard: Mapping Custom Strings to UUIDv5](https://github.com/XTLS/Xray-core/issues/158) (upstream discussion).
 
-You can use the command `xray uuid -i "custom string"` to generate the UUID mapped from a custom string.
-You can also use the command `xray uuid` to generate a random UUID.
-
-> `security`: "aes-128-gcm" | "chacha20-poly1305" | "auto" | "none" | "zero"
-
-Encryption method. The client will use the configured encryption method to send data; the server will auto-detect it.
-
-Default is `"auto"`.
-
-> `experiments`: string
-
-Enable experimental VMess features. (Unstable; may be removed at any time.) Multiple experiments can be separated by `|`, e.g. `"AuthenticatedLength|NoTerminationSignal"`.
-
-- `"AuthenticatedLength"`: enables the authenticated packet length experiment. This requires enabling on both client and server, and running the same version.
-- `"NoTerminationSignal"`: enables no-termination-signal behavior.
+You can use the command `acore uuid -i "custom string"` to generate the UUID mapped from a custom string.
+You can also use the command `acore uuid` to generate a random UUID.
 
 > `level`: number
 
-User level. The connection will use the [Local Policy](../policy.md#levelpolicyobject) corresponding to this user level.
+User level. The connection will use the [Local Policy](/en/config/policy.md#levelpolicyobject) corresponding to this user level.
 
-The value of `level` corresponds to the value of `level` in [policy](../policy.md#policyobject). If not specified, it defaults to 0.
+The value of `level` corresponds to the value of `level` in [policy](/en/config/policy.md#policyobject). If not specified, it defaults to 0.
 
-> `email`: string
+> `userTag`: string
 
-User email address, used to distinguish traffic from different users.
+The identifier of this user; the `user` condition of routing rules matches against it (see [Routing](/en/config/routing.md#ruleobject)), and it is also used by statistics and the user management API. Optional; when omitted it is `<inbound tag>:client:<fingerprint>`. `email` is a compatibility alias; if both are set, they must be identical. For format restrictions, see [Inbound Protocols](/en/config/inbounds/).
+
+::: danger
+Within one inbound, users' `userTag` (or `email`) values must not be duplicated (case-insensitive), otherwise startup fails.
+:::
+
+> `security`, `experiments`
+
+These two fields are mainly used by the [VMess outbound](/en/config/outbounds/vmess.md). They may appear on the inbound: `security` and the `AuthenticatedLength` experiment in `experiments` have no effect, because the server detects the encryption method and these options automatically from the client request; the `NoTerminationSignal` experiment in `experiments` does take effect on inbound users, and the server then stops sending the connection termination signal when it finishes sending data back.
 
 ### DefaultObject
 
@@ -98,6 +84,4 @@ User email address, used to distinguish traffic from different users.
 
 > `level`: number
 
-User level. The connection will use the [Local Policy](../policy.md#levelpolicyobject) corresponding to this user level.
-
-The value of `level` corresponds to the value of `level` in [policy](../policy.md#policyobject). If not specified, it defaults to 0.
+User level. See the description of `default` above; this object has no effect in Acore.

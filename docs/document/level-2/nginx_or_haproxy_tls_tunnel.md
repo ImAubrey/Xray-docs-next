@@ -6,7 +6,7 @@ Nginx 或 Haproxy 实现的 HTTPS 隧道、HTTP/2 over HTTPS 隧道、WebSocket 
 
 网路结构：
 
-xray_client ---tcp--- nginx_client ---HTTPS--- nginx_sever ---tcp--- xray_server
+acore_client ---tcp--- nginx_client ---HTTPS--- nginx_sever ---tcp--- acore_server
 
 ## 编译 nginx --with-stream
 
@@ -34,7 +34,7 @@ xray_client ---tcp--- nginx_client ---HTTPS--- nginx_sever ---tcp--- xray_server
 
 服务端加入如下配置
 
-服务器申请证书不再赘述，参考[白话文](../level-0/ch06-certificates.md)
+服务器申请证书不再赘述，参考[小小白话文：证书](/document/level-0/ch06-certificates)
 
 ```
 stream {
@@ -80,7 +80,7 @@ stream {
 [Unit]
 Description=The NGINX HTTP and reverse proxy server
 After=syslog.target network-online.target remote-fs.target nss-lookup.target
-After=xray.service
+After=acore.service
 
 [Service]
 Type=forking
@@ -98,9 +98,9 @@ WantedBy=multi-user.target
 
 `systemctl enable nginx`
 
-## xray 配置
+## Acore 配置
 
-服务端 xray 配置
+服务端 Acore 配置
 
 ```json
 {
@@ -120,7 +120,7 @@ WantedBy=multi-user.target
         "decryption": "none"
       },
       "streamSettings": {
-        "network": "tcp"
+        "network": "raw"
       },
       "sniffing": {
         "enabled": true,
@@ -136,7 +136,7 @@ WantedBy=multi-user.target
 }
 ```
 
-客户端 xray 配置，此处以旁路由透明代理为例
+客户端 Acore 配置，此处以旁路由透明代理为例
 
 ```json
 {
@@ -149,7 +149,7 @@ WantedBy=multi-user.target
       {
         "address": "119.29.29.29",
         "domains": ["geosite:cn"],
-        "expectIP": ["geoip:cn"]
+        "expectIPs": ["geoip:cn"]
       }
     ],
     "disableFallback": true,
@@ -208,7 +208,7 @@ WantedBy=multi-user.target
         "sockopt": {
           "mark": 255
         },
-        "network": "tcp"
+        "network": "raw"
       }
     },
     {
@@ -231,7 +231,6 @@ WantedBy=multi-user.target
     }
   ],
   "routing": {
-    "domainMatcher": "mph",
     "domainStrategy": "AsIs",
     "rules": [
       {
@@ -245,7 +244,7 @@ WantedBy=multi-user.target
       },
       {
         "ip": ["1.1.1.1"],
-        "outboundTag": "proxy"
+        "outboundTag": "nginxtls"
       },
       {
         "domain": ["geosite:cn"],
@@ -279,14 +278,15 @@ ip route add local 0.0.0.0/0 dev lo table 100
 ip -6 rule add fwmark 1 table 106
 ip -6 route add local ::/0 dev lo table 106
 
-# VPS IP 直连
-iptables -t mangle -A XRAY_MASK -d VSP_IPv4/32 -j RETURN
-ip6tables -t mangle -A XRAY6_MASK -d VPS_IPv6/128 -j RETURN
+# VPS IP 直连（链名沿用 TProxy ipv4/ipv6 教程中的 ACORE_MASK / ACORE6_MASK）
+# 用 -I 插到链首：这两条链末尾是不终止的 MARK 规则，用 -A 追加在其后时包已被打上 mark 1，RETURN 不再起作用
+iptables -t mangle -I ACORE_MASK -d VPS_IPv4/32 -j RETURN
+ip6tables -t mangle -I ACORE6_MASK -d VPS_IPv6/128 -j RETURN
 ```
 
 ## 客户端及服务端启动服务
 
-`systemctl restart xray`
+`systemctl restart acore`
 
 `systemctl restart nginx`
 
@@ -302,11 +302,11 @@ Haproxy 处理 ssl 需要 openssl 支持，检查 openssl 版本，必要时安�
 
 ## HTTPS 隧道
 
-前述 Nginx HTTPS 隧道 Hproxy 同样可以简单做到
+前述 Nginx HTTPS 隧道 Haproxy 同样可以简单做到
 
 网路结构：
 
-xray_client ---tcp--- haproxy_client ---HTTPS--- haproxy_sever ---tcp--- xray_server
+acore_client ---tcp--- haproxy_client ---HTTPS--- haproxy_sever ---tcp--- acore_server
 
 ### haproxy_client 配置 (运行前去掉注释)
 
@@ -330,7 +330,7 @@ defaults
     timeout client  300s
     timeout server  300s
 
-frontend xray
+frontend acore
     bind 127.0.0.1:6666 # 监听本机 6666 端口
     default_backend tunnel
 
@@ -365,35 +365,36 @@ defaults
 
 frontend tls-in
     bind :::443 ssl crt /path/to/pem alpn h2,http/1.1 # haproxy 使用 pem 进行 ssl 解密，pem 由 cat www.example.com.crt www.example.com.key > www.example.com.pem 获得
-    default_backend xray
+    default_backend acore
     tcp-request inspect-delay 5s
     tcp-request content accept if HTTP
     use_backend web if HTTP
 
-backend xray
-    server xray /dev/shm/vless.sock # 支持 abstract 格式： "abns@vless.sock" ；loopback 方式：127.0.0.1:6666
+backend acore
+    server acore /dev/shm/vless.sock # 支持 abstract 格式： "abns@vless.sock" ；loopback 方式：127.0.0.1:6666
 
 backend web
     server web /dev/shm/h1h2c.sock # 回落到网页
 ```
 
-### xray 配置
+### Acore 配置
 
-同上 nginx 部分：最简单的 TCP 配置，可搭配任意协议，建议使用 VLESS+TCP 无需多余加密，参考文档或其他示例
+同上 nginx 部分：最简单的 RAW（TCP）配置，可搭配任意协议，建议使用 VLESS+RAW 无需多余加密，参考文档或其他示例
+
+::: tip Unix domain socket 的写法
+- 普通文件路径：Acore 入站写 `"listen": "/dev/shm/vless.sock,0666"`（逗号后为文件权限），haproxy 写 `server acore /dev/shm/vless.sock`。
+- abstract socket（仅 Linux/Android）：haproxy 的 `abns@vless.sock` 会把地址补零到完整长度，Acore 入站需对应写 `"listen": "@@vless.sock"`；以单个 `@` 开头（如 `@vless.sock`）的是不补零的 abstract 地址，与 haproxy 的 `abns@` 不互通。
+:::
 
 ## WebSocket over HTTP/2
 
 Haproxy 支持 HTTP/2 的 h2c 进站及出站
 
-然而援引 xray 文档 HTTP/2 的说明
-
-“由 HTTP/2 的建议，客户端和服务器必须同时开启 TLS 才可以正常使用这个传输方式。...... 当前版本的 HTTP/2 的传输方式并不强制要求入站（服务端）有 TLS 配置。”
-
-即入站可以使用 h2c，出站并不支持 h2c。因此无法使用 xray_client ---h2c--- haproxy_client ---HTTP/2+TLS--- haproxy_sever ---h2c--- xray_server
+然而除 gRPC（见下一节）外，Acore 客户端无法以明文 h2c 连接：Acore 已移除 HTTP/2（`h2`/`http`）传输，配置会报错；XHTTP 在没有 TLS/REALITY 时使用 HTTP/1.1。因此无法使用 acore_client ---h2c--- haproxy_client ---HTTP/2+TLS--- haproxy_sever ---h2c--- acore_server
 
 但是可以通过 ws 偷个鸡，Haproxy 支持 ws over HTTP/2
 
-则网络结构：xray_client ---ws--- haproxy_client ---ws over HTTP/2 over HTTPS--- haproxy_sever ---ws--- xray_server
+则网络结构：acore_client ---ws--- haproxy_client ---ws over HTTP/2 over HTTPS--- haproxy_sever ---ws--- acore_server
 
 ### haproxy_client 配置
 
@@ -420,7 +421,7 @@ defaults
     timeout client  300s
     timeout server  300s
 
-frontend xray
+frontend acore
     bind 127.0.0.1:6666
     default_backend tunnel
 
@@ -458,15 +459,15 @@ defaults
 
 frontend tls-in
     bind :::443 ssl crt /path/to/pem alpn h2,http/1.1
-    use_backend xray if { ssl_fc_alpn -i h2 } { path_beg /tunnel }
+    use_backend acore if { ssl_fc_alpn -i h2 } { path_beg /tunnel }
     use_backend server1 if { ssl_fc_alpn -i h2 } { path_beg /path1 }
     use_backend server2 if { ssl_fc_alpn -i h2 } { path_beg /path2 }
     use_backend server3 if { ssl_fc_alpn -i h2 } { path_beg /path3 }
     default_backend web
     # haproxy 使用 http 模式可以根据 path 分流
 
-backend xray
-    server xray abns@vless.sock ws h1
+backend acore
+    server acore abns@vless.sock ws h1
 
 backend server1
     server server1 abns@server1.sock ws h1
@@ -481,15 +482,15 @@ backend web
     server web /dev/shm/h1h2c.sock
 ```
 
-### xray 配置
+### Acore 配置
 
-简单的 websocket 配置即可，无需 TLS， 配置见 xray 文档示例，配置 "path" 可以用于服务端 haproxy 分流（客户端有分流需求同样可以通过客户端 haproxy 进行，原理类似，参考服务端的 path 分流配置）
+简单的 WebSocket 配置即可，无需 TLS，配置见 [WebSocket](/config/transports/websocket)，配置 "path" 可以用于服务端 haproxy 分流（客户端有分流需求同样可以通过客户端 haproxy 进行，原理类似，参考服务端的 path 分流配置）
 
 ## gRPC over HTTP/2
 
 虽然双端的 h2c 不行，但是 gRPC 不要求必须 TLS，直接冲
 
-网络结构：xray_client ---gRPC h2c--- haproxy_client ---gRPC over HTTP/2 over HTTPS--- haproxy_sever ---gRPC h2c--- xray_server
+网络结构：acore_client ---gRPC h2c--- haproxy_client ---gRPC over HTTP/2 over HTTPS--- haproxy_sever ---gRPC h2c--- acore_server
 
 ### haproxy_client 配置
 
@@ -515,7 +516,7 @@ defaults
     timeout client  300s
     timeout server  300s
 
-frontend xray
+frontend acore
     bind 127.0.0.1:6666 proto h2 # 指定 proto h2 使用 h2c
     default_backend tunnel
 
@@ -551,14 +552,14 @@ defaults
 
 frontend tls-in
     bind :::443 ssl crt /path/to/pem alpn h2,http/1.1
-    use_backend xray if { ssl_fc_alpn -i h2 } { path_beg /tunnel } # xray gRPC 中配置的 "serviceName" 在 harpoxy 中可以使用 path 进行分流，为方便使用 "multiMode"，使用 path_beg 参数匹配路径
+    use_backend acore if { ssl_fc_alpn -i h2 } { path_beg /tunnel } # Acore gRPC 中配置的 "serviceName" 在 haproxy 中可以使用 path 进行分流，为方便使用 "multiMode"，使用 path_beg 参数匹配路径
     use_backend server1 if { ssl_fc_alpn -i h2 } { path_beg /path1 }
     use_backend server2 if { ssl_fc_alpn -i h2 } { path_beg /path2 }
     use_backend server3 if { ssl_fc_alpn -i h2 } { path_beg /path3 }
     default_backend web
 
-backend xray
-    server xray abns@vless.sock proto h2
+backend acore
+    server acore abns@vless.sock proto h2
 
 backend server1
     server server1 abns@server1.sock proto h2
@@ -573,9 +574,9 @@ backend web
     server web /dev/shm/h1h2c.sock
 ```
 
-### xray 配置
+### Acore 配置
 
-简单的 gRPC 配置，无需 TLS，配置见文档，配置的 serviceName 可用于分流。
+简单的 gRPC 配置，无需 TLS，配置见 [gRPC](/config/transports/grpc)，配置的 serviceName 可用于分流。
 
 # Haproxy 使用自签证书进行双端认证（gRPC 示例）
 
@@ -615,7 +616,7 @@ defaults
     timeout client 300s
     timeout server 300s
 
-frontend xray
+frontend acore
     bind 127.0.0.1:6666 proto h2
     default_backend tunnel
 
@@ -652,7 +653,7 @@ defaults
 
 frontend tls-in
     bind :::443 tfo allow-0rtt ssl crt /path/to/server.pem verify optional ca-file /path/to/fullchain.crt crt /path/to/www.example.com.pem alpn h2,http/1.1
-    use_backend xray if { ssl_fc_sni tunnel.example.com } { ssl_c_used } { ssl_fc_alpn -i h2 } { path_beg /tunnel }
+    use_backend acore if { ssl_fc_sni tunnel.example.com } { ssl_c_used } { ssl_fc_alpn -i h2 } { path_beg /tunnel }
     use_backend server1 if { ssl_fc_sni atunnel.example.com } { ssl_c_used }  { ssl_fc_alpn -i h2 } { path_beg /path2 }
     use_backend server2 if { ssl_fc_sni btunnel.example.com } { ssl_c_used }  { ssl_fc_alpn -i h2 } { path_beg /path3 }
     use_backend server3 if { ssl_fc_sni ctunnel.example.com } { ssl_c_used }  { ssl_fc_alpn -i h2 } { path_beg /path4 }
@@ -660,8 +661,8 @@ frontend tls-in
     # Haproxy 支持多个 pem 解密
     # 可根据多个客户端的不同 sni 分流，也可以 path 分流，方式多样，更多 acl 见 Haproxy 文档
 
-backend xray
-    server xray abns@vless.sock proto h2
+backend acore
+    server acore abns@vless.sock proto h2
 
 backend server1
     server server1 abns@server1.sock proto h2
@@ -676,6 +677,6 @@ backend web
     server web /dev/shm/h1h2c.sock
 ```
 
-### xray 配置
+### Acore 配置
 
-简单的 gRPC 配置，无需 TLS，配置见文档，配置的 serviceName 可用于分流。
+简单的 gRPC 配置，无需 TLS，配置见 [gRPC](/config/transports/grpc)，配置的 serviceName 可用于分流。

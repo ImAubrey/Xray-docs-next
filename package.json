@@ -1,4 +1,13 @@
 {
+  "name": "acore-docs",
+  "private": true,
+  "description": "Acore documentation site (VitePress)",
+  "license": "CC-BY-SA-4.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ImAubrey/Xray-docs-next.git"
+  },
+  "homepage": "https://github.com/ImAubrey/Xray-docs-next#readme",
   "packageManager": "pnpm@10.26.2",
   "devDependencies": {
     "medium-zoom": "^1.1.0",

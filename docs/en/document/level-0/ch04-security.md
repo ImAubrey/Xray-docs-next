@@ -313,6 +313,6 @@ Any software that needs to log in via SSH will now require key authentication. T
 
 Up to this point, your VPS has completed the basic security guarantees for the three elements: **[Port]**, **[Username]**, and **[Password]**. While far from impregnable, common malicious scripts should no longer be able to harm you!
 
-Now we finally have a secure system foundation. In the next chapter, we can start gradually installing and configuring the infrastructure required for Xray! (What infrastructure? A webpage, a certificate).
+Now we finally have a secure system foundation. In the next chapter, we can start gradually installing and configuring the infrastructure required for Acore! (What infrastructure? A webpage, a certificate).
 
 > ⬛⬛⬛⬛⬜⬜⬜⬜ 50%

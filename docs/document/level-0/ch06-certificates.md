@@ -2,7 +2,7 @@
 
 ## 6.1 申请 TLS 证书
 
-接下来我们要做的，是为我们的域名申请一个真实的 TLS 证书，使网站具备标准 TLS 加密的能力及 HTTPS 访问的能力。这就是 Xray 等现阶段安全代理工具确保流量充分加密最重要的工具。
+接下来我们要做的，是为我们的域名申请一个真实的 TLS 证书，使网站具备标准 TLS 加密的能力及 HTTPS 访问的能力。这就是 Acore 等现阶段安全代理工具确保流量充分加密最重要的工具。
 
 ::: warning
 请不要轻易使用自签证书。它并没有让操作简单太多，但增加了无谓的风险（如中间人攻击）。
@@ -115,7 +115,7 @@
 
 3. 注意：这里申请的是测试证书，没办法直接用的，只是用来证明你的域名、配置全都正确。仔细观察，你会发现给你发证书的域名是 `https://acme-staging-v02.api.letsencrypt.org`，这个 `staging` 你就理解成【测试服】吧！
 
-4. 如果这一步出错的话，你可以运行下面的命令，来查看详细的申请过程和具体的错误。（看不懂就隐藏掉敏感信息后，去 Xray 群里问吧）
+4. 如果这一步出错的话，你可以运行下面的命令，来查看详细的申请过程和具体的错误。（看不懂的话，隐藏掉域名等敏感信息后，带着完整的输出去 [`acme.sh` 的 Wiki](https://github.com/acmesh-official/acme.sh/wiki) 和 issue 区搜索或提问吧）
 
    ```shell
    acme.sh --issue --server letsencrypt_test -d 二级域名.你的域名.com -w /home/vpsadmin/www/webpage --keylength ec-256 --debug
@@ -200,13 +200,17 @@
 
    ```shell
    vpsadmin@vps-server:~$ acme.sh --installcert -d 二级域名.你的域名.com --cert-file /你要安装到的位置/cert.crt --key-file /你要安装到的位置/cert.key --fullchain-file /你要安装到的位置/fullchain.crt --ecc
-   [Mon 14 Feb 2022 03:00:25 PM CST] Installing cert to: /etc/xray/cert/cert.crt
-   [Mon 14 Feb 2022 03:00:25 PM CST] Installing key to: /etc/xray/cert/cert.key
-   [Mon 14 Feb 2022 03:00:25 PM CST] Installing full chain to: /etc/xray/cert/fullchain.crt
+   [Mon 14 Feb 2022 03:00:25 PM CST] Installing cert to: /你要安装到的位置/cert.crt
+   [Mon 14 Feb 2022 03:00:25 PM CST] Installing key to: /你要安装到的位置/cert.key
+   [Mon 14 Feb 2022 03:00:25 PM CST] Installing full chain to: /你要安装到的位置/fullchain.crt
    ```
+
+   ::: tip
+   这里先认识一下这条命令。真正给 Acore 安装证书的操作（安装到哪里、设置什么权限、怎么自动续期）放在下一章的 7.3 节一步步完成，现在不用急着执行。
+   :::
 
 ## 6.6 你的进度
 
-至此，Xray 所需要的两个基础设施终于全部就位！千呼万唤始出来的 Xray 马上就要揭开面纱，我们终于要进入最激动人心章节啦！
+至此，Acore 所需要的两个基础设施终于全部就位！千呼万唤始出来的 Acore 马上就要揭开面纱，我们终于要进入最激动人心章节啦！
 
 > ⬛⬛⬛⬛⬛⬛⬜⬜ 75%

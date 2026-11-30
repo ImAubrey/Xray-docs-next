@@ -2,7 +2,7 @@
 
 ## 6.1 Applying for a TLS Certificate
 
-Next, we need to apply for a real TLS certificate for our domain name. This enables standard TLS encryption and HTTPS access for the website. This is the most crucial tool for modern secure proxy tools like Xray to ensure traffic is fully encrypted.
+Next, we need to apply for a real TLS certificate for our domain name. This enables standard TLS encryption and HTTPS access for the website. This is the most crucial tool for modern secure proxy tools like Acore to ensure traffic is fully encrypted.
 
 ::: warning
 Please do not use self-signed certificates lightly. They don't make the operation much simpler, but they add senseless risks (such as Man-in-the-Middle attacks).
@@ -97,7 +97,7 @@ Before officially applying for a certificate, let's use a test command (`--issue
 
 3. Note: What we applied for here is a test certificate. It cannot be used directly; it merely proves that your domain and configuration are all correct. Look closely, and you will find that the issuer domain is `https://acme-staging-v02.api.letsencrypt.org`. You can understand this `staging` as the "Test Server"!
 
-4. If an error occurs in this step, you can run the following command to view the detailed application process and specific errors. (If you don't understand it, hide sensitive information and ask in the Xray community group).
+4. If an error occurs in this step, you can run the following command to view the detailed application process and specific errors. (If you can't make sense of it, hide your domain name and other sensitive information, then take the full output to the [`acme.sh` Wiki](https://github.com/acmesh-official/acme.sh/wiki) and its issue tracker to search or ask.)
 
    ```shell
    acme.sh --issue --server letsencrypt_test -d subdomain.yourdomain.com -w /home/vpsadmin/www/webpage --keylength ec-256 --debug
@@ -162,13 +162,17 @@ Before officially applying for a certificate, let's use a test command (`--issue
 
    ```shell
    vpsadmin@vps-server:~$ acme.sh --installcert -d subdomain.yourdomain.com --cert-file /path/to/installation/cert.crt --key-file /path/to/installation/cert.key --fullchain-file /path/to/installation/fullchain.crt --ecc
-   [Mon 14 Feb 2022 03:00:25 PM CST] Installing cert to: /etc/xray/cert/cert.crt
-   [Mon 14 Feb 2022 03:00:25 PM CST] Installing key to: /etc/xray/cert/cert.key
-   [Mon 14 Feb 2022 03:00:25 PM CST] Installing full chain to: /etc/xray/cert/fullchain.crt
+   [Mon 14 Feb 2022 03:00:25 PM CST] Installing cert to: /path/to/installation/cert.crt
+   [Mon 14 Feb 2022 03:00:25 PM CST] Installing key to: /path/to/installation/cert.key
+   [Mon 14 Feb 2022 03:00:25 PM CST] Installing full chain to: /path/to/installation/fullchain.crt
    ```
+
+   ::: tip
+   For now, just get to know this command. The actual certificate installation for Acore (where to install it, which permissions to set, and how to renew it automatically) is done step by step in Section 7.3 of the next chapter, so there is no need to run it yet.
+   :::
 
 ## 6.6 Your Progress
 
-At this point, the two pieces of infrastructure required by Xray are finally in place! The long-awaited Xray is about to be unveiled. We are finally entering the most exciting chapter!
+At this point, the two pieces of infrastructure required by Acore are finally in place! The long-awaited Acore is about to be unveiled. We are finally entering the most exciting chapter!
 
 > ⬛⬛⬛⬛⬛⬛⬜⬜ 75%

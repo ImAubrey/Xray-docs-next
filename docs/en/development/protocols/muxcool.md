@@ -51,7 +51,7 @@ There are several types of metadata. All types of metadata include ID and Opt it
 
 - ID: Unique identifier for the sub-connection
   - For general Mux sub-connections, the ID accumulates starting from 1.
-  - For [Single XUDP](https://github.com/XTLS/Xray-core/blob/main/common/xudp/xudp.go) implemented by Xray, the ID is always 0.
+  - For [Single XUDP](https://github.com/ImAubrey/acore/blob/main/go-main/common/xudp/xudp.go) as implemented by Acore (and upstream Xray-core), the ID is always 0.
 - Opt:
   - D(0x01): Has extra data
 

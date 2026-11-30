@@ -22,5 +22,16 @@ export const nav: DefaultTheme.Config["nav"] = [
     ]
   },
   { text: "开发指南", link: "/development/" },
-  { text: "赞助 & 捐款 & NFTs", link: "/about/sponsor.md" }
+  {
+    text: "关于",
+    items: [
+      { text: "关于 Acore", link: "/about/acore.md" },
+      { text: "从 Xray-core 迁移", link: "/about/migrate.md" },
+      { text: "发布记录", link: "/about/news.md" },
+      {
+        text: "问题反馈",
+        link: "https://github.com/ImAubrey/acore/issues"
+      }
+    ]
+  }
 ]

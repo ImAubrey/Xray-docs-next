@@ -1,33 +1,34 @@
 # Руководство по настройке прозрачного проксирования (TProxy)
 
-Эта конфигурация основана на [Новом руководстве по V2Ray на русском языке - Прозрачное проксирование (TPROXY)](https://guide.v2fly.org/app/tproxy.html) с добавлением новых функций Xray, использованием схемы VLESS + XTLS Vision и изменением режима разделения трафика с проксирования по умолчанию на прямое подключение по умолчанию. Пользователи должны настроить конфигурацию в соответствии со своими потребностями.
+Эта конфигурация основана на [Новом руководстве по V2Ray простым языком — Прозрачное проксирование (TPROXY)](https://guide.v2fly.org/app/tproxy.html), использует схему VLESS + XTLS Vision (TLS) и меняет режим разделения трафика с проксирования по умолчанию на прямое подключение по умолчанию. Пользователи должны настроить конфигурацию в соответствии со своими потребностями.
 
-Все конфигурации, представленные в этой статье, были успешно протестированы в средах Raspberry Pi 2B и Ubuntu 20.04. При использовании в других средах вам может потребоваться изменить конфигурацию.
+Исходные конфигурации этой статьи были успешно протестированы в средах Raspberry Pi 2B и Ubuntu 20.04 (первоначальное руководство было написано для исходного проекта Xray-core). При использовании в других средах вам может потребоваться изменить конфигурацию.
 
 ## Перед началом работы
 
 Убедитесь, что на вашем устройстве есть доступное сетевое подключение, сервер настроен, а клиент установлен.
 
-Обратите внимание, что многие руководства по настройке прозрачного проксирования предлагают включить переадресацию IP в системе Linux, но это может привести к снижению производительности Splice. Дополнительную информацию см. в статье [Расследование снижения производительности Splice до уровня ниже, чем Direct](https://github.com/XTLS/Xray-core/discussions/59).
+Обратите внимание, что многие руководства по настройке прозрачного проксирования предлагают включить переадресацию IP в системе Linux, но это может привести к снижению производительности Splice. Дополнительную информацию см. в обсуждении исходного проекта [Расследование снижения производительности Splice до уровня ниже, чем Direct](https://github.com/XTLS/Xray-core/discussions/59).
 
-Хочу добавить, что многие руководства по настройке прозрачного проксирования используют Netfilter для разделения трафика, отправляя прямой трафик напрямую, минуя Xray. В этом случае необходимо включить переадресацию IP.
-Другие руководства, например это, направляют весь трафик через Xray, где он разделяется модулем маршрутизации Xray. В этом случае переадресацию IP включать не нужно.
+Хочу добавить, что многие руководства по настройке прозрачного проксирования используют Netfilter для разделения трафика, отправляя прямой трафик напрямую, минуя Acore. В этом случае необходимо включить переадресацию IP.
+Другие руководства, например это, направляют весь трафик в Acore, где он разделяется модулем маршрутизации Acore. В этом случае переадресацию IP включать не нужно.
 
-## Настройка Xray
+## Настройка Acore
 
-Для лучшего разделения трафика замените файл правил маршрутизации по умолчанию на [Loyalsoldier/v2ray-rules-dat](https://github.com/Loyalsoldier/v2ray-rules-dat), иначе Xray-core не сможет загрузить эту конфигурацию.
+Установка Acore описана в разделе [Загрузка и установка](/ru/document/install). В этой конфигурации используются категории `geosite:category-ads-all`, `geoip:telegram` и другие, которые предоставляет [Loyalsoldier/v2ray-rules-dat](https://github.com/Loyalsoldier/v2ray-rules-dat). Файлы `geoip.dat` и `geosite.dat` в пакете выпуска Acore взяты именно из этого проекта и при стандартном развертывании лежат в `/usr/local/share/acore/`; чтобы обновить их до последней версии, скачайте новые файлы и перезапустите Acore:
 
 ```bash
-sudo curl -oL /usr/local/share/xray/geoip.dat https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geoip.dat
-sudo curl -oL /usr/local/share/xray/geosite.dat https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geosite.dat
+sudo curl -L -o /usr/local/share/acore/geoip.dat https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geoip.dat
+sudo curl -L -o /usr/local/share/acore/geosite.dat https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geosite.dat
+sudo systemctl restart acore
 ```
 
 ```json
 {
   "log": {
     "loglevel": "warning",
-    "error": "/var/log/xray/error.log",
-    "access": "/var/log/xray/access.log"
+    "error": "/var/log/acore/error.log",
+    "access": "/var/log/acore/access.log"
   },
   "inbounds": [
     {
@@ -81,8 +82,11 @@ sudo curl -oL /usr/local/share/xray/geosite.dat https://github.com/Loyalsoldier/
         ]
       },
       "streamSettings": {
-        "network": "tcp",
-        "security": "xtls",
+        "network": "raw",
+        "security": "tls",
+        "tlsSettings": {
+          "serverName": "домен сервера"
+        },
         "sockopt": {
           "mark": 2
         }
@@ -103,12 +107,10 @@ sudo curl -oL /usr/local/share/xray/geosite.dat https://github.com/Loyalsoldier/
       "settings": {
         "address": "8.8.8.8"
       },
-      "proxySettings": {
-        "tag": "proxy"
-      },
       "streamSettings": {
         "sockopt": {
-          "mark": 2
+          "mark": 2,
+          "dialerProxy": "proxy"
         }
       }
     }
@@ -168,6 +170,12 @@ sudo curl -oL /usr/local/share/xray/geosite.dat https://github.com/Loyalsoldier/
 Эта конфигурация перехватывает весь трафик, направляемый на порт 53, для решения проблемы загрязнения DNS, поэтому адрес DNS-сервера на клиенте и на самом устройстве можно настроить произвольно.
 :::
 
+::: tip Пояснения к конфигурации
+- Устаревший вариант `"security": "xtls"` удален, такая конфигурация вызывает ошибку; для XTLS Vision нужен `"security": "tls"` (или REALITY) вместе с `"flow": "xtls-rprx-vision"`.
+- `proxySettings` исходящего подключения в Acore читает только поле `transportLayer`, а поле `tag` не читается, и указывать его бесполезно. Чтобы запросы `dns-out` отправлялись через `proxy`, используйте `sockopt.dialerProxy` (можно указать и тег балансировщика нагрузки), см. [SockoptObject](/ru/config/transport#sockoptobject).
+- Во всех исходящих подключениях, которые устанавливают соединения (`direct`, `proxy`, `dns-out`), задан `sockopt.mark: 2`; приведенные ниже правила Netfilter по этой метке пропускают собственный трафик Acore, предотвращая зацикливание.
+:::
+
 ## Настройка маршрутизации по политике
 
 ```
@@ -202,7 +210,7 @@ define RESERVED_IP = {
     255.255.255.255/32
 }
 
-table ip xray {
+table ip acore {
         chain prerouting {
                 type filter hook prerouting priority mangle; policy accept;
                 ip daddr $RESERVED_IP return
@@ -233,38 +241,38 @@ table ip xray {
 <Tab title="iptables1">
 
 ```bash
-iptables -t mangle -N XRAY
-iptables -t mangle -A XRAY -d 10.0.0.0/8 -j RETURN
-iptables -t mangle -A XRAY -d 100.64.0.0/10 -j RETURN
-iptables -t mangle -A XRAY -d 127.0.0.0/8 -j RETURN
-iptables -t mangle -A XRAY -d 169.254.0.0/16 -j RETURN
-iptables -t mangle -A XRAY -d 172.16.0.0/12 -j RETURN
-iptables -t mangle -A XRAY -d 192.0.0.0/24 -j RETURN
-iptables -t mangle -A XRAY -d 224.0.0.0/4 -j RETURN
-iptables -t mangle -A XRAY -d 240.0.0.0/4 -j RETURN
-iptables -t mangle -A XRAY -d 255.255.255.255/32 -j RETURN
-iptables -t mangle -A XRAY -d 192.168.0.0/16 -p tcp ! --dport 53 -j RETURN
-iptables -t mangle -A XRAY -d 192.168.0.0/16 -p udp ! --dport 53 -j RETURN
-iptables -t mangle -A XRAY -p tcp -j TPROXY --on-port 12345 --tproxy-mark 1
-iptables -t mangle -A XRAY -p udp -j TPROXY --on-port 12345 --tproxy-mark 1
-iptables -t mangle -A PREROUTING -j XRAY
+iptables -t mangle -N ACORE
+iptables -t mangle -A ACORE -d 10.0.0.0/8 -j RETURN
+iptables -t mangle -A ACORE -d 100.64.0.0/10 -j RETURN
+iptables -t mangle -A ACORE -d 127.0.0.0/8 -j RETURN
+iptables -t mangle -A ACORE -d 169.254.0.0/16 -j RETURN
+iptables -t mangle -A ACORE -d 172.16.0.0/12 -j RETURN
+iptables -t mangle -A ACORE -d 192.0.0.0/24 -j RETURN
+iptables -t mangle -A ACORE -d 224.0.0.0/4 -j RETURN
+iptables -t mangle -A ACORE -d 240.0.0.0/4 -j RETURN
+iptables -t mangle -A ACORE -d 255.255.255.255/32 -j RETURN
+iptables -t mangle -A ACORE -d 192.168.0.0/16 -p tcp ! --dport 53 -j RETURN
+iptables -t mangle -A ACORE -d 192.168.0.0/16 -p udp ! --dport 53 -j RETURN
+iptables -t mangle -A ACORE -p tcp -j TPROXY --on-port 12345 --tproxy-mark 1
+iptables -t mangle -A ACORE -p udp -j TPROXY --on-port 12345 --tproxy-mark 1
+iptables -t mangle -A PREROUTING -j ACORE
 
-iptables -t mangle -N XRAY_SELF
-iptables -t mangle -A XRAY_SELF -d 10.0.0.0/8 -j RETURN
-iptables -t mangle -A XRAY_SELF -d 100.64.0.0/10 -j RETURN
-iptables -t mangle -A XRAY_SELF -d 127.0.0.0/8 -j RETURN
-iptables -t mangle -A XRAY_SELF -d 169.254.0.0/16 -j RETURN
-iptables -t mangle -A XRAY_SELF -d 172.16.0.0/12 -j RETURN
-iptables -t mangle -A XRAY_SELF -d 192.0.0.0/24 -j RETURN
-iptables -t mangle -A XRAY_SELF -d 224.0.0.0/4 -j RETURN
-iptables -t mangle -A XRAY_SELF -d 240.0.0.0/4 -j RETURN
-iptables -t mangle -A XRAY_SELF -d 255.255.255.255/32 -j RETURN
-iptables -t mangle -A XRAY_SELF -d 192.168.0.0/16 -p tcp ! --dport 53 -j RETURN
-iptables -t mangle -A XRAY_SELF -d 192.168.0.0/16 -p udp ! --dport 53 -j RETURN
-iptables -t mangle -A XRAY_SELF -m mark --mark 2 -j RETURN
-iptables -t mangle -A XRAY_SELF -p tcp -j MARK --set-mark 1
-iptables -t mangle -A XRAY_SELF -p udp -j MARK --set-mark 1
-iptables -t mangle -A OUTPUT -j XRAY_SELF
+iptables -t mangle -N ACORE_SELF
+iptables -t mangle -A ACORE_SELF -d 10.0.0.0/8 -j RETURN
+iptables -t mangle -A ACORE_SELF -d 100.64.0.0/10 -j RETURN
+iptables -t mangle -A ACORE_SELF -d 127.0.0.0/8 -j RETURN
+iptables -t mangle -A ACORE_SELF -d 169.254.0.0/16 -j RETURN
+iptables -t mangle -A ACORE_SELF -d 172.16.0.0/12 -j RETURN
+iptables -t mangle -A ACORE_SELF -d 192.0.0.0/24 -j RETURN
+iptables -t mangle -A ACORE_SELF -d 224.0.0.0/4 -j RETURN
+iptables -t mangle -A ACORE_SELF -d 240.0.0.0/4 -j RETURN
+iptables -t mangle -A ACORE_SELF -d 255.255.255.255/32 -j RETURN
+iptables -t mangle -A ACORE_SELF -d 192.168.0.0/16 -p tcp ! --dport 53 -j RETURN
+iptables -t mangle -A ACORE_SELF -d 192.168.0.0/16 -p udp ! --dport 53 -j RETURN
+iptables -t mangle -A ACORE_SELF -m mark --mark 2 -j RETURN
+iptables -t mangle -A ACORE_SELF -p tcp -j MARK --set-mark 1
+iptables -t mangle -A ACORE_SELF -p udp -j MARK --set-mark 1
+iptables -t mangle -A OUTPUT -j ACORE_SELF
 ```
 
 </Tab>

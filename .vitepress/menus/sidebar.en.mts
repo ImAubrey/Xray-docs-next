@@ -39,13 +39,30 @@ export const sidebar: DefaultTheme.Config["sidebar"] = {
         { text: "Local Policy", link: "/en/config/policy.md" },
         { text: "Reverse Proxy", link: "/en/config/reverse.md" },
         { text: "Routing", link: "/en/config/routing.md" },
+        { text: "Firewall", link: "/en/config/firewall.md" },
+        {
+          text: "Flow Export (flowExport)",
+          link: "/en/config/flowexport.md"
+        },
+        {
+          text: "Access History (accessHistory)",
+          link: "/en/config/accesshistory.md"
+        },
+        { text: "Load Balancing", link: "/en/config/balancer.md" },
         { text: "Statistics", link: "/en/config/stats.md" },
         {
           text: "Transport (uTLS, REALITY)",
           link: "/en/config/transport.md"
         },
         { text: "Metrics", link: "/en/config/metrics.md" },
-        { text: "Observatory", link: "/en/config/observatory.md" }
+        { text: "UI Dashboard", link: "/en/config/ui.md" },
+        { text: "Observatory", link: "/en/config/observatory.md" },
+        { text: "Packet TTL (packetTTL)", link: "/en/config/packetttl.md" },
+        {
+          text: "eBPF Transparent Proxy (ebpfTproxy)",
+          link: "/en/config/ebpftproxy.md"
+        },
+        { text: "Version Restriction", link: "/en/config/version.md" }
       ]
     },
     {
@@ -58,18 +75,20 @@ export const sidebar: DefaultTheme.Config["sidebar"] = {
           link: "/en/config/inbounds/tunnel.md"
         },
         { text: "HTTP", link: "/en/config/inbounds/http.md" },
+        { text: "Hysteria", link: "/en/config/inbounds/hysteria.md" },
         {
           text: "Shadowsocks",
           link: "/en/config/inbounds/shadowsocks.md"
         },
         { text: "Socks", link: "/en/config/inbounds/socks.md" },
         { text: "Trojan", link: "/en/config/inbounds/trojan.md" },
+        { text: "TUN", link: "/en/config/inbounds/tun.md" },
         {
           text: "VLESS (XTLS Vision Seed)",
           link: "/en/config/inbounds/vless.md"
         },
         { text: "VMess", link: "/en/config/inbounds/vmess.md" },
-        { text: "Wireguard", link: "/en/config/inbounds/wireguard.md" },
+        { text: "Wireguard", link: "/en/config/inbounds/wireguard.md" }
       ]
     },
     {
@@ -107,10 +126,7 @@ export const sidebar: DefaultTheme.Config["sidebar"] = {
       items: [
         { text: "RAW", link: "/en/config/transports/raw.md" },
         { text: "AXPath", link: "/en/config/transports/axpath.md" },
-        {
-          text: "XHTTP: Beyond REALITY",
-          link: "/en/config/transports/xhttp.md"
-        },
+        { text: "XHTTP", link: "/en/config/transports/xhttp.md" },
         { text: "mKCP", link: "/en/config/transports/mkcp.md" },
         { text: "gRPC", link: "/en/config/transports/grpc.md" },
         { text: "WebSocket", link: "/en/config/transports/websocket.md" },
@@ -132,7 +148,7 @@ export const sidebar: DefaultTheme.Config["sidebar"] = {
         { text: "Configuration & Run", link: "/en/document/config.md" },
         { text: "Command Arguments", link: "/en/document/command.md" },
         {
-          text: "Contribute to Project X",
+          text: "Contribute to the Acore Docs",
           link: "/en/document/document.md"
         }
       ]
@@ -167,12 +183,12 @@ export const sidebar: DefaultTheme.Config["sidebar"] = {
           link: "/en/document/level-0/ch06-certificates.md"
         },
         {
-          text: "[Chapter 7] Xray Server",
-          link: "/en/document/level-0/ch07-xray-server.md"
+          text: "[Chapter 7] Acore Server",
+          link: "/en/document/level-0/ch07-acore-server.md"
         },
         {
-          text: "[Chapter 8] Xray Clients",
-          link: "/en/document/level-0/ch08-xray-clients.md"
+          text: "[Chapter 8] Acore Clients",
+          link: "/en/document/level-0/ch08-acore-clients.md"
         },
         {
           text: "[Chapter 9] Appendix",
@@ -198,7 +214,7 @@ export const sidebar: DefaultTheme.Config["sidebar"] = {
           link: "/en/document/level-1/routing-lv1-part2.md"
         },
         {
-          text: "Working Modes of Xray",
+          text: "Working Modes of Acore",
           link: "/en/document/level-1/work.md"
         },
         {
@@ -248,6 +264,17 @@ export const sidebar: DefaultTheme.Config["sidebar"] = {
           text: "Traffic Statistics",
           link: "/en/document/level-2/traffic_stats.md"
         }
+      ]
+    }
+  ],
+  "/en/about/": [
+    {
+      text: "About",
+      collapsed: false,
+      items: [
+        { text: "About Acore", link: "/en/about/acore.md" },
+        { text: "Migrating from Xray-core", link: "/en/about/migrate.md" },
+        { text: "Releases", link: "/en/about/news.md" }
       ]
     }
   ],

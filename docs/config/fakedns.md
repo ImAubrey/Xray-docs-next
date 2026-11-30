@@ -3,7 +3,7 @@
 FakeDNS 通过伪造 DNS 以获取目标域名，能够降低 DNS 查询时的延迟、配合透明代理获取目标域名。
 
 ::: warning
-FakeDNS 有可能会污染本地 DNS，导致 Xray 关闭后“无法访问网络”。
+FakeDNS 有可能会污染本地 DNS，导致 Acore 关闭后“无法访问网络”。
 :::
 
 ## FakeDNSObject
@@ -19,7 +19,7 @@ FakeDNS 有可能会污染本地 DNS，导致 Xray 关闭后“无法访问网�
 }
 ```
 
-`FakeDNSObject` 亦可配置为一个包含多个 FakeIP Pool 的数组。当收到 DNS 查询请求时，FakeDNS 会返回一组同时由多个 FakeIP Pool 得到的一组 FakeIP。
+`FakeDNSObject` 亦可配置为一个包含多个 FakeIP Pool 的数组。当收到 DNS 查询请求时，FakeDNS 会返回一组同时由多个 FakeIP Pool 得到的一组 FakeIP（A 查询只从 IPv4 池取，AAAA 查询只从 IPv6 池取）。
 
 ```json
 {
@@ -38,20 +38,20 @@ FakeDNS 有可能会污染本地 DNS，导致 Xray 关闭后“无法访问网�
 
 > `ipPool`: CIDR
 
-FakeDNS 将使用此选项指定的 IP 块分配地址。
+FakeDNS 将使用此选项指定的 IP 块分配地址。必填。
 
 > `poolSize`: int
 
-指定 FakeDNS 储存的 域名-IP 映射的最大数目。当映射数超过此值后，会按照 LRU 规则淘汰映射。默认为 65535。
+指定 FakeDNS 储存的 域名-IP 映射的最大数目。当映射数超过此值后，会按照 LRU 规则淘汰映射。显式配置 `fakeDns` 时必填且不能为 0，否则启动失败（报错 `invalid fakeDNS setting`）；需要默认池时不要写 `fakeDns`，见下方提示。
 
 ::: warning
-`poolSize` 必须小于或等于 `ipPool` 对应的地址总数。
+`poolSize` 必须小于 `ipPool` 对应的地址总数（例如 `/15` 的 IPv4 池共 131072 个地址），否则启动失败（报错 `LRU size is bigger than subnet size`）。
 :::
 
 ::: tip
-若配置文件中 `dns` 项设置了 `fakedns` 但配置文件没有设置 `FakeDNSObject`（`fakeDns`），Xray 会根据 DNS 组件的 `queryStrategy` 来初始化 `FakeDNSObject`。
+若配置文件中 `dns` 项设置了 `fakedns` 但配置文件没有设置 `FakeDNSObject`（`fakeDns`），Acore 会根据 DNS 组件的 `queryStrategy` 来初始化 `FakeDNSObject`。
 
-`queryStrategy` 为 `UseIP` 时，初始化的 FakeIP Pool 相当于
+`queryStrategy` 为 `UseIP`（或 `UseSystem`、未设置）时，初始化的 FakeIP Pool 相当于
 
 ```json
 [
@@ -88,9 +88,9 @@ FakeDNS 将使用此选项指定的 IP 块分配地址。
 
 ### 如何使用？
 
-FakeDNS 本质上是一个 [DNS 服务器](./dns.md#serverobject)，能够与任意 DNS 规则配合使用。
+FakeDNS 本质上是一个 [DNS 服务器](/config/dns.md#dnsserverobject)，能够与任意 DNS 规则配合使用。
 
-只有将 DNS 查询路由到 FakeDNS，才能使其发挥作用。
+只有将 DNS 查询路由到 FakeDNS，才能使其发挥作用：FakeDNS 只回答经 [DNS 出站](/config/outbounds/dns.md) 劫持进内置 DNS 的 A / AAAA 查询。Acore 自身发起的解析（路由的 `IPIfNonMatch` / `IPOnDemand`、`freedom` 的 `domainStrategy` 等）会跳过 FakeDNS，改用其他服务器。
 
 ```json
 {
@@ -111,24 +111,30 @@ FakeDNS 本质上是一个 [DNS 服务器](./dns.md#serverobject)，能够与任
       {
         "inboundTag": ["dns-in"], // 劫持来自 DNS 查询入口的 DNS 流量，或劫持来自透明代理入站的 DNS 流量。
         "port": 53,
-        "outboundTag": "dns-out"
+        "destination": "dns-out"
       }
     ]
   }
 }
 ```
 
-当外部 DNS 请求进入 FakeDNS 组件时，它会返回位于自己 `ipPool` 内的 IP 地址作为域名的虚构解析结果，并记录该域名与虚构解析结果之间的映射关系。
+当外部 DNS 请求进入 FakeDNS 组件时，它会返回位于自己 `ipPool` 内的 IP 地址作为域名的虚构解析结果，并记录该域名与虚构解析结果之间的映射关系。映射只保存在内存中，重启后清空。
 
-另外，你需要在**客户端**接收需代理流量的入站中开启 `Sniffing`，并使用 `fakedns` 目标地址重置。
+另外，客户端连接假 IP 时，需要把假 IP 还原成域名：
+
+- 全局 [`sniffer`](/config/sniffing.md) 需要选中 `fakedns`（缺省即选中）。这样路由能看到还原出的域名；载荷未被其他识别器识别时，协议值为 `fakedns`，可用 `protocol: ["fakedns"]` 匹配；
+- 在**客户端**接收需代理流量的入站中开启 `sniffing`，并在 `destOverride` 中加入 `fakedns`，才会把连接目标改写为域名。目标是假 IP 时，即使开启 `routeOnly` 也会改写（假 IP 无法直接连接）。
 
 ```json
 "sniffing": {
   "enabled": true,
-  "destOverride": ["fakedns"], // 使用 "fakedns"，或与其它 sniffer 搭配使用
-  "metadataOnly": false        // 此项为 true 时 destOverride 仅可使用 fakedns
+  "destOverride": ["fakedns"] // 使用 "fakedns"，或与其它 sniffer 搭配使用，如 ["fakedns", "http", "tls", "quic"]
 }
 ```
+
+`destOverride` 中写 `"fakedns+others"` 与 `"fakedns"` 等价。目标在假 IP 池内但 FakeDNS 查不到记录（例如映射已被淘汰或重启后）时，会改用其他识别器嗅到的域名。
+
+配置了 `fakedns` 服务器、但没有任何入站在 `destOverride` 中启用 `fakedns` 时，启动日志会给出警告。
 
 ::: warning
 如果 FakeIP 没有被正确的还原为域名，将无法连接到服务器。
@@ -154,7 +160,7 @@ FakeDNS 本质上是一个 [DNS 服务器](./dns.md#serverobject)，能够与任
     {
       "address": "1.2.3.4",
       "domains": ["geosite:cn"],
-      "expectIPs": ["geoip:cn"]
+      "expectedIPs": ["geoip:cn"]
     },
     {
       "address": "1.1.1.1",

@@ -13,17 +13,15 @@ import { sidebar as sidebar_ru } from "./menus/sidebar.ru.mts"
 export default defineConfig({
   srcDir: "docs",
 
-  title: "Project X",
-  description: "Xray-core",
-  head: [["link", { rel: "icon", href: "/logo.png" }]],
+  title: "Acore",
+  description: "Acore 网络代理内核文档：配置、部署与开发",
+  head: [
+    ["link", { rel: "icon", type: "image/svg+xml", href: "/logo.svg" }]
+  ],
 
   lastUpdated: true,
 
   ignoreDeadLinks: ["/en/index", "/en/index/"],
-
-  sitemap: {
-    hostname: "https://xtls.github.io"
-  },
 
   markdown: {
     lineNumbers: true,
@@ -67,6 +65,9 @@ export default defineConfig({
 
   themeConfig: {
     // https://vitepress.dev/reference/default-theme-config
+    logo: { src: "/logo.svg", alt: "Acore" },
+    siteTitle: false,
+
     nav: nav,
 
     search: {
@@ -114,12 +115,12 @@ export default defineConfig({
     sidebar: sidebar,
 
     socialLinks: [
-      { icon: "github", link: "https://github.com/XTLS/Xray-core" }
+      { icon: "github", link: "https://github.com/ImAubrey/acore" }
     ],
 
     editLink: {
       pattern:
-        "https://github.com/XTLS/Xray-docs-next/edit/main/docs/:path",
+        "https://github.com/ImAubrey/Xray-docs-next/edit/main/docs/:path",
       text: "帮助我们改善此页面！"
     },
 
@@ -137,8 +138,9 @@ export default defineConfig({
     },
 
     footer: {
-      message: "根据 CC-BY-SA 4.0 许可协议授权",
-      copyright: "版权所有 © 2020-至今 Project X 社区"
+      message:
+        "文档根据 CC-BY-SA 4.0 许可协议授权，基于 Project X 社区的 Xray 文档修改",
+      copyright: "版权所有 © 2020-至今 Project X 社区，Acore 贡献者"
     }
   },
 
@@ -151,6 +153,8 @@ export default defineConfig({
     en: {
       label: "English",
       lang: "en",
+      description:
+        "Acore network proxy core documentation: configuration, deployment and development",
       themeConfig: {
         nav: nav_en,
 
@@ -214,8 +218,10 @@ export default defineConfig({
         },
 
         footer: {
-          message: "Licensed under CC-BY-SA 4.0",
-          copyright: "Copyright © 2020-Present Project X Community"
+          message:
+            "Licensed under CC-BY-SA 4.0. Adapted from the Xray documentation by the Project X Community.",
+          copyright:
+            "Copyright © 2020-Present Project X Community, Acore contributors"
         }
       }
     },
@@ -223,6 +229,8 @@ export default defineConfig({
     ru: {
       label: "Русский",
       lang: "ru",
+      description:
+        "Документация сетевого прокси-ядра Acore: настройка, развёртывание и разработка",
       themeConfig: {
         nav: nav_ru,
 
@@ -286,9 +294,10 @@ export default defineConfig({
         },
 
         footer: {
-          message: "Лицензия CC-BY-SA 4.0",
+          message:
+            "Лицензия CC-BY-SA 4.0. Основано на документации Xray сообщества Project X.",
           copyright:
-            "Авторские права 2020-настоящее время Сообщество Project X"
+            "Авторские права © 2020-настоящее время Сообщество Project X, участники Acore"
         }
       }
     }

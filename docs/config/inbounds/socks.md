@@ -1,6 +1,8 @@
 # Socks
 
-标准 Socks 协议实现，兼容 [Socks 4](http://ftp.icm.edu.pl/packages/socks/socks4/SOCKS4.protocol)、[Socks 4a](https://ftp.icm.edu.pl/packages/socks/socks4/SOCKS4A.protocol) Socks 5, 以及 **HTTP**。
+标准 Socks 协议实现，兼容 [Socks 4](http://ftp.icm.edu.pl/packages/socks/socks4/SOCKS4.protocol)、[Socks 4a](https://ftp.icm.edu.pl/packages/socks/socks4/SOCKS4A.protocol)、Socks 5，以及 **HTTP**。
+
+`protocol` 写 `"socks"` 或 `"mixed"` 均可，两者等价：同一端口上首字节为 4 或 5 的连接按 SOCKS 处理，其他连接按 HTTP 代理处理（行为同 [HTTP 入站](/config/inbounds/http.md)，使用相同的 `accounts` 和 `userLevel`）。
 
 ::: danger
 **Socks 协议没有对传输加密，不适宜经公网中传输**
@@ -16,7 +18,8 @@
   "accounts": [
     {
       "user": "my-username",
-      "pass": "my-password"
+      "pass": "my-password",
+      "userTag": "customer:alice"
     }
   ],
   "udp": false,
@@ -27,15 +30,15 @@
 
 > `auth`: "noauth" | "password"
 
-Socks 协议的认证方式，支持 `"noauth"` 匿名方式和 `"password"` 用户密码方式。
+Socks 协议的认证方式，支持 `"noauth"` 匿名方式和 `"password"` 用户密码方式。其他取值按 `"noauth"` 处理。
 
-当使用 password 时，发往入站的HTTP请求也会要求同样的账号密码。
+当使用 password 时，发往入站的HTTP请求也会要求同样的账号密码；SOCKS4/4a 不支持认证，会被拒绝。
 
 默认值为 `"noauth"`。
 
 > `accounts`: \[ [AccountObject](#accountobject) \]
 
-一个数组，数组中每个元素为一个用户帐号。
+一个数组，数组中每个元素为一个用户帐号。用户名重复时启动报错。
 
 此选项仅当 `auth` 为 `password` 时有效。
 
@@ -43,30 +46,33 @@ Socks 协议的认证方式，支持 `"noauth"` 匿名方式和 `"password"` 用
 
 > `udp`: true | false
 
-是否开启 UDP 协议的支持。
+是否开启 UDP 协议的支持（SOCKS5 UDP ASSOCIATE）。不支持 BIND 命令。
+
+开启认证时，只接受来自已经完成 TCP 认证的客户端 IP 的 UDP 包。
 
 默认值为 `false`。
 
 > `ip`: address
 
-当开启 UDP 时，Xray 需要知道本机的 IP 地址。
+当开启 UDP 时，Acore 需要知道本机的 IP 地址。
 
-“本机的 IP 地址” 含义是客户端发起UDP连接时可以拿着这个 IP 找到服务端，默认是服务器被TCP连接时的本地 IP. 大多数时候应该可以正常工作，但是在经过一些经过 NAT 的系统时可能导致工作异常需要修改这个参数为正确的公网IP.
+“本机的 IP 地址” 含义是客户端发起UDP连接时可以拿着这个 IP 找到服务端，它会写在 UDP ASSOCIATE 的应答里。默认是服务器被TCP连接时的本地 IP。大多数时候应该可以正常工作，但是在经过一些经过 NAT 的系统时可能导致工作异常需要修改这个参数为正确的公网IP.
 
-警告，如果你的机器上存在多个IP地址，将会受到 [入站监听](../inbound.md#inboundobject) 里UDP监听 0.0.0.0 时有关的影响。
+警告，如果你的机器上存在多个IP地址，将会受到 [入站监听](/config/inbound.md#inboundobject) 里UDP监听 0.0.0.0 时有关的影响。
 
 > `userLevel`: number
 
-用户等级，连接会使用这个用户等级对应的 [本地策略](../policy.md#levelpolicyobject)。
+用户等级，连接会使用这个用户等级对应的 [本地策略](/config/policy.md#levelpolicyobject)。
 
-userLevel 的值, 对应 [policy](../policy.md#policyobject) 中 `level` 的值。 如不指定, 默认为 0。
+userLevel 的值, 对应 [policy](/config/policy.md#policyobject) 中 `level` 的值。 如不指定, 默认为 0。
 
 ### AccountObject
 
 ```json
 {
   "user": "my-username",
-  "pass": "my-password"
+  "pass": "my-password",
+  "userTag": "customer:alice"
 }
 ```
 
@@ -77,3 +83,9 @@ userLevel 的值, 对应 [policy](../policy.md#policyobject) 中 `level` 的值�
 > `pass`: string
 
 密码，字符串类型。必填。
+
+> `userTag`: string
+
+该帐号的用户标识，路由规则的 `user` 条件按它匹配（见 [路由](/config/routing.md#ruleobject)）。可选；不填写时为 `<入站tag>:account:<用户名>`。`email` 是它的兼容别名，两者同时写时必须相同。格式限制见 [入站协议列表](/config/inbounds/)。
+
+匿名（`noauth`）连接没有用户标识。

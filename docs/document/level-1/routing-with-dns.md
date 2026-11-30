@@ -23,29 +23,31 @@
 
 这无疑给分流带来困扰，如果你的规则更新的不及时，你可能会出现本应走直连的流量被代理、甚至一些网站会打不开的现象。
 
-未知的域名假如在中国有服务器，希望尽可能直连，但一顿操作后遇到了传说中的 [DNS Leak](https://github.com/XTLS/BBS/issues/3#issuecomment-3505661189) 怎么办？
+未知的域名假如在中国有服务器，希望尽可能直连，但一顿操作后遇到了传说中的 DNS Leak（参见上游社区的讨论：[XTLS/BBS#3](https://github.com/XTLS/BBS/issues/3#issuecomment-3505661189)）怎么办？
 
 那么有没有什么办法能做到 99.99% 安全又精准的分流呢？
 
 答案是：包的。
 
-## 利用 Xray-core DNS 模块实现精准分流
+## 利用 Acore DNS 模块实现精准分流
 
-合理利用 Xray ~~如轮椅般~~强大的内置 DNS 自带的回落、ECS、IP 过滤、打 Tag 等功能，精心调整它们的顺序。如此你便得到了比 geosite cn/!cn 更为精确且实时的 IP 作为分流条件，因为 IP 归属地，特别是 cn 归属地变更频率较低。
+合理利用 Acore ~~如轮椅般~~强大的内置 DNS 自带的回落、ECS、IP 过滤、打 Tag 等功能，精心调整它们的顺序。如此你便得到了比 geosite cn/!cn 更为精确且实时的 IP 作为分流条件，因为 IP 归属地，特别是 cn 归属地变更频率较低。
 
 在继续阅读本文之前，你需要充分阅读并理解“入门技巧：路由 (routing) 功能简析[上篇](./routing-lv1-part1.md)、[下篇](./routing-lv1-part2.md)”。
-与此同时你已经快要把官方配置指南给翻烂了，因此你完全理解了路由和出站中的 domainStrategy、入站中 sniffing 各选项的作用、以及其不同值的组合下产生的行为。
+与此同时你已经快要把 [配置文档](/config/) 给翻烂了，因此你完全理解了路由和出站中的 domainStrategy、入站中 sniffing 各选项的作用、以及其不同值的组合下产生的行为。
 
 一切就绪？请试着理解下面这段内容：
 
-socks、http 入站时，请求的就是域名，到了路由后，路由中非 AsIs 的 domainStrategy 可以利用内置 DNS 解析出 IP 临时用于路由匹配。到了本地 direct 出站时，出站中非 AsIs 的 domainStrategy 可以利用内置 DNS 再次解析出 IP 用于出站。发往 Xray 服务器的请求只有域名，具体访问哪个 IP 取决于服务器的 direct 出站。
+socks、http 入站时，请求的就是域名，到了路由后，路由中非 AsIs 的 domainStrategy 可以利用内置 DNS 解析出 IP 临时用于路由匹配。到了本地 direct 出站时，出站中非 AsIs 的 domainStrategy 可以利用内置 DNS 再次解析出 IP 用于出站。发往代理服务器的请求只有域名，具体访问哪个 IP 取决于服务器的 direct 出站。
 
 透明代理时情况变得更加复杂，入站 sniffing 开启，且 destOverride 有 [http, tls]：
 
 - 若 routeOnly = false 则请求的 IP 将被抹掉，后面的流程跟 socks 入站一样。
-- 若 routeOnly = true 则同时有域名和 IP，到了路由后，可以直接匹配域名和 IP 规则，本地 direct 出站也会用此 IP。发往 Xray 服务器的请求只有 IP，服务器如何处理？再把刚才的流程走一遍。
+- 若 routeOnly = true 则同时有域名和 IP，到了路由后，可以直接匹配域名和 IP 规则，本地 direct 出站也会用此 IP。发往代理服务器的请求只有 IP，服务器如何处理？再把刚才的流程走一遍。
 
-遇到困难？你需要继续反复阅读官方指南并尝试理解。否则你很难利用到下面示例中 DNS 模块的解析结果来正确分流。
+此外，Acore 的路由默认开启 `domainRecover`：目标只有 IP 时，会依次尝试用该客户端的 DNS 应答缓存（`srcip-resolver`）、本连接的嗅探结果（`sniffer`）、全局 DNS 应答缓存（`fallback-resolver`）找回域名，供域名规则匹配；设为 `[]` 可关闭。详见 [路由](/config/routing.md)。
+
+遇到困难？你需要继续反复阅读配置文档并尝试理解。否则你很难利用到下面示例中 DNS 模块的解析结果来正确分流。
 
 ---
 
@@ -147,12 +149,12 @@ socks、http 入站时，请求的就是域名，到了路由后，路由中非 
       {
         // 为 DNS 查询本身进行路由
         "inboundTag": ["dns-direct"],
-        "outboundTag": "direct"
+        "destination": "direct"
       },
       {
         // 为 DNS 查询本身进行路由
         "inboundTag": ["dns-proxy"],
-        "outboundTag": "proxy"
+        "destination": "proxy"
       }
       // 你的个性化分流规则
       // 对于流媒体解锁等你应用 domain 分流，对于境内外分流你始终应用 ip 来分流
@@ -244,12 +246,12 @@ realIp 透明代理环境，你甚至可以在保证完全劫持各种渠道的 
       {
         // 为 DNS 查询本身进行路由
         "inboundTag": ["dns-direct"],
-        "outboundTag": "direct"
+        "destination": "direct"
       },
       {
         // 为 DNS 查询本身进行路由
         "inboundTag": ["dns-proxy"],
-        "outboundTag": "proxy"
+        "destination": "proxy"
       }
       // 你的个性化分流规则
       // 对于流媒体解锁等你应用 domain 分流，对于境内外分流你始终应用 ip 来分流
@@ -259,10 +261,10 @@ realIp 透明代理环境，你甚至可以在保证完全劫持各种渠道的 
 }
 ```
 
-此场景下由于发给 Xray 服务器的请求全部都是域名，因此没有必要利用 DNS 反复试探最优结果，只需要快速识别域是否被污染，尽可能解析出中国的 CDN 友好的 IP 即可。
+此场景下由于发给代理服务器的请求全部都是域名，因此没有必要利用 DNS 反复试探最优结果，只需要快速识别域是否被污染，尽可能解析出中国的 CDN 友好的 IP 即可。
 
 此示例中 DNS 模块解析出的中国 IP 已经是 99% 中国 CDN 友好的，因此你可以在 direct 出站中 `domainStrategy` 设为**非** AsIs 以利用缓存，如果你需要的话；<br>
-如果你追求 100% 的中国 CDN 友好，可设为 AsIs 利用操作系统设置的 DNS 再解析一次，额外耗时约 1 ~ 数百毫秒，建议开启乐观缓存以进一步降低延迟。
+如果你追求 100% 的中国 CDN 友好，可设为 AsIs 利用操作系统设置的 DNS 再解析一次，额外耗时约 1 ~ 数百毫秒，建议开启乐观缓存（DNS 的 `optimisticCache`）以进一步降低延迟。
 
 ## 写在后面
 
@@ -281,4 +283,4 @@ Tor 可以吗？它不太适合日常使用，IP 太脏且出口频繁跳跃许�
 
 因此除非你使用的客户端能按 App 分流（这仅能在手机、电脑上实现）其它任何爬墙方式都会导致你的海外 IP 泄露。
 
-总之我想说的是对于常规爬墙方式，海外 IP 泄露几乎无法避免，如果你需要高级隐私保护，请使用 Tor 等工具。Xray-core 作为抗审查工具侧重于抗阻断帮你穿越防火墙，而在隐私保护的方面能力十分有限。
+总之我想说的是对于常规爬墙方式，海外 IP 泄露几乎无法避免，如果你需要高级隐私保护，请使用 Tor 等工具。Acore 作为抗审查工具侧重于抗阻断帮你穿越防火墙，而在隐私保护的方面能力十分有限。

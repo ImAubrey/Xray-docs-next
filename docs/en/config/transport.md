@@ -1,6 +1,6 @@
 # Transport (uTLS, REALITY)
 
-Transport is the method used by the current Xray node to establish connections with other nodes.
+Transport is the way the current Acore node connects with other nodes.
 
 Transport specifies a stable method for data transmission. Generally, both ends of a network connection need to have symmetrical transport methods. For example, if one end uses WebSocket, the other end must also use WebSocket; otherwise, the connection cannot be established.
 
@@ -12,6 +12,7 @@ Transport specifies a stable method for data transmission. Generally, both ends 
 {
   "network": "raw",
   "security": "none",
+  "axpath": false,
   "tlsSettings": {},
   "realitySettings": {},
   "rawSettings": {},
@@ -21,33 +22,46 @@ Transport specifies a stable method for data transmission. Generally, both ends 
   "grpcSettings": {},
   "wsSettings": {},
   "httpupgradeSettings": {},
+  "hysteriaSettings": {},
   "sockopt": {
     "mark": 0,
-    "tcpMaxSeg": 1440,
     "tcpFastOpen": false,
     "tproxy": "off",
     "domainStrategy": "AsIs",
-    "happyEyeballs": {},
     "dialerProxy": "",
     "acceptProxyProtocol": false,
     "tcpKeepAliveInterval": 0,
-    "tcpKeepAliveIdle": 300,
-    "tcpUserTimeout": 10000,
-    "tcpCongestion": "bbr",
-    "interface": "wg0",
+    "tcpKeepAliveIdle": 0,
+    "tcpUserTimeout": 0,
+    "tcpCongestion": "",
+    "interface": "",
     "v6only": false,
-    "tcpWindowClamp": 600,
+    "tcpWindowClamp": 0,
+    "tcpMaxSeg": 0,
     "tcpMptcp": false
   }
 }
 ```
 
-> `network`: "raw" | "axpath" | "xhttp" | "kcp" | "grpc" | "ws" | "httpupgrade" | "hysteria"
+> `network`: "raw" | "xhttp" | "kcp" | "grpc" | "ws" | "httpupgrade" | "hysteria" | "axpath"
 
-The type of transport method used for the connection data stream. The default value is `"raw"`.
+The type of transport used for the connection data stream. The default value is `"raw"`. Values are case-insensitive, and the following aliases are equivalent:
 
-::: tip
-After version v24.9.30, to better reflect actual behavior, the TCP transport method has been renamed to RAW. For compatibility, `"network": "raw"` and `"network": "tcp"`, as well as `rawSettings` and `tcpSettings`, are aliases for each other.
+| Value | Aliases |
+| --- | --- |
+| `raw` | `tcp` |
+| `xhttp` | `splithttp` |
+| `kcp` | `mkcp` |
+| `ws` | `websocket` |
+| `hysteria` | `hysteria2`, `hy2` |
+| `axpath` | `ax-path`, `ax_path` |
+
+`"network": "axpath"` is the legacy way of enabling AXPath and is still accepted; new configurations should use `"axpath": true` below and choose the carrier transport of the subflows with `network`.
+
+When `grpc`, `ws` or `httpupgrade` is used, a deprecation notice is printed in the startup log recommending XHTTP instead; these transports still work normally.
+
+::: warning Removed transports
+The `h2`, `h3`, `http` (HTTP/2 transport) and `quic` transports have been removed; writing them in `network` makes the configuration fail. Use [XHTTP](./transports/xhttp.md) (stream-one, H2/H3) instead. Transports added in newer upstream versions, such as `masque` and `xdrive`, do not exist in Acore and fail with `unknown transport protocol`.
 :::
 
 > `security`: "none" | "tls" | "reality"
@@ -56,7 +70,13 @@ Whether to enable transport layer encryption. Supported options are:
 
 - `"none"`: Indicates no encryption (default value).
 - `"tls"`: Indicates using [TLS](https://en.wikipedia.org/wiki/Transport_Layer_Security).
-- `"reality"`: Indicates using REALITY.
+- `"reality"`: Indicates using REALITY. Only available with RAW, XHTTP and gRPC (and the legacy `"network": "axpath"`); using it with any other transport is an error.
+
+The old `"security": "xtls"` has been removed and makes the configuration fail; use the `xtls-rprx-vision` flow over TLS or REALITY instead (see [XTLS](./features/xtls.md)).
+
+> `axpath`: true | false
+
+Acore-specific. When `true`, the [AXPath](./transports/axpath.md) multipath layer is enabled on top of the selected transport: each subflow is first established according to `network` and `security`, then performs the AXPath handshake. The carrier transport can only be `raw`, `ws` or `httpupgrade`; any other transport is an error. The default value is `false`. Both ends must be Acore. This field is available since v2026.11.21-mux.1.
 
 > `tlsSettings`: [TLSObject](#tlsobject)
 
@@ -64,23 +84,23 @@ TLS configuration. TLS is provided by Golang. Usually, the TLS negotiation resul
 
 > `realitySettings`: [RealityObject](#realityobject)
 
-Reality configuration. Reality is an original black technology from Xray. Reality offers higher security than TLS, and its configuration method is consistent with TLS.
+REALITY configuration. REALITY was proposed by the upstream XTLS project; it is more secure than TLS and is configured in a similar way.
 
 ::: tip
-Reality is currently the most secure transport encryption scheme, and the traffic type appears consistent with normal web browsing from the outside. Enabling Reality and configuring an appropriate XTLS Vision flow control mode can achieve several times or even more than ten times performance improvement.
+From the outside, REALITY traffic looks consistent with normal web browsing. Enabling REALITY and configuring an appropriate XTLS Vision flow control mode can achieve several times or even more than ten times performance improvement.
 :::
 
 > `rawSettings`: [RawObject](./transports/raw.md)
 
-RAW configuration for the current connection. Only valid when this connection uses RAW.
+RAW configuration for the current connection. Only valid when this connection uses RAW. `tcpSettings` is an alias of it.
 
 > `axpathSettings`: [AXPathObject](./transports/axpath.md)
 
-AXPath configuration for the current connection. Only valid when this connection uses AXPath.
+AXPath configuration for the current connection. Only valid when this connection enables AXPath (`"axpath": true`, or the legacy `"network": "axpath"`); writing `axpathSettings` alone does not enable AXPath.
 
-> `xhttpSettings`: [XHTTP: Beyond REALITY](https://github.com/XTLS/Xray-core/discussions/4113)
+> `xhttpSettings`: [XHTTP](./transports/xhttp.md)
 
-XHTTP configuration for the current connection. Only valid when this connection uses XHTTP.
+XHTTP configuration for the current connection. Only valid when this connection uses XHTTP. `splithttpSettings` is an alias of it. For the design background, see the upstream discussion [XHTTP: Beyond REALITY](https://github.com/XTLS/Xray-core/discussions/4113).
 
 > `kcpSettings`: [KcpObject](./transports/mkcp.md)
 
@@ -102,15 +122,25 @@ HTTPUpgrade configuration for the current connection. Only valid when this conne
 
 Hysteria configuration for the current connection. Only valid when this connection uses Hysteria.
 
+> `address`: address
+
+> `port`: number
+
+Only used inside XHTTP's `downloadSettings`, where they specify the server address and port of the downlink connection; they have no effect anywhere else.
+
 > `sockopt`: [SockoptObject](#sockoptobject)
 
-Specific configurations related to transparent proxying.
+Low-level socket options of the connection, plus related settings such as transparent proxying and chained forwarding (`dialerProxy`).
+
+::: tip Upstream fields that Acore does not have
+Acore does not have upstream Xray-core fields such as `streamSettings.finalmask` and `sockopt.happyEyeballs` (the Hysteria transport does not read `finalmask` either). The loader silently ignores them as unknown fields: no error, but no effect. Hysteria obfuscation and QUIC parameters go in [hysteriaSettings](./transports/hysteria.md); for concurrent dialing on outbounds, see `tcpConcurrent` in [OutboundObject](./outbound.md#outboundobject). For configurations generated by v2rayN / v2rayNG, see [Migrating from Xray-core](/en/about/migrate.md).
+:::
 
 ### TLSObject
 
 ```json
 {
-  "serverName": "xray.com",
+  "serverName": "example.com",
   "verifyPeerCertInNames": [],
   "rejectUnknownSni": false,
   "allowInsecure": false,
@@ -123,6 +153,8 @@ Specific configurations related to transparent proxying.
   "enableSessionResumption": false,
   "fingerprint": "",
   "pinnedPeerCertSha256": "",
+  "pinnedPeerCertificateChainSha256": [],
+  "pinnedPeerCertificatePublicKeySha256": [],
   "curvePreferences": [""],
   "masterKeyLog": "",
   "echServerKeys": "",
@@ -138,17 +170,23 @@ Server name. The server certificate's SAN must contain this value. It can be a d
 
 When left empty, the value in `address` (if it is a domain name) is automatically used.
 
-Special value `"FromMitM"`: This causes it to use the SNI contained in the TLS decrypted from the dokodemo-door inbound.
+Special value `"FromMitM"` (case-insensitive): this causes it to use the SNI contained in the TLS decrypted by the dokodemo-door inbound.
 
 ::: tip
-As mentioned above, since this value is used to verify whether the server certificate is valid, if you modify it to be inconsistent with the server certificate domain for special purposes, you need to enable `allowInsecure`; otherwise, certificate authentication will fail. For security reasons, we do not recommend using this method for a long time. If you want to securely spoof SNI, please consider using REALITY.
+As mentioned above, since this value is used to verify whether the server certificate is valid, if you change it to something that does not match the server certificate's domain for special purposes, you need to specify how to verify with `verifyPeerCertInNames` or `pinnedPeerCertSha256`; otherwise, certificate verification will fail. If you want to spoof SNI securely, consider using REALITY.
 :::
 
 > `verifyPeerCertInNames`: \[ string \]
 
-Client-only. List of SNIs used to verify certificates (only one SAN in the certificate needs to be in this list). This will override `serverName` used for verification, used for special purposes like domain fronting. It is safer than modifying `serverName` and enabling `allowInsecure` because it still performs certificate signature verification.
+Client-only. List of names used to verify the certificate (the certificate only needs to verify against any one of them). It replaces `serverName` for certificate verification and is used for special purposes like domain fronting. It is safer than modifying `serverName` and enabling `allowInsecure` because it still performs certificate signature verification against trusted CAs.
 
-Special value `"FromMitM"`: This causes it to additionally include the SNI contained in the TLS decrypted from the dokodemo-door inbound.
+Special value `"FromMitM"`: this causes it to additionally include the SNI contained in the TLS decrypted by the dokodemo-door inbound, together with its parent domains.
+
+> `verifyPeerCertByName`: string
+
+A comma-separated form of `verifyPeerCertInNames` (the form used by upstream Xray-core 26 configurations and by the `vcn` parameter of v2rayNG share links); its names are appended to `verifyPeerCertInNames`.
+
+The old field `serverNameToVerify` has been removed and is rejected; use `verifyPeerCertInNames` instead.
 
 > `rejectUnknownSni`: bool
 
@@ -158,19 +196,19 @@ When set to `true`, the server refuses the TLS handshake if the received SNI doe
 
 An array of strings specifying the ALPN values during TLS handshake. Default value is `["h2", "http/1.1"]`.
 
-Special value: `["FromMitM"]` (when this is the only element) will cause the outbound TLS to use the ALPN used by the TLS connection decrypted from the dokodemo-door inbound.
+Special value: `["FromMitM"]` (when this is the only element) makes the outbound TLS use the ALPN of the TLS connection decrypted by the dokodemo-door inbound. `FromMitM` together with other elements is an error.
 
 > `minVersion`: string
 
-`minVersion` is the minimum acceptable TLS version.
+`minVersion` is the minimum acceptable TLS version: `"1.0"`, `"1.1"`, `"1.2"` or `"1.3"`.
 
 > `maxVersion`: string
 
-`maxVersion` is the maximum acceptable TLS version.
+`maxVersion` is the maximum acceptable TLS version; same values as above.
 
 > `cipherSuites`: string
 
-`CipherSuites` is used to configure the list of supported cipher suites, separated by `:`.
+`cipherSuites` configures the list of supported cipher suites, separated by `:`. Unrecognized names are ignored.
 
 You can find Golang cipher suite names and descriptions [here](https://golang.org/src/crypto/tls/cipher_suites.go#L500) or [here](https://golang.org/src/crypto/tls/cipher_suites.go#L44).
 
@@ -182,17 +220,17 @@ The above two configuration items are optional and usually do not affect securit
 
 Whether to allow insecure connections (client-only). Default value is `false`.
 
-When set to `true`, Xray will not check the validity of the TLS certificate provided by the remote host.
+When set to `true`, Acore will not check the validity of the TLS certificate provided by the remote host.
 
 ::: danger
-For security reasons, this option should not be set to `true` in actual scenarios, otherwise, you may suffer from Man-in-the-Middle attacks.
+For security reasons, this option should not be set to `true` in actual scenarios, otherwise, you may suffer from Man-in-the-Middle attacks. For self-signed certificates, use `pinnedPeerCertSha256` instead.
 :::
 
 > `disableSystemRoot`: true | false
 
 Whether to disable the operating system's built-in CA certificates. Default value is `false`.
 
-When set to `true`, Xray will only use certificates specified in `certificates` for TLS handshake. When set to `false`, Xray will only use the OS's built-in CA certificates for TLS handshake.
+When set to `true`, Acore only trusts the certificates specified in `certificates` as CAs. When set to `false`, the OS's built-in CA certificates are used; on systems other than Windows, the certificates in `certificates` are also added to the trust list.
 
 > `enableSessionResumption`: true | false
 
@@ -204,7 +242,7 @@ Note: This is not TLS 0-RTT. gotls does not support this feature yet. It will no
 
 > `fingerprint` : string
 
-This parameter is used to configure the fingerprint of the specified `TLS Client Hello`. Default is `chrome`. To revert to native go TLS, set to `unsafe`. When enabled, Xray will **simulate** `TLS` fingerprints via the uTLS library or generate them randomly. Supports three configuration methods:
+This parameter configures the fingerprint of the `TLS Client Hello`. The default (empty) is `chrome`; to revert to native Go TLS, set it to `unsafe`. Values are case-insensitive, and an unrecognized value makes the configuration fail. When enabled, Acore **simulates** `TLS` fingerprints via the uTLS library or generates them randomly. Three ways of configuration are supported:
 
 1. Latest versions of common browsers, including:
    - `"chrome"`
@@ -216,14 +254,15 @@ This parameter is used to configure the fingerprint of the specified `TLS Client
    - `"360"`
    - `"qq"`
 
-2. Automatically generate a fingerprint when Xray starts:
+2. Automatically generate a fingerprint when Acore starts:
    - `"random"`: Randomly select one from newer browser versions.
    - `"randomized"`: Completely randomly generate a unique fingerprint (100% supports TLS 1.3 using X25519).
+   - `"randomizednoalpn"`: Same as `randomized`, but without ALPN.
 
 3. Use uTLS native fingerprint variable names, e.g., `"HelloRandomizedNoALPN"`, `"HelloChrome_106_Shuffle"`. See the [uTLS library](https://github.com/refraction-networking/utls/blob/master/u_common.go#L434) for the full list.
 
 ::: tip
-This feature only **simulates** the `TLS Client Hello` fingerprint. Behavior and other fingerprints are the same as Golang. If you wish to simulate browser `TLS` fingerprints and behavior more completely, you can use [Browser Dialer](./transports/websocket.md#browser-dialer).
+This feature only **simulates** the `TLS Client Hello` fingerprint. Behavior and other fingerprints are the same as Golang. If you wish to simulate browser `TLS` fingerprints and behavior more completely, you can use [Browser Dialer](./features/browser_dialer.md).
 :::
 
 ::: tip
@@ -234,26 +273,32 @@ Parameters passed include:
 
 > `pinnedPeerCertSha256`: string
 
-Used to specify the remote server's certificate SHA256 hash. Uses hex and is case-insensitive. Example: `e8e2d387fdbffeb38e9c9065cf30a97ee23c0e3d32ee6f78ffae40966befccc9`. This encoding is the same as the SHA-256 certificate fingerprint in Chrome certificate viewer and the Certificate Fingerprints SHA-256 format on crt.sh. It can also be calculated using `xray tls leafCertHash --cert <cert.pem>`. You can use `~` to connect more hash values; verification passes if any one matches.
+Client-only. The SHA-256 hash of the remote server's certificate, in hex and case-insensitive; colons are also allowed (`AB:CD:...`). Example: `e8e2d387fdbffeb38e9c9065cf30a97ee23c0e3d32ee6f78ffae40966befccc9`. This encoding is the same as the SHA-256 certificate fingerprint in the Chrome certificate viewer, the Certificate Fingerprints SHA-256 on crt.sh, and the output of `openssl x509 -noout -fingerprint -sha256 -in cert.pem`. Separate multiple hashes with commas `,`; verification passes if any one matches.
 
-This verification is called only after normal certificate verification succeeds. There are two cases:
+When set, the certificate chain must contain a pinned certificate. This check **replaces** normal CA verification and runs regardless of whether `allowInsecure` is enabled:
 
-- 1. When the core finds a matching hash value for the leaf certificate, verification passes directly.
-- 2. When the core finds a matching value for a CA certificate (root or intermediate), it verifies if the signature on the leaf certificate comes from that CA authorization.
+- When the match is the leaf certificate, verification passes directly (suitable for self-signed certificates, with no need to enable `allowInsecure`).
+- When the match is a CA certificate (root or intermediate), the leaf certificate is verified with that CA, using the names in `verifyPeerCertInNames` (or `serverName` when it is not set; an error if both are empty).
 
-Normal certificate verification is performed before this verification. Therefore, for self-signed certificates, consider enabling `allowInsecure` and configuring the hash here. For self-signed CAs, you can pin the CA here and set `verifyPeerCertInNames` (the CA certificate used in its verification flow will be replaced by the CA certificate found here).
+> `pinnedPeerCertificateChainSha256`: \[ string \]
+
+Client-only. A list of hashes (base64) of the entire certificate chain; verification passes if the hash of the chain sent by the peer matches any of them. It can be computed with `acore tls certChainHash --cert <fullchain.pem>`.
+
+> `pinnedPeerCertificatePublicKeySha256`: \[ string \]
+
+Client-only. A list of SHA-256 hashes (base64) of certificate public keys (SubjectPublicKeyInfo); verification passes if the public key of any certificate in the verified chain matches. Requires normal certificate chain verification and cannot be used together with `allowInsecure`.
 
 > `certificates`: \[ [CertificateObject](#certificateobject) \]
 
 List of certificates, where each item represents a certificate (fullchain is recommended).
 
 ::: tip
-If you want to get an A/A+ rating on ssllibs or myssl, please refer to [this discussion](https://github.com/XTLS/Xray-core/discussions/56#discussioncomment-215600).
+If you want to get an A/A+ rating on ssllibs or myssl, please refer to [this discussion](https://github.com/XTLS/Xray-core/discussions/56#discussioncomment-215600) (upstream).
 :::
 
 > `curvePreferences`: \[ string \]
 
-An array of strings specifying the curves supported when performing ECDHE in TLS handshake. Supported curves are as follows (case-insensitive):
+An array of strings specifying the curves supported when performing ECDHE in the TLS handshake. Supported curves are as follows (case-insensitive); unrecognized names are ignored with a warning.
 
 ```
 CurveP256
@@ -263,17 +308,17 @@ X25519
 X25519MLKEM768
 ```
 
-The default value as of go1.25 includes the above five curves. Adjusting the order does not make the client or server prefer a particular curve; the actual curve will be negotiated by the key exchange mechanism itself.
+When empty, the Go standard library's default curve list is used. Adjusting the order does not make the client or server prefer a particular curve; the actual curve will be negotiated by the key exchange mechanism itself.
 
 > `masterKeyLog` : string
 
-(Pre)-Master-Secret log file path, can be used by software like Wireshark to decrypt TLS connections sent by Xray.
+(Pre)-Master-Secret log file path, which can be used by software like Wireshark to decrypt TLS connections sent by Acore. `"none"` is the same as not setting it.
 
 > `echServerKeys` : string
 
 Server-only parameter. Used to enable Encrypted Client Hello on the server.
 
-Use `xray tls ech --serverName example.com` to generate usable ECH Server Key and corresponding Config. `example.com` is the SNI exposed externally when SNI is encrypted; you can fill in whatever you want. The Server Key contains ECHConfig. If you accidentally lose the Config used by the client, use `xray tls ech -i "your server key"` to retrieve it. You can publish it in the HTTPS record of DNS, refer to the format [here](https://dns.google/query?name=encryptedsni.com&rr_type=HTTPS) or RFC 9460.
+Use `acore tls ech --serverName example.com` to generate a usable ECH Server Key and the corresponding Config (without `--serverName`, `cloudflare-ech.com` is used). `example.com` is the SNI exposed externally while the real SNI is encrypted; you can fill in whatever you want. The Server Key contains the ECHConfig. If you accidentally lose the Config used by the client, use `acore tls ech -i "your server key"` to retrieve it. You can publish it in the HTTPS record of DNS; refer to the format [here](https://dns.google/query?name=encryptedsni.com&rr_type=HTTPS) or RFC 9460.
 
 Note that after configuring ECH, the server still accepts normal non-ECH connections.
 
@@ -283,15 +328,15 @@ Client-only parameter. Configures ECHConfig. If not empty, it means the client e
 
 The first is a fixed ECHConfig string, e.g., `"AF7+DQBaAAAgACA51i3Ssu4wUMV4FNCc8iRX5J+YC4Bhigz9sacl2lCfSQAkAAEAAQABAAIAAQADAAIAAQACAAIAAgADAAMAAQADAAIAAwADAAtleGFtcGxlLmNvbQAA"`
 
-The second is querying from a DNS server. For example, when using a CDN, you can dynamically obtain the configured ECHConfig via HTTPS records. If a valid ECH Config is obtained, Xray will respect the TTL issued by the server. The query target will be the configured SNI, or the configured server domain name (if SNI is empty and the target is a domain name).
+The second is querying from a DNS server. For example, when using a CDN, you can dynamically obtain the configured ECHConfig via HTTPS records. If a valid ECH Config is obtained, Acore will respect the TTL issued by the server. The query target will be the configured SNI, or the configured server domain name (if SNI is empty and the target is a domain name).
 
 The basic format is `"udp://1.1.1.1"`, indicating querying from UDP DNS 1.1.1.1. You can also use formats like `"https://1.1.1.1/dns-query"` (or `h2c://`), indicating querying via DOH (h2c) (replace with locally available servers for actual use). All three support modifying port numbers, e.g., `udp://1.1.1.1:53`. If omitted, defaults to 53/443 based on protocol.
 
-Specifically, you can use a designated domain for querying ECHConfig, in the format `"example.com+https://1.1.1.1/dns-query"`. In this way, Xray will force the use of the ECHConfig in the DNS record of `example.com` for connection. This is useful if you want to get ECHConfig from DNS but don't want to expose yourself querying the HTTPS record of this domain or publishing HTTPS records under this domain.
+Specifically, you can use a designated domain for querying ECHConfig, in the format `"example.com+https://1.1.1.1/dns-query"`. In this way, Acore will force the use of the ECHConfig in the DNS record of `example.com` for connection. This is useful if you want to get ECHConfig from DNS but don't want to expose yourself querying the HTTPS record of this domain or publishing HTTPS records under this domain.
 
 > `echForceQuery` : string
 
-Controls the strategy when using DNS to query ECH Config. Options: `none` (default), `half`, `full`.
+Controls the strategy when using DNS to query ECH Config. Options: `none` (default), `half`, `full`; any other value makes the configuration fail.
 
 `none`: Query once. If a valid ECH Config is not obtained, it will query again after five minutes. If the query fails, **ECH will not be used**.
 
@@ -310,6 +355,7 @@ Adjusts the underlying socket options of the connection used when querying ECH r
 ```json
 {
   "show": false,
+  "masterKeyLog": "",
   "target": "example.com:443",
   "xver": 0,
   "serverNames": ["example.com", "www.example.com"],
@@ -339,66 +385,76 @@ Adjusts the underlying socket options of the connection used when querying ECH r
 ```
 
 ::: tip
-For more information, please refer to the [REALITY Project](https://github.com/XTLS/REALITY).
+For more information, please refer to the upstream [REALITY project](https://github.com/XTLS/REALITY). Acore's REALITY is wire-compatible with upstream Xray-core.
 :::
 
 ::: tip
-Reality only modifies TLS. Client implementation only requires slight modification of fully random session IDs and custom certificate verification, theoretically fully compatible with most TLS combinations.
+REALITY only modifies TLS. Client implementation only requires slight modification of fully random session IDs and custom certificate verification, theoretically fully compatible with most TLS combinations.
 
-However, this does not apply to QUIC, because the session ID field that Reality needs to modify is entirely random in almost all TCP TLS implementations for compatibility purposes, but in QUIC TLS, this field has 0 length, leaving no room for modification.
+However, this does not apply to QUIC, because the session ID field that REALITY needs to modify is entirely random in almost all TCP TLS implementations for compatibility purposes, but in QUIC TLS, this field has 0 length, leaving no room for modification.
 :::
 
 > `show` : true | false
 
 When set to `true`, debug information is output.
 
+> `masterKeyLog` : string
+
+(Pre)-Master-Secret log file path, same as `masterKeyLog` in [TLSObject](#tlsobject).
+
 ::: tip
 The following are **Inbound** (**Server-side**) configurations.
 :::
 
-> `target` : string
+> `target` : string | number
 
 Required. Format same as VLESS `fallbacks` [dest](./features/fallback.md#fallbackobject).
 
-Formerly named `dest`, both fields are aliases in the current version.
+`dest` is its old name; the two fields are aliases of each other.
 
-If `target` supports the post-quantum key exchange algorithm X25519MLKEM768, the Reality client will also automatically use this post-quantum algorithm for key negotiation. You can check support using `xray tls ping cloudflare.com` (change URL to dest, can include port).
+If `target` supports the post-quantum key exchange algorithm X25519MLKEM768, the REALITY client will also automatically use this post-quantum algorithm for key negotiation. You can check support using `acore tls ping cloudflare.com` (replace the address with your target; a port can be included).
 
 The core distinguishes whether the current configuration is client or server based on the existence of this field. Do not fill it in on the client side, otherwise, it will cause identification errors.
 
 ::: warning
-To ensure effective camouflage, Xray will **directly forward** traffic that fails authentication (non-legitimate Reality requests) to `target`.
+To ensure effective camouflage, Acore will **directly forward** traffic that fails authentication (non-legitimate REALITY requests) to `target`.
 If the IP address of the `target` website is special (e.g., websites using CloudFlare CDN), it is equivalent to your server acting as a port forwarder for CloudFlare, which may cause traffic theft after being scanned.
 
 To prevent this, consider methods like fronting with Nginx to filter out SNIs that do not meet requirements.
 Alternatively, consider configuring `limitFallbackUpload` and `limitFallbackDownload` to limit rates.
+
+Acore additionally provides two process-wide environment variables that limit the concurrency and rate of fallback connections to the same target (default 0 means unlimited): `ACORE_REALITY_DEST_DIAL_MAX_CONCURRENCY` and `ACORE_REALITY_DEST_DIAL_MAX_QPS`. See [Environment Variables](./features/env.md).
 :::
+
+> `type` : string
+
+Optional. The network type of the target. When empty it is inferred automatically: `unix` if it starts with `/` or `@`, otherwise `tcp`. Usually there is no need to set it.
 
 > `xver` : number
 
-Optional. Format same as VLESS `fallbacks` [xver](./features/fallback.md#fallbackobject).
+Optional. Format same as VLESS `fallbacks` [xver](./features/fallback.md#fallbackobject); can only be 0, 1 or 2.
 
 > `serverNames` : \[string\]
 
-Required. List of `serverNames` available to clients. `*` wildcard is not supported.
+Required. List of `serverName` values available to clients. The `*` wildcard is not supported.
 
 Generally consistent with `target`. Actual valid values are any SNI accepted by the server (depending on the configuration of `target` itself), usually referring to the [SAN](https://en.wikipedia.org/wiki/Subject_Alternative_Name) of the returned certificate.
 
 Can contain empty value `""` representing acceptance of connections without SNI. Using this feature does not require `target` to have an IP certificate, just ensure it does not refuse connections upon receiving a Client Hello without SNI. When using this feature, the client `serverName` cannot be empty; it needs to be filled with any valid IP address as a placeholder.
 
-You can use `xray tls ping` to observe the server's response behavior to requests without SNI.
+You can use `acore tls ping` to observe the server's response behavior to requests without SNI.
 
 > `privateKey` : string
 
-Required. Execute `./xray x25519` to generate.
+Required. Generate it by running `acore x25519` (the `PrivateKey` in the output).
 
 > `minClientVer` : string
 
-Optional. Minimum Xray client version, format `x.y.z`.
+Optional. The minimum allowed client core version, format `x.y.z`. REALITY clients report the core's compatibility version in the handshake: Acore clients report `25.12.8` (the base version Acore is derived from), while upstream Xray-core clients report their own version.
 
 > `maxClientVer` : string
 
-Optional. Maximum Xray client version, format `x.y.z`.
+Optional. The maximum allowed client core version, format `x.y.z`.
 
 > `maxTimeDiff` : number
 
@@ -406,7 +462,7 @@ Optional. Maximum allowed time difference in milliseconds.
 
 > `shortIds` : \[string\]
 
-Required. List of `shortIds` available to clients, used to distinguish different clients.
+Required. List of `shortId` values available to clients, used to distinguish different clients.
 
 Format requirements see `shortId`.
 
@@ -414,11 +470,11 @@ If empty value is included, client `shortId` can be empty.
 
 > `mldsa65Seed` : string
 
-Server-only. Private key used to add extra post-quantum signatures to the certificate sent to the Reality client, using ML-DSA-65 (if a quantum computer capable of breaking x25519 exists, password leakage could allow MITM; this feature prevents such future attacks).
+Server-only. Private key used to add an extra post-quantum signature to the certificate sent to REALITY clients, using ML-DSA-65 (if a quantum computer capable of breaking x25519 exists, a leaked password could allow MITM; this feature prevents such future attacks). Must not be the same as `privateKey`.
 
-Use `xray mldsa65` to generate public-private key pairs. Configuring the private key on the server only adds it to certificate extensions, not affecting older clients or clients with this feature disabled.
+Use `acore mldsa65` to generate the key pair (put the `Seed` from the output here and the `Verify` into the client's `mldsa65Verify`). Configuring the private key on the server only adds the signature to a certificate extension, without affecting clients that do not enable this feature.
 
-Note: After configuring this feature, the length of the certificate returned by `target` **must** be greater than 3500, because post-quantum signatures cause the temporary certificate returned by Reality to become larger. To prevent creating a fingerprint, the certificate returned by `target` must also be large. You can check using `xray tls ping example.com`. Also, for perfect post-quantum security, `target` also needs to support post-quantum key exchange X25519MLKEM768; support can also be checked via the previous command.
+Note: After configuring this feature, the length of the certificate returned by `target` **must** be greater than 3500, because post-quantum signatures cause the temporary certificate returned by REALITY to become larger. To prevent creating a fingerprint, the certificate returned by `target` must also be large. You can check using `acore tls ping example.com`. Also, for perfect post-quantum security, `target` also needs to support post-quantum key exchange X25519MLKEM768; support can also be checked via the previous command.
 
 > `limitFallbackUpload`/`limitFallbackDownload`
 
@@ -461,11 +517,11 @@ The following are **Outbound** (**Client-side**) configurations.
 
 One of the server `serverNames`.
 
-Specifically, the client can set this to any IP address, and Xray will send a Client Hello without SNI extension. To use this feature, ensure server `serverNames` contains empty value `""`.
+Specifically, the client can set this to any IP address, and Acore will send a Client Hello without the SNI extension. To use this feature, ensure server `serverNames` contains empty value `""`.
 
 > `fingerprint` : string
 
-Required. Same as [TLSObject](#tlsobject). Note: Using `unsafe` to disable uTLS is not supported here, because the REALITY protocol implementation uses this library to manipulate underlying TLS parameters.
+Same as [TLSObject](#tlsobject); `chrome` when empty. Note: Using `unsafe` (or `HelloGolang`) to disable uTLS is not supported here, because the REALITY protocol implementation uses this library to manipulate underlying TLS parameters.
 
 > `shortId` : string
 
@@ -479,15 +535,15 @@ E.g., `aa1234` will be auto-padded to `aa12340000000000`, but `aaa1234` will cau
 
 > `password` : string
 
-Required. Public key corresponding to the server private key. Generated using `./xray x25519 -i "server private key"`. Formerly `publicKey`, renamed to prevent misunderstanding (this is indeed an x25519 public key in status, but in Reality design, it is held by the client and cannot be public).
+Required. The public key corresponding to the server private key. Generate it with `acore x25519 -i "server private key"` (the `Password` in the output). Its old name is `publicKey`, and the two fields are aliases of each other; it was renamed to prevent misunderstanding (it is indeed an x25519 public key, but in the REALITY design it is held by the client and must not be made public).
 
-> `mldsa65Verify`
+> `mldsa65Verify` : string
 
-Optional. Public key used for mldsa65 signature verification. When non-empty, use this public key to check the certificate returned by the server. See description of `"mldsa65Seed"` for details.
+Optional. The public key used for ML-DSA-65 signature verification (the `Verify` in the `acore mldsa65` output). When non-empty, this public key is used to check the certificate returned by the server. See the description of `"mldsa65Seed"` for details.
 
 > `spiderX` : string
 
-Initial path and parameters for the spider. It is recommended that each client be different.
+Initial path and parameters for the spider. It is recommended that each client be different. Defaults to `/` and must start with `/`.
 
 #### CertificateObject
 
@@ -550,7 +606,7 @@ Initial path and parameters for the spider. It is recommended that each client b
 }
 ```
 
-Server certificate, hot reloaded every 3600 seconds (i.e., one hour).
+Server certificate, hot reloaded every 3600 seconds (i.e., one hour). Hot reloading only happens when both the certificate and the private key are provided as files (`certificateFile` and `keyFile`); content written directly in `certificate` / `key` is loaded only once.
 
 > `ocspStapling`: number
 
@@ -562,7 +618,7 @@ Load only once, default `false`. When set to `true`, certificate hot reloading a
 
 > `usage`: "encipherment" | "verify" | "issue"
 
-Certificate usage, default value is `"encipherment"`.
+Certificate usage, default value is `"encipherment"` (unrecognized values are also treated as `"encipherment"`).
 
 - `"encipherment"`: Certificate is used for TLS authentication and encryption.
 - `"verify"`: Certificate is used to verify remote TLS certificates. When using this item, the current certificate must be a CA certificate.
@@ -573,11 +629,11 @@ On Windows platforms, self-signed CA certificates can be installed into the syst
 :::
 
 ::: tip TIP 2
-When there is a new client request, assuming the specified `serverName` is `"xray.com"`, Xray will first look for a valid certificate for `"xray.com"` in the certificate list. If not found, it will use any certificate with `usage` `"issue"` to issue a certificate valid for `"xray.com"` with a validity period of one hour. The new certificate is added to the certificate list for future use.
+When there is a new client request, assuming the specified `serverName` is `"example.com"`, Acore will first look for a valid certificate for `"example.com"` in the certificate list. If not found, it will use any certificate with `usage` `"issue"` to issue a certificate valid for `"example.com"` with a validity period of one hour. The new certificate is added to the certificate list for future use.
 :::
 
 ::: tip TIP 3
-When both `certificateFile` and `certificate` are specified, Xray prefers `certificateFile`. Same for `keyFile` and `key`.
+When both `certificateFile` and `certificate` are specified, Acore prefers `certificateFile`. Same for `keyFile` and `key`.
 :::
 
 ::: tip TIP 4
@@ -585,7 +641,7 @@ When `usage` is `"verify"`, `keyFile` and `key` can both be empty.
 :::
 
 ::: tip TIP 5
-Use `xray tls cert` to generate self-signed CA certificates.
+Use `acore tls cert` to generate a self-signed certificate; add `--ca` to generate a CA certificate.
 :::
 
 ::: tip TIP 6
@@ -602,7 +658,7 @@ Root certificates should not be embedded in the certificate chain. This option i
 
 > `certificateFile`: string
 
-Certificate file path. If generated using OpenSSL, extension is .crt.
+Certificate file path. If generated using OpenSSL, extension is .crt. A relative path is resolved against the certificate directory (environment variable `ACORE_LOCATION_CERT`, defaulting to the directory of the `acore` executable); see [Environment Variables](./features/env.md).
 
 > `certificate`: \[ string \]
 
@@ -610,7 +666,7 @@ An array of strings representing certificate content, format as shown in the exa
 
 > `keyFile`: string
 
-Key file path. If generated using OpenSSL, extension is .key. Password-protected key files are not supported currently.
+Key file path. If generated using OpenSSL, extension is .key. Password-protected key files are not supported currently. Relative paths are resolved the same way as `certificateFile`.
 
 > `key`: \[ string \]
 
@@ -621,21 +677,23 @@ An array of strings representing key content, format as shown in the example. Ch
 ```json
 {
   "mark": 0,
-  "tcpMaxSeg": 1440,
+  "tcpMaxSeg": 0,
   "tcpFastOpen": false,
   "tproxy": "off",
   "domainStrategy": "AsIs",
-  "happyEyeballs": {},
   "dialerProxy": "",
   "acceptProxyProtocol": false,
   "tcpKeepAliveInterval": 0,
-  "tcpKeepAliveIdle": 300,
-  "tcpUserTimeout": 10000,
-  "tcpcongestion": "bbr",
-  "interface": "wg0",
-  "V6Only": false,
-  "tcpWindowClamp": 600,
+  "tcpKeepAliveIdle": 0,
+  "tcpUserTimeout": 0,
+  "tcpCongestion": "",
+  "interface": "",
+  "v6only": false,
+  "tcpWindowClamp": 0,
   "tcpMptcp": false,
+  "penetrate": false,
+  "sourcePortSync": false,
+  "trustedXForwardedFor": [],
   "addressPortStrategy": "",
   "customSockopt": []
 }
@@ -643,14 +701,16 @@ An array of strings representing key content, format as shown in the example. Ch
 
 > `mark`: number
 
-An integer. When non-zero, mark the outbound connection with this value using SO_MARK.
+An integer. When non-zero, the connection is marked with this value using SO_MARK (applies to both outbound connections and inbound listening sockets).
 
-- Only applies to Linux systems.
+- Applies to Linux (on FreeBSD, `SO_USER_COOKIE` is set instead).
 - Requires CAP_NET_ADMIN permission.
+
+When an outbound enables a transparent socket (`tproxy` other than `off`, or `sendThrough` using a random-prefix mode), Acore adds the `0x8000` outbound role bit to the mark so that the eBPF/nftables transparent return path can tell inbound and outbound sockets apart; if the existing mark already uses another role bit, the configuration fails.
 
 > `tcpMaxSeg`: number
 
-Used to set the Maximum Segment Size (MSS) for TCP packets.
+Sets the Maximum Segment Size (MSS) of TCP packets. Linux only.
 
 > `tcpFastOpen`: true | false | number
 
@@ -671,13 +731,14 @@ When set to `true` or a `positive integer`, TFO is enabled; when `false` or `neg
 
 - For Outbound, setting to `true` or `positive integer` only enables TFO on any OS.
 
-> `tproxy`: "redirect" | "tproxy" | "off"
+> `tproxy`: "redirect" | "tproxy" | "ebpf" | "off"
 
 Whether to enable transparent proxy (Linux only).
 
 - `"redirect"`: Use Redirect mode transparent proxy. Supports all IPv4/6 TCP connections.
 - `"tproxy"`: Use TProxy mode transparent proxy. Supports all IPv4/6 TCP and UDP connections.
-- `"off"`: Disable transparent proxy.
+- `"ebpf"`: Acore-specific. Takes the original destination from the local address just like `"tproxy"`, for the eBPF TC fast path of the top-level [`ebpfTproxy`](/en/config/ebpftproxy.md); in this mode dokodemo-door may omit `port` (the kernel allocates it and it is registered to the eBPF program by `inboundTag`). See [EBPF_TPROXY.md](https://github.com/ImAubrey/acore/blob/main/docs/design/EBPF_TPROXY.md).
+- `"off"`: Disable transparent proxy (default; any other value is also treated as `"off"`).
 
 Transparent proxy requires Root or `CAP_NET_ADMIN` permission.
 
@@ -689,12 +750,12 @@ When `followRedirect` is `true` in [Dokodemo-door](./inbounds/tunnel.md), and `t
 > "UseIP" | "UseIPv6v4" | "UseIPv6" | "UseIPv4v6" | "UseIPv4"<br>
 > "ForceIP" | "ForceIPv6v4" | "ForceIPv6" | "ForceIPv4v6" | "ForceIPv4"
 
-Default value `"AsIs"`.
+Default value `"AsIs"`. Values are case-insensitive; any other value makes the configuration fail.
 
 When the target address is a domain name, configure the value to control the Outbound connection behavior:
 
-- `"AsIs"`: Xray does no special handling of domains. Finally, Xray uses Go's built-in Dial to initiate connection. Priority is fixed to RFC6724 default (will not follow gai.conf etc.), usually IPv6 preferred.
-- Other values: Use Xray-core [Built-in DNS Server](dns.md) for resolution. If no DNSObject exists, system DNS is used. If multiple IPs match, the core randomly selects one as the target IP.
+- `"AsIs"`: Acore does no special handling of domains and finally dials with Go's built-in Dial. The priority is fixed to the RFC6724 default (gai.conf and similar settings are not followed), usually IPv6 first.
+- Other values: Resolve with the Acore [built-in DNS server](dns.md). If no DNSObject exists, system DNS is used. If multiple IPs match, the core randomly selects one as the target IP.
 - `"IPv4"`: Attempt to connect using only IPv4.
 - `"IPv4v6"`: Attempt to connect using IPv4 or IPv6, but use IPv4 for dual-stack domains. (v4v6 swapped is analogous).
 - When `"queryStrategy"` is set in built-in DNS, actual behavior intersects with this option. Only IP types included in both will be resolved. E.g., `"queryStrategy": "UseIPv4"` + `"domainStrategy": "UseIP"` is effectively `"domainStrategy": "UseIPv4"`.
@@ -710,36 +771,32 @@ Enabling this feature with improper configuration may cause infinite loops.
 
 TL;DR: Connecting to server requires waiting for DNS result; finishing DNS query requires connecting to server.
 
-> Tony: Chicken or egg first?
-
 Detailed explanation:
 
 1. Trigger: Proxy server (`proxy.com`). Built-in DNS server, non-Local mode.
-2. Xray attempts to establish TCP connection to `proxy.com`. **Before** that, query `proxy.com` via built-in DNS.
+2. **Before** Acore establishes a TCP connection to `proxy.com`, it queries `proxy.com` via the built-in DNS server.
 3. Built-in DNS connects to `dns.com` to query IP of `proxy.com`.
 4. **Improper** routing rules cause `proxy.com` to proxy the query sent in step 3.
-5. Xray attempts to establish another TCP connection to `proxy.com`.
+5. Acore attempts to establish another TCP connection to `proxy.com`.
 6. Before establishing, query `proxy.com` via built-in DNS.
 7. Built-in DNS reuses connection from step 3 to send query.
 8. Problem: Connection in step 3 waits for query result in step 7; query in step 7 waits for connection in step 3 to fully establish.
-9. Good Game!
+9. The two wait for each other and the connection can never be established.
 
 Solutions:
 
 - Change traffic splitting for built-in DNS server.
 - Use Hosts.
-- ~~If you still don't know the solution, don't use this feature.~~
 
 Therefore, inexperienced users are **not recommended** to use this feature unauthorized.
 :::
 
 > `dialerProxy`: ""
 
-An outbound proxy identifier. When not empty, connection is made using specified outbound. Used for chain forwarding supporting underlying transports.
+The identifier of a destination: an outbound `tag`, or a [balancer](./balancer.md) `tag` (which first picks a concrete outbound and then forwards). When not empty, the underlying connection of this outbound is sent out by that destination. This option supports chained forwarding through underlying transports. The connection fails if no matching outbound is found.
 
-::: danger
-Incompatible with ProxySettingsObject.Tag.
-:::
+- When set, this outbound's `sendThrough` / `sendThrough6` has no effect.
+- When it points to a `freedom` outbound, Acore does not forward through that outbound but dials directly, adopting that freedom outbound's `sendThrough` / `targetStrategy`, `domainStrategy` and `redirect`, plus the sockopt items that this sockopt leaves unset but the freedom outbound sets (such as `mark` and `interface`). Settings that only take effect in the freedom outbound's own forwarding flow (`fragment`, `noises`, `proxyProtocol`, etc.) have **no effect** in this case.
 
 > `acceptProxyProtocol`: true | false
 
@@ -755,9 +812,9 @@ When `true`, requester must send PROXY protocol v1 or v2 after bottom-layer TCP 
 
 TCP idle time threshold in seconds. Keep-Alive probes start after connection is idle for this duration.
 
-For outbound, Xray uses Chrome defaults (idle & interval both 45s). Setting this or `tcpKeepAliveInterval` to negative disables default keepalive; positive overrides default.
+For outbound, Acore uses Chrome's defaults (idle and interval both 45s). Setting either this or `tcpKeepAliveInterval` to a negative number disables the default keepalive; a positive number overrides the default. One positive and one negative value makes the connection fail.
 
-For inbound, Keep-Alive is disabled by default. Enabled if either this or `tcpKeepAliveInterval` is non-zero. If only one is set, the other follows OS settings.
+For inbound, Keep-Alive is disabled by default. It is enabled if either this or `tcpKeepAliveInterval` is positive. If only one is set, the other follows OS settings.
 
 > `tcpKeepAliveInterval`: number
 
@@ -765,9 +822,9 @@ Interval between Keep-Alive packets in seconds after TCP enters Keep-Alive state
 
 > `tcpUserTimeout`: number
 
-In milliseconds. Details: https://github.com/grpc/proposal/blob/master/A18-tcp-user-timeout.md
+In milliseconds. Linux only. Details: https://github.com/grpc/proposal/blob/master/A18-tcp-user-timeout.md
 
-> `tcpcongestion`: ""
+> `tcpCongestion`: ""
 
 TCP congestion control algorithm. Linux only.
 Not configuring means using system default.
@@ -777,7 +834,8 @@ Not configuring means using system default.
 - bbr (Recommended)
 - cubic
 - reno
-  :::
+
+:::
 
 ::: tip
 Run `sysctl net.ipv4.tcp_congestion_control` to get system default.
@@ -785,20 +843,34 @@ Run `sysctl net.ipv4.tcp_congestion_control` to get system default.
 
 > `interface`: ""
 
-Bind outbound network interface name. Supports Linux / iOS / Mac OS / Windows.
+Bind outbound network interface name. Supports Linux / iOS / Mac OS / Windows. The `interface*` modes of `sendThrough` also read the interface from here.
 
-> `V6Only`: true | false
+> `v6only`: true | false
 
-When `true`, listening on `::` only accepts IPv6 connections. Linux only.
+When `true`, listening on `::` only accepts IPv6 connections. Supported on Linux, macOS and Windows.
 
 > `tcpWindowClamp`: number
 
-Bind advertised window size to this value. Kernel picks max between this and SOCK_MIN_RCVBUF/2.
+Bind advertised window size to this value. Kernel picks max between this and SOCK_MIN_RCVBUF/2. Linux only.
 
 > `tcpMptcp`: true | false
 
-Default `false`. When `true`, enables [Multipath TCP](https://en.wikipedia.org/wiki/Multipath_TCP). Client-only parameter, as golang 1.24+ enables MPTCP by default on listen.
+Default `false`. When `true`, enables [Multipath TCP](https://en.wikipedia.org/wiki/Multipath_TCP); it can be set on both inbound listeners and outbound dials. The Go version used by Acore already enables MPTCP on listeners by default when the system supports it, so this is mainly useful for outbounds.
 Currently only supports Linux, requires Kernel 5.6+.
+
+> `penetrate`: true | false
+
+Only effective for XHTTP outbounds that configure `downloadSettings`, written in the outer (uplink) `streamSettings.sockopt`: when `true`, the downlink connection also uses this sockopt (replacing the `sockopt` of `downloadSettings`). The default value is `false`.
+
+> `sourcePortSync`: true | false
+
+For transparent inbound traffic sent directly through a `freedom` outbound. When enabled, the outbound socket prefers the transparent inbound source port; for local TCP port-allocation conflicts, it keeps the source IP and falls back to a random source port, while other bind errors fail the connection. The source IP is still selected by `sendThrough`: `srcip` preserves the source address, while a fixed address or system routing can provide port-preserving NAT. If a later SNAT rule rewrites ports, the firewall must separately enforce port preservation. Front and back legs with an identical five-tuple require separate conntrack zones. The default is `false`.
+
+> `trustedXForwardedFor`: \[ string \]
+
+Only for WebSocket, HTTPUpgrade, XHTTP and gRPC inbounds. A list of HTTP request header names (request metadata for gRPC): only when a request carries both `X-Forwarded-For` and any header in the list is the first IP in `X-Forwarded-For` used as the source address. Intended for setups behind a CDN or reverse proxy, e.g. `["CF-Connecting-IP"]`, or a custom header that only your reverse proxy adds.
+
+When not configured, `X-Forwarded-For` is ignored and the source address of the real connection is always used (a warning is logged when the header is received); when configured but the request carries none of the listed headers, `X-Forwarded-For` is likewise ignored and logged as possibly forged.
 
 > `tcpNoDelay`: true | false
 
@@ -806,9 +878,9 @@ Option removed as golang enables TCP no delay by default. To disable, use custom
 
 > `addressPortStrategy`: "none" | "SrvPortOnly" | "SrvAddressOnly" | "SrvPortAndAddress" | "TxtPortOnly" | "TxtAddressOnly" | "TxtPortAndAddress"
 
-Use SRV or TXT records to specify target address/port for outbound. Default `none` (off).
+Use SRV or TXT records to specify the target address/port for the outbound. Default `none` (off). Values are case-insensitive; any other value makes the configuration fail.
 
-Query goes through system DNS, not Xray built-in DNS. Domain queried is the outbound domain. If query fails, request proceeds with original address/port.
+The query goes through the system DNS, not the Acore built-in DNS. The domain queried is the outbound domain. If the query fails, the request proceeds with the original address and port.
 
 `Srv` prefix: Query SRV record (standard format). `Txt` prefix: Query TXT record (format like `127.0.0.1:80`).
 
@@ -820,7 +892,7 @@ PS: If normal domain traffic comes to AsIs Freedom outbound, it attempts resolut
 
 > `customSockopt`: []
 
-Array for advanced users to specify any sockopt. Theoretically covers all connection settings. Supports Linux, Windows, Darwin. Example equivalent to `"tcpcongestion": "bbr"`:
+An array for advanced users to specify any sockopt. In theory all connection-related settings above can be set equivalently here, and naturally other options that exist but are not wrapped by the core can be set as well. Currently supports Linux, Windows and Darwin. The example below is equivalent to `"tcpCongestion": "bbr"` in the core.
 
 Ensure you understand Socket programming.
 
@@ -828,6 +900,7 @@ Ensure you understand Socket programming.
 "customSockopt": [
   {
     "system": "linux",
+    "network": "tcp",
     "type": "str",
     "level":"6",
     "opt": "13",
@@ -840,6 +913,10 @@ Ensure you understand Socket programming.
 
 Optional. Target system. Skipped if mismatch. Options: `linux`, `windows`, `darwin` (lowercase). Executes if empty.
 
+> `network`: ""
+
+Optional. Filters by network type prefix: e.g. `"tcp"` matches tcp4/tcp6 and `"udp"` matches udp4/udp6. When empty, it applies to all network types.
+
 > `type`: ""
 
 Required. Type, `int` or `str`.
@@ -850,48 +927,10 @@ Optional. Protocol level. Default 6 (TCP).
 
 > `opt`: ""
 
-Option name in decimal (Example TCP_CONGESTION 0xd is 13).
+Required. Option name in decimal (in the example, TCP_CONGESTION is defined as 0xd, which is 13 in decimal).
 
 > `value`: ""
 
 Value to set. Example sets bbr.
-Use decimal number if type is int.
 
-> `happyEyeballs`: [HappyEyeballsObject](#happyeyeballsobject)
-
-RFC-8305 Happy Eyeballs implementation, TCP only. Races target domains and selects first success. Only effective when `Sockopt.domainStrategy` is not `AsIs`.
-
-Note: `UseIPv4v6` / `ForceIPv4v6` reduces available IPs to IPv4 only, falling back to IPv6 query only on failure. Not recommended. Suggest `UseIP` / `ForceIP` with `HappyEyeballs.interleave`.
-
-::: warning
-Do not use `Freedom` outbound's `domainStrategy` with this, as `Sockopt` will only see the replaced IP.
-:::
-
-#### HappyEyeballsObject
-
-```json
-"happyEyeballs": {
-    "tryDelayMs": 250,
-    "prioritizeIPv6": false,
-    "interleave": 1,
-    "maxConcurrentTry": 4
-}
-```
-
-> `tryDelayMs`: number
-
-Interval between race requests in ms. Default 0 (disabled). Recommended 250.
-
-> `prioritizeIPv6`: bool
-
-Whether first IP is IPv6 when sorting. Default `false` (IPv4 first).
-
-> `interleave`: number
-
-"First Address Family count" in RFC-8305. Default 1. Defines interleaving behavior for sorting IP versions.
-
-E.g., waiting IP queue sorted as 46464646 (set to 1), 44664466 (set to 2).
-
-> `maxConcurrentTry`: number
-
-Max concurrent attempts. Prevents core from making massive connections if many IPs resolve but fail. Default 4. Set to 0 to disable happyEyeballs.
+Use a decimal number when type is int.

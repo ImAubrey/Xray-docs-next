@@ -1,6 +1,6 @@
 # 路由 (routing) 功能简析（上）
 
-如果说 Xray 的【强大】主要体现在它极致的速度和广泛的兼容性。那么 Xray 的【灵活】，则主要应该归功于它巧妙的【路由】功能。本文就稍微说明一下这个功能的逻辑以及使用方式。
+如果说 Acore 的【强大】主要体现在它的速度和广泛的兼容性，那么 Acore 的【灵活】，则主要应该归功于它的【路由】功能。本文就稍微说明一下这个功能的逻辑以及使用方式。
 
 ## 1. 初识【路由】三兄弟
 
@@ -20,14 +20,14 @@
 
 ## 2. 基本功： “兄弟一条心”
 
-下图的示例，就是在客户端的 `Xray` 入站接收 APP 数据、在路由 100%转发给出站，并从出站流向 VPS。
+下图的示例，就是在客户端的 `Acore` 入站接收 APP 数据、在路由 100%转发给出站，并从出站流向 VPS。
 
 ```mermaid
     graph LR;
 
     S(APP数据) .-> I[入站]
 
-    subgraph Xray
+    subgraph Acore
     I --> R[路由] --> O[出站]
     end
 
@@ -46,10 +46,10 @@
 ### 2.1 入站
 
 ::: tip
-**入站：** 就是流量如何流入 `Xray`
+**入站：** 就是流量如何流入 `Acore`
 :::
 
-下面的入站配置示例，用大白话说就是：数据按照 `socks` 协议，通过 `10808` 端口，从本机 `127.0.0.1` 流入`Xray`。同时，`Xray` 将这个入站用 `[tag]` 命名为 `inbound-10808`。
+下面的入站配置示例，用大白话说就是：数据按照 `socks` 协议，通过 `10808` 端口，从本机 `127.0.0.1` 流入 `Acore`。同时，`Acore` 将这个入站用 `[tag]` 命名为 `inbound-10808`。
 
 ```json
 {
@@ -70,10 +70,10 @@
 **2.2 出站**
 
 ::: tip
-**出站：** 就是流量如何流出 `Xray`
+**出站：** 就是流量如何流出 `Acore`
 :::
 
-下面的出站配置示例，用大白话说就是：数据按照 `VLESS` 协议，以 `tcp + xtls` 的方式、及其他相关设置，把流量发送给对应的 VPS。同时，`Xray` 将这个出站用 `[tag]` 命名为 `proxy-out-vless`：
+下面的出站配置示例，用大白话说就是：数据按照 `VLESS` 协议，以 `RAW + TLS` 传输、`XTLS Vision` 流控（`xtls-rprx-vision`）的方式及其他相关设置，把流量发送给对应的 VPS。同时，`Acore` 将这个出站用 `[tag]` 命名为 `proxy-out-vless`：
 
 ```json
 {
@@ -98,7 +98,7 @@
         ]
       },
       "streamSettings": {
-        "network": "tcp",
+        "network": "raw",
         "security": "tls",
         "tlsSettings": {
           "serverName": "a-name.yourdomain.com",
@@ -117,7 +117,7 @@
 **路由：** 就是把【入站】和【出站】之间的通道，用某种【条件】串联起来
 :::
 
-下面的路由配置示例，用大白话说就是：把所有通过 `[tag]="inbound-10808"` 入站流入 `Xray` 的流量，`100%` 全部流转导入 `[tag]="proxy-out-vless"` 的出站，没有任何分流或其他操作。
+下面的路由配置示例，用大白话说就是：把所有通过 `[tag]="inbound-10808"` 入站流入 `Acore` 的流量，`100%` 全部流转导入 `[tag]="proxy-out-vless"` 的出站，没有任何分流或其他操作。
 
 ```json
 {
@@ -126,14 +126,14 @@
     "rules": [
       {
         "inboundTag": ["inbound-10808"],
-        "outboundTag": "proxy-out-vless"
+        "destination": "proxy-out-vless"
       }
     ]
   }
 }
 ```
 
-至此，我们最开始设计的极简规则【客户端的 `Xray` 入站接收 APP 数据、在路由 100%转发给出站，并从出站流向 VPS】已经完成。
+至此，我们最开始设计的极简规则【客户端的 `Acore` 入站接收 APP 数据、在路由 100%转发给出站，并从出站流向 VPS】已经完成。
 
 ### 2.4 路由配置项解析之一：流量筛选的依据
 
@@ -142,7 +142,7 @@
 1. "domainStrategy": "AsIs"
 2. “rules”
 3. "inboundTag": ["inbound-10808"]
-4. "outboundTag": "proxy-out-vless"
+4. "destination": "proxy-out-vless"
 
 其中 `domainStrategy` 我们暂且按下不表，先简单说明后面几个：
 
@@ -150,9 +150,13 @@
 | :-------------: | :-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------- |
 |    `“rules”`    | &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; | 它的内层就是【路由规则】的明细设置                                                                               |
 | `"inboundTag"`  |                                                                                  `["inbound-10808"]`                                                                                  | 筛选流量的 **【依据】** 是【入站 Tag】，具体 **【条件】** 现在只有一个：【入站来源是 `inbound-10808`】           |
-| `"outboundTag"` |                                                                                  `"proxy-out-vless"`                                                                                  | 当上面的筛选条件成立时（即入站`[tag]="inbound-10808"`时 ），`Xray` 会将流量导入 `[tag]="proxy-out-vless"` 的出站 |
+| `"destination"` |                                                                                  `"proxy-out-vless"`                                                                                  | 当上面的筛选条件成立时（即入站`[tag]="inbound-10808"`时），`Acore` 会将流量导入 `[tag]="proxy-out-vless"` 的出站 |
 
-本例中，我们只有一个入站，它的`"inboundTag" = "inbound-10808"` 。我们也只有一个出站，它的 `[tag]="proxy-out-vless"`。所以根据上面这个路由规则，从唯一入站端口 `10808` 流入`Xray`的流量，`100%` 符合筛选条件、会被路由模块选中，然后转发给唯一的出站。
+本例中，我们只有一个入站，它的`"inboundTag" = "inbound-10808"`。我们也只有一个出站，它的 `[tag]="proxy-out-vless"`。所以根据上面这个路由规则，从唯一入站端口 `10808` 流入 `Acore` 的流量，`100%` 符合筛选条件、会被路由模块选中，然后转发给唯一的出站。
+
+::: tip `destination` 与 `outboundTag`
+`destination` 是 Acore 中路由规则目标的规范写法，既可以填出站的 tag，也可以填负载均衡器（balancer）的 tag。上游 Xray-core 的 `outboundTag`、`balancerTag` 在 Acore 中仍然可用，与 `destination` 等价；同一条规则里同时写了几个且取值不同，启动时会报错。出站与负载均衡器共用一个 tag 命名空间，不能重名。
+:::
 
 至此，**入站**、**路由**、**出站** 三兄弟就已经可以携手工作了。当然，现在这个 100%转发的工作并没有什么特别的意义。那么接下来，我们就看看这种分工合作的机制可以带来什么好处。
 
@@ -165,7 +169,7 @@
 
     S(APP数据) .-> I[入站]
 
-    subgraph Xray
+    subgraph Acore
     I --> R[路由] -- "geosite:category-ads-all" --> O1[block]
     R[路由] -- "geosite:cn" --> O2[direct]
     R[路由] -- "geosite:geolocation-!cn" --> O3[proxy]
@@ -226,8 +230,8 @@
 上面的配置用大白话翻译如下：
 
 1. 上例中的 `[proxy-out-vless]` 出站配置保持不变
-2. 加入 **`blackhole` 黑洞协议**，通过这个协议出站的流量，其实都被发送到了 `Xray` 内部的黑洞里，再也无法逃脱，于是效果就是屏蔽 `[block]`
-3. 加入 **`freedom` 自由协议**，通过这个协议出站的流量，是自由的离开`Xray`去寻找原定的服务器，就像从没有来过，于是效果就是直连 `[direct]` （我这里起名叫做 `[direct-out]` 是为了强调它是一个出站）
+2. 加入 **`blackhole` 黑洞协议**，通过这个协议出站的流量，其实都被发送到了 `Acore` 内部的黑洞里，再也无法逃脱，于是效果就是屏蔽 `[block]`
+3. 加入 **`freedom` 自由协议**，通过这个协议出站的流量，是自由地离开 `Acore` 去寻找原定的服务器，就像从没有来过，于是效果就是直连 `[direct]` （我这里起名叫做 `[direct-out]` 是为了强调它是一个出站）
 
 ### 3.3 路由
 
@@ -240,15 +244,15 @@
     "rules": [
       {
         "domain": ["geosite:category-ads-all"],
-        "outboundTag": "block"
+        "destination": "block"
       },
       {
         "domain": ["geosite:cn"],
-        "outboundTag": "direct-out"
+        "destination": "direct-out"
       },
       {
         "domain": ["geosite:geolocation-!cn"],
-        "outboundTag": "proxy-out-vless"
+        "destination": "proxy-out-vless"
       }
     ]
   }
@@ -266,7 +270,7 @@
 其实，聪明的你大概可以通过这些配置项的名称猜出来个大概：
 
 - `"domain"`：就是这次筛选流量的 **【依据】** 是 **【域名】** （而不再是入站 tag）
-- `"geosite"`：就是 `Xray` 会去 `geosite.dat` 文件中寻找 **【符合条件的域名】**
+- `"geosite"`：就是 `Acore` 会去 `geosite.dat` 文件中寻找 **【符合条件的域名】**
 - `"category-ads-all"`：就是该文件中的 **【所有广告类域名】**
 - `"cn"`：就是该文件中的 **【中国域名】**
 - `"geolocation-!cn"`：就是该文件中的 **【非中国域名】**
@@ -296,11 +300,9 @@
 
 之后，随着 V 姐突然消失导致 `Project V` 的原项目开发陷入停滞，`v2fly` 社区维护并持续更新了社区版本的 [`domain-list-community`](https://github.com/v2fly/domain-list-community)；
 
-同时，Loyalsoldier 维护了其个人修改增强的路由规则文件 [v2ray-rules-dat](https://github.com/Loyalsoldier/v2ray-rules-dat)，提供了诸多不同的选择和分类逻辑；
+同时，Loyalsoldier 维护了其个人修改增强的路由规则文件 [v2ray-rules-dat](https://github.com/Loyalsoldier/v2ray-rules-dat)，提供了诸多不同的选择和分类逻辑。Acore 的发布包和 Docker 镜像中自带的 `geoip.dat`、`geosite.dat` 就来自这个项目；
 
-另外，`Project X` 也计划于未来定制维护更适合 `Xray` 使用的路由规则文件 [Xray-rules-dat](https://github.com/XTLS/Xray-rules-dat)。~~(你们看，文件夹都建好了，所以快了快了)~~
-
-甚至，你还可以定制自己的 `geosite` 文件，外挂给 `Xray` 使用，但是这个就跑题了，本文不展开。
+甚至，你还可以定制自己的 `geosite` 文件，放在资源目录中，以 `ext:文件名:分类` 的形式外挂给 `Acore` 使用，但是这个就跑题了，本文不展开。
 
 如果你发现有些你遇到的域名没有被合理分类，请向上面的项目们提出 `issue` 甚至提交 `Pull Request` 吧！社区列表社区维护，人人为我我为人人！
 
@@ -308,26 +310,30 @@
 
 ### 3.6 军师锦囊藏奇兵：一条隐藏的路由规则
 
-事实上，当你认真思考上面的规则，不难发现一个问题，我们的所有规则都只规定了【当入站流量 **符合某种条件时** 应该被转发给哪个出站】，那么，如果 `geosite.dat` 文件不全面，我们的入站流量【**不符合任何条件时**】，`Xray` 会怎么处理呢？
+事实上，当你认真思考上面的规则，不难发现一个问题，我们的所有规则都只规定了【当入站流量 **符合某种条件时** 应该被转发给哪个出站】，那么，如果 `geosite.dat` 文件不全面，我们的入站流量【**不符合任何条件时**】，`Acore` 会怎么处理呢？
 
 ::: warning 注意
 如果你认为【不符合条件当然就无法连接啦！】的话，你可要重新思考一下哦。因为只有指定了 `[block]` 规则，才会被导入到 `blackhole` 黑洞协议从而阻断连接
 :::
 
-事实上，`Xray` 为了避免路由规则不完全导致的规则混乱，已经贴心的提供了一条隐藏的路由规则：【**当入站流量不符合任何条件时，转发给第一个出站** 】
+事实上，`Acore` 为了避免路由规则不完全导致的规则混乱，已经贴心地提供了一条隐藏的路由规则：【**当入站流量不符合任何条件时，转发给第一个出站** 】
 
 这样，就不会有任何流量被漏掉了。所以，你一定要把你最信赖的心腹大将放在【第一条出站】，让它为你守城护池。
 
+::: tip
+使用多个配置文件（`-confdir` 或多个 `-c`）时，后加载的文件中新增的出站默认插到最前面，只有文件名包含 `tail` 时才追加到末尾，这会改变“第一条出站”是谁。详见 [多文件配置](/config/features/multiple.md)。
+:::
+
 ### 3.7 再看“三分天下”的大地图
 
-因为我们在前面的示例中把 `[proxy-out-vless]` 放在了出站的第一位，所以隐藏规则生效时，流量会通过 `VLESS` 协议被转发至远端的 VPS。因此，`Xray` 此时的完整工作逻辑如下：
+因为我们在前面的示例中把 `[proxy-out-vless]` 放在了出站的第一位，所以隐藏规则生效时，流量会通过 `VLESS` 协议被转发至远端的 VPS。因此，`Acore` 此时的完整工作逻辑如下：
 
 ```mermaid
     graph LR;
 
     S(APP数据) .-> I[入站]
 
-    subgraph Xray
+    subgraph Acore
     I --> R[路由] -- "geosite:category-ads-all" --> O1[block]
     R[路由] -- "geosite:cn" --> O2[direct]
     R[路由] -- "geosite:geolocation-!cn" --> O3[proxy]
@@ -386,7 +392,7 @@
 
     S(APP数据) .-> I[入站]
 
-    subgraph Xray
+    subgraph Acore
     I --> R[路由] -- "geosite:category-ads-all" --> O1[block]
     R[路由] -- "geosite:geolocation-!cn" --> O3[proxy]
     R[路由] -- "geosite:cn" --> O2[direct]

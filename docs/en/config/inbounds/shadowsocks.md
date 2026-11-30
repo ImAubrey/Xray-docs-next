@@ -1,6 +1,6 @@
 # Shadowsocks
 
-The [Shadowsocks](https://zh.wikipedia.org/wiki/Shadowsocks) protocol, compatible with most other version implementations.
+The [Shadowsocks](https://en.wikipedia.org/wiki/Shadowsocks) protocol, compatible with most other version implementations.
 
 Current compatibility is as follows:
 
@@ -15,6 +15,8 @@ Current compatibility is as follows:
   - chacha20-poly1305 (or chacha20-ietf-poly1305)
   - xchacha20-poly1305 (or xchacha20-ietf-poly1305)
   - none (or plain)
+
+Names of the legacy methods are case-insensitive, and spellings such as `aead_aes_128_gcm` are also accepted; the 2022 methods must be written exactly as the lowercase names above.
 
 The Shadowsocks 2022 new protocol format improves performance and includes complete replay protection, resolving the following security issues of the old protocol:
 
@@ -37,11 +39,11 @@ Under the "none" encryption method, traffic will be transmitted in plain text. T
     "password": "114514",
     "ivCheck": false,
     "level": 0,
-    "email": "love@xray.com",
     "clients": [
       {
         "password": "1919810",
-        "method": "aes-128-gcm"
+        "method": "aes-128-gcm",
+        "userTag": "customer:alice"
       }
     ]
   }
@@ -56,15 +58,15 @@ Note that this is only for listening; it mainly affects and controls the native 
 
 > `method`: string
 
-Encryption method. See above for options.
+Encryption method. See above for options. Required when `clients` is not set.
 
 > `password`: string
 
-Required.
+Required when `clients` is not set. With Shadowsocks 2022 multi-user, this is the server key (see [ClientObject](#clientobject)).
 
 - Shadowsocks 2022
 
-Uses a pre-shared key similar to WireGuard as the password.
+Uses a pre-shared key similar to WireGuard as the password (base64-encoded).
 
 Use `openssl rand -base64 <length>` to generate a key compatible with shadowsocks-rust. The length depends on the encryption method used.
 
@@ -74,7 +76,7 @@ Use `openssl rand -base64 <length>` to generate a key compatible with shadowsock
 | 2022-blake3-aes-256-gcm       |         32 |
 | 2022-blake3-chacha20-poly1305 |         32 |
 
-In the Go implementation, 32-byte keys always work.
+In the Go implementation, 32-byte keys always work (keys longer than required are derived down to the required length).
 
 - Other encryption methods
 
@@ -82,20 +84,24 @@ Any string. There is no limit on password length, but short passwords are more l
 
 > `ivCheck`: bool
 
-Only meaningful for the legacy Shadowsocks protocol (non-2022). When enabled, Xray checks AEAD IV uniqueness (anti-replay) and may reject connections with repeated IVs.
+Only meaningful for the legacy Shadowsocks protocol (non-2022), and applies to all users in `clients`. When enabled, Acore checks AEAD IV uniqueness (anti-replay) and rejects connections when a repeated IV is detected.
 
 ::: warning
-This check uses a Bloom filter and may produce false positives over time. Prefer Shadowsocks 2022 when possible.
+This check uses a Bloom filter and may produce false positives. Prefer Shadowsocks 2022 when possible.
 :::
 
 > `level`: number
 
-User level. The connection will use the [local policy](../policy.md#levelpolicyobject) corresponding to this user level.
-The value of `level` corresponds to the `level` value in [policy](../policy.md#levelpolicyobject). If not specified, the default is 0.
+User level in single-user mode (when `clients` is not set). The connection will use the [local policy](/en/config/policy.md#levelpolicyobject) corresponding to this user level.
+The value of `level` corresponds to the `level` value in [policy](/en/config/policy.md#levelpolicyobject). If not specified, the default is 0. Shadowsocks 2022 single-user mode ignores this option.
 
 > `email`: string
 
-User email, used to distinguish traffic from different users (logs, statistics).
+Acore ignores `email` in the inbound `settings` and logs a warning at startup, because it cannot distinguish different users. If you need per-user routing or statistics, set `userTag` for each user in `clients`. In single-user mode the user identifier is `<inbound tag>:client:<fingerprint>`.
+
+> `clients`: \[ [ClientObject](#clientobject) \]
+
+The multi-user list; see below.
 
 ## ClientObject
 
@@ -104,16 +110,38 @@ User email, used to distinguish traffic from different users (logs, statistics).
   "password": "1919810",
   "method": "aes-256-gcm",
   "level": 0,
-  "email": "love@xray.com"
+  "userTag": "customer:alice"
 }
 ```
 
-When this option exists, it indicates that multi-user mode is enabled.
+When this option exists, it indicates that multi-user mode is enabled. Different users must use different credentials: startup fails if two users share the same "method + password" under the legacy protocol, or the same key under 2022.
 
-When the `method` in `InboundConfigurationObject` is not an SS2022 option, you can specify `"method"` for each user here (only non-SS2022 options are supported in `"method"`) along with `"password"` (at the same time, the `"password"` set in `InboundConfigurationObject` will be ignored).
+**Legacy protocol (`settings.method` is not a 2022 method)**: every user must set its own `"method"` and `"password"`, and the `method` and `password` in InboundConfigurationObject are ignored. Multi-user mode only supports AEAD methods (aes-128-gcm, aes-256-gcm, chacha20-poly1305, xchacha20-poly1305); `none` is not supported.
 
-When the `method` in `InboundConfigurationObject` is an SS2022 option, for security reasons, setting `"method"` for individual users is no longer supported. It is unified to the `"method"` specified in `InboundConfigurationObject`.
+**Shadowsocks 2022 (`settings.method` is a 2022 method)**:
 
-Note that SS2022 does not ignore the upper-level `"password"` like the old SS did. The correct password format for the client should be `ServerPassword:UserPassword`. For example: `"password": "114514:1919810"`.
+- Multi-user mode only supports `2022-blake3-aes-128-gcm` and `2022-blake3-aes-256-gcm`; `2022-blake3-chacha20-poly1305` is not supported;
+- For security reasons, users cannot set `"method"` (doing so causes an error); the `method` in InboundConfigurationObject is used for everyone;
+- A user's `password` is that user's key, and `settings.password` is the server key. SS2022 does not ignore the upper-level `"password"` like the old SS did. The correct password format for the client is `ServerPassword:UserPassword`, for example: `"password": "114514:1919810"`.
 
-The remaining options have the same meaning as in `InboundConfigurationObject`.
+> `password`: string
+
+The user password (legacy protocol) or user key (2022). Required.
+
+> `method`: string
+
+The user's encryption method. Only used, and required, in legacy multi-user mode.
+
+> `level`: number
+
+User level, with the same meaning as above. Default is 0.
+
+> `userTag`: string
+
+The identifier of this user; the `user` condition of routing rules matches against it (see [Routing](/en/config/routing.md#ruleobject)). Optional; when omitted it is `<inbound tag>:client:<fingerprint>`. `email` is a compatibility alias; if both are set, they must be identical. For format restrictions, see [Inbound Protocols](/en/config/inbounds/).
+
+> `address`: address
+
+> `port`: number
+
+Only used in Shadowsocks 2022 relay mode. When the first user sets `address`, the inbound runs as an SS2022 relay server: after identifying a connection by the user key, it forwards it to that user's `address:port` (the next-hop Shadowsocks 2022 server). In this mode every user must set `address`. The user's `level` is ignored in relay mode.

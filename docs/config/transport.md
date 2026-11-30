@@ -1,6 +1,6 @@
 # 传输方式（uTLS、REALITY）
 
-传输方式（transport）是当前 Xray 节点和其它节点对接的方式。
+传输方式（transport）是当前 Acore 节点和其它节点对接的方式。
 
 传输方式指定了稳定的数据传输的方式。通常来说，一个网络连接的两端需要有对称的传输方式。比如一端用了 WebSocket，那么另一个端也必须使用 WebSocket，否则无法建立连接。
 
@@ -12,6 +12,7 @@
 {
   "network": "raw",
   "security": "none",
+  "axpath": false,
   "tlsSettings": {},
   "realitySettings": {},
   "rawSettings": {},
@@ -21,32 +22,46 @@
   "grpcSettings": {},
   "wsSettings": {},
   "httpupgradeSettings": {},
+  "hysteriaSettings": {},
   "sockopt": {
     "mark": 0,
-    "tcpMaxSeg": 1440,
     "tcpFastOpen": false,
     "tproxy": "off",
     "domainStrategy": "AsIs",
     "dialerProxy": "",
     "acceptProxyProtocol": false,
     "tcpKeepAliveInterval": 0,
-    "tcpKeepAliveIdle": 300,
-    "tcpUserTimeout": 10000,
-    "tcpCongestion": "bbr",
-    "interface": "wg0",
+    "tcpKeepAliveIdle": 0,
+    "tcpUserTimeout": 0,
+    "tcpCongestion": "",
+    "interface": "",
     "v6only": false,
-    "tcpWindowClamp": 600,
+    "tcpWindowClamp": 0,
+    "tcpMaxSeg": 0,
     "tcpMptcp": false
   }
 }
 ```
 
-> `network`: "raw" | "axpath" | "xhttp" | "kcp" | "grpc" | "ws" | "httpupgrade" | "hysteria"
+> `network`: "raw" | "xhttp" | "kcp" | "grpc" | "ws" | "httpupgrade" | "hysteria" | "axpath"
 
-连接的数据流所使用的传输方式类型，默认值为 `"raw"`。
+连接的数据流所使用的传输方式类型，默认值为 `"raw"`。取值不区分大小写，以下别名等价：
 
-::: tip
-v24.9.30 版本后，为了更贴近实际行为，TCP 传输方式已更名为 RAW。为了兼容性，`"network": "raw"` 和 `"network": "tcp"`，`rawSettings` 和 `tcpSettings` 互为别名。
+| 取值 | 别名 |
+| --- | --- |
+| `raw` | `tcp` |
+| `xhttp` | `splithttp` |
+| `kcp` | `mkcp` |
+| `ws` | `websocket` |
+| `hysteria` | `hysteria2`、`hy2` |
+| `axpath` | `ax-path`、`ax_path` |
+
+`"network": "axpath"` 是 AXPath 的旧写法，仍可读取；新配置请用下面的 `"axpath": true`，再用 `network` 选择子流的承载传输。
+
+使用 `grpc`、`ws`、`httpupgrade` 时，启动日志会打印弃用提示，建议改用 XHTTP；这些传输仍可正常使用。
+
+::: warning 已移除的传输
+`h2`、`h3`、`http`（HTTP/2 传输）和 `quic` 传输已移除，写在 `network` 中会使配置报错，请改用 [XHTTP](./transports/xhttp.md)（stream-one，H2/H3）。上游较新版本加入的 `masque`、`xdrive` 等传输 Acore 没有，会报 `unknown transport protocol`。
 :::
 
 > `security`: "none" | "tls" | "reality"
@@ -55,7 +70,13 @@ v24.9.30 版本后，为了更贴近实际行为，TCP 传输方式已更名为 
 
 - `"none"` 表示不加密（默认值）
 - `"tls"` 表示使用 [TLS](https://zh.wikipedia.org/wiki/%E5%82%B3%E8%BC%B8%E5%B1%A4%E5%AE%89%E5%85%A8%E6%80%A7%E5%8D%94%E5%AE%9A)。
-- `"reality"` 表示使用 REALITY。
+- `"reality"` 表示使用 REALITY。仅可用于 RAW、XHTTP、gRPC（以及旧写法 `"network": "axpath"`），用于其他传输会报错。
+
+旧的 `"security": "xtls"` 已移除，会使配置报错，请改用 TLS 或 REALITY 上的 `xtls-rprx-vision` flow（见 [XTLS](./features/xtls.md)）。
+
+> `axpath`: true | false
+
+Acore 独有。为 `true` 时在所选传输之上启用 [AXPath](./transports/axpath.md) 多路径层：每条子流先按 `network` 与 `security` 建立连接，再进行 AXPath 握手。承载传输只能是 `raw`、`ws` 或 `httpupgrade`，其他传输会报错。默认值为 `false`。两端都必须是 Acore。该字段从 v2026.11.21-mux.1 起提供。
 
 > `tlsSettings`: [TLSObject](#tlsobject)
 
@@ -63,24 +84,23 @@ TLS 配置。TLS 由 Golang 提供，通常情况下 TLS 协商的结果为使�
 
 > `realitySettings`: [RealityObject](#realityobject)
 
-Reality 配置。Reality 是 Xray 的原创黑科技。 Reality 比 TLS 的安全性更高, 配置方式也和 TLS 一致.
+REALITY 配置。REALITY 由上游 XTLS 项目提出，安全性比 TLS 更高，配置方式也和 TLS 相近。
 
 ::: tip
-Reality 是目前最安全的传输加密方案, 且外部看来流量类型和正常上网具有一致性。 启用 Reality 并且配置合适的 XTLS Vision 流控模式, 可以
-达到数倍甚至十几倍的性能提升。
+REALITY 外部看来流量类型和正常上网具有一致性。启用 REALITY 并且配置合适的 XTLS Vision 流控模式，可以达到数倍甚至十几倍的性能提升。
 :::
 
 > `rawSettings`: [RawObject](./transports/raw.md)
 
-当前连接的 RAW 配置，仅当此连接使用 RAW 时有效。
+当前连接的 RAW 配置，仅当此连接使用 RAW 时有效。`tcpSettings` 是它的别名。
 
 > `axpathSettings`: [AXPathObject](./transports/axpath.md)
 
-当前连接的 AXPath 配置，仅当此连接使用 AXPath 时有效。
+当前连接的 AXPath 配置，仅当此连接启用 AXPath（`"axpath": true`，或旧写法 `"network": "axpath"`）时有效；只写 `axpathSettings` 不会启用 AXPath。
 
-> `xhttpSettings`: [XHTTP: Beyond REALITY](https://github.com/XTLS/Xray-core/discussions/4113)
+> `xhttpSettings`: [XHTTP](./transports/xhttp.md)
 
-当前连接的 XHTTP 配置，仅当此连接使用 XHTTP 时有效。
+当前连接的 XHTTP 配置，仅当此连接使用 XHTTP 时有效。`splithttpSettings` 是它的别名。设计背景见上游讨论 [XHTTP: Beyond REALITY](https://github.com/XTLS/Xray-core/discussions/4113)。
 
 > `kcpSettings`: [KcpObject](./transports/mkcp.md)
 
@@ -102,15 +122,25 @@ Reality 是目前最安全的传输加密方案, 且外部看来流量类型和�
 
 当前连接的 Hysteria 配置，仅当此连接使用 Hysteria 时有效。
 
+> `address`: address
+
+> `port`: number
+
+仅在 XHTTP 的 `downloadSettings` 中使用，指定下行连接的服务器地址与端口；其他位置填写无效。
+
 > `sockopt`: [SockoptObject](#sockoptobject)
 
-透明代理相关的具体配置。
+连接的底层 socket 选项，以及透明代理、链式转发（`dialerProxy`）等相关配置。
+
+::: tip Acore 没有的上游字段
+上游 Xray-core 的 `streamSettings.finalmask`、`sockopt.happyEyeballs` 等字段 Acore 没有（Hysteria 传输也不读取 `finalmask`）。加载器会把它们当作未知字段静默忽略，不报错但不生效。Hysteria 的混淆与 QUIC 参数写在 [hysteriaSettings](./transports/hysteria.md) 中；出站的并发拨号见 [OutboundObject](./outbound.md#outboundobject) 的 `tcpConcurrent`。v2rayN / v2rayNG 生成的配置见 [从 Xray-core 迁移](/about/migrate.md)。
+:::
 
 ### TLSObject
 
 ```json
 {
-  "serverName": "xray.com",
+  "serverName": "example.com",
   "verifyPeerCertInNames": [],
   "rejectUnknownSni": false,
   "allowInsecure": false,
@@ -123,6 +153,8 @@ Reality 是目前最安全的传输加密方案, 且外部看来流量类型和�
   "enableSessionResumption": false,
   "fingerprint": "",
   "pinnedPeerCertSha256": "",
+  "pinnedPeerCertificateChainSha256": [],
+  "pinnedPeerCertificatePublicKeySha256": [],
   "curvePreferences": [""],
   "masterKeyLog": "",
   "echServerKeys": "",
@@ -134,21 +166,27 @@ Reality 是目前最安全的传输加密方案, 且外部看来流量类型和�
 
 > `serverName`: string
 
-服务器名称，服务器端证书的 SAN 中需要包含该值，可以是域名或者 IP 地址。当为域名时将在 Client Hello 中的 SNI 扩展中发送，IP 地址则不会发送 SNI 扩展（SNI 扩展不允许包含 IP 地址）。如果填入 IPv6 要使用 `[]` 包裹
+服务器名称，服务器端证书的 SAN 中需要包含该值，可以是域名或者 IP 地址。当为域名时将在 Client Hello 中的 SNI 扩展中发送，IP 地址则不会发送 SNI 扩展（SNI 扩展不允许包含 IP 地址）。如果填入 IPv6 要使用 `[]` 包裹。
 
 当留空时，自动使用 address 中的值（如果是域名）。
 
-特殊值 `"FromMitM"`, 这会使其使用入来自 dokodemo-door 入站解密的 TLS 中包含的 SNI.
+特殊值 `"FromMitM"`（不区分大小写），这会使其使用来自 dokodemo-door 入站解密的 TLS 中包含的 SNI。
 
 ::: tip
-如上所述，因为该值用于校验服务端证书是否有效，如果出于特殊目的将其修改为与服务端证书域名不一致的需要需要开启 `allowInsecure` 否则会导致证书认证失败。出于安全考虑我们不推荐长期使用这种方法，如果想要安全地伪造SNI，请考虑使用REALITY。
+如上所述，因为该值用于校验服务端证书是否有效，如果出于特殊目的将其修改为与服务端证书域名不一致，需要使用 `verifyPeerCertInNames` 或 `pinnedPeerCertSha256` 指定校验方式，否则会导致证书认证失败。如果想要安全地伪造 SNI，请考虑使用 REALITY。
 :::
 
 > `verifyPeerCertInNames`: \[ string \]
 
-仅客户端，用于校验证书使用的 SNI 列表(只需要证书中有一个 SAN 在该列表中即可), 将会覆盖本用于校验的 `serverName`, 用于域前置等特殊目的。 相较于修改 `serverName` 并开启 `allowInsecure` 更加安全，因为其仍会执行证书签名验证。
+仅客户端，用于校验证书使用的名称列表（只需要证书对其中任一名称验证通过即可），将会替代 `serverName` 用于证书校验，用于域前置等特殊目的。相较于修改 `serverName` 并开启 `allowInsecure` 更加安全，因为其仍会使用信任的 CA 执行证书签名验证。
 
-特殊值 `"FromMitM"`, 这会使其额外加入来自 dokodemo-door 入站解密的 TLS 中包含的 SNI.
+特殊值 `"FromMitM"`，这会使其额外加入来自 dokodemo-door 入站解密的 TLS 中包含的 SNI 及其上级域名。
+
+> `verifyPeerCertByName`: string
+
+`verifyPeerCertInNames` 的逗号分隔写法（上游 Xray-core 26 配置与 v2rayNG 分享链接 `vcn` 使用的写法），其中的名称会追加到 `verifyPeerCertInNames`。
+
+旧字段 `serverNameToVerify` 已移除，填写会报错，请改用 `verifyPeerCertInNames`。
 
 > `rejectUnknownSni`: bool
 
@@ -158,19 +196,19 @@ Reality 是目前最安全的传输加密方案, 且外部看来流量类型和�
 
 一个字符串数组，指定了 TLS 握手时指定的 ALPN 数值。默认值为 `["h2", "http/1.1"]`。
 
-特殊值：`["FromMitM"]` (有且仅有这一个元素时) 会使出站 TLS 使用来自 dokodemo-door 入站解密的 TLS 连接使用的 alpn.
+特殊值：`["FromMitM"]`（有且仅有这一个元素时）会使出站 TLS 使用来自 dokodemo-door 入站解密的 TLS 连接使用的 alpn。`FromMitM` 与其他元素同时出现会报错。
 
 > `minVersion`: string
 
-minVersion 为可接受的最小 TLS 版本。
+minVersion 为可接受的最小 TLS 版本，可选 `"1.0"`、`"1.1"`、`"1.2"`、`"1.3"`。
 
 > `maxVersion`: string
 
-maxVersion 为可接受的最大 TLS 版本。
+maxVersion 为可接受的最大 TLS 版本，可选值同上。
 
 > `cipherSuites`: string
 
-CipherSuites 用于配置受支持的密码套件列表, 每个套件名称之间用:进行分隔.
+CipherSuites 用于配置受支持的密码套件列表，每个套件名称之间用 `:` 进行分隔，无法识别的名称会被忽略。
 
 你可以在 [这里](https://golang.org/src/crypto/tls/cipher_suites.go#L500)或 [这里](https://golang.org/src/crypto/tls/cipher_suites.go#L44)
 找到 golang 加密套件的名词和说明
@@ -183,17 +221,17 @@ CipherSuites 用于配置受支持的密码套件列表, 每个套件名称之�
 
 是否允许不安全连接（仅用于客户端）。默认值为 `false`。
 
-当值为 `true` 时，Xray 不会检查远端主机所提供的 TLS 证书的有效性。
+当值为 `true` 时，Acore 不会检查远端主机所提供的 TLS 证书的有效性。
 
 ::: danger
-出于安全性考虑，这个选项不应该在实际场景中选择 true，否则可能遭受中间人攻击。
+出于安全性考虑，这个选项不应该在实际场景中选择 true，否则可能遭受中间人攻击。自签证书请改用 `pinnedPeerCertSha256`。
 :::
 
 > `disableSystemRoot`: true | false
 
 是否禁用操作系统自带的 CA 证书。默认值为 `false`。
 
-当值为 `true` 时，Xray 只会使用 `certificates` 中指定的证书进行 TLS 握手。当值为 `false` 时，Xray 只会使用操作系统自带的 CA 证书进行 TLS 握手。
+当值为 `true` 时，Acore 只会使用 `certificates` 中指定的证书作为信任的 CA。当值为 `false` 时，使用操作系统自带的 CA 证书；在 Windows 以外的系统上，`certificates` 中的证书也会被加入信任列表。
 
 > `enableSessionResumption`: true | false
 
@@ -205,7 +243,7 @@ CipherSuites 用于配置受支持的密码套件列表, 每个套件名称之�
 
 > `fingerprint` : string
 
-此参数用于配置指定 `TLS Client Hello` 的指纹。默认值为 `chrome` 要恢复为原生 go TLS, 请设置为 `unsafe`. 启用后，Xray 将通过 uTLS 库 **模拟** `TLS` 指纹，或随机生成。支持三种配置方式：
+此参数用于配置指定 `TLS Client Hello` 的指纹。默认值（留空）为 `chrome`，要恢复为原生 go TLS，请设置为 `unsafe`。取值不区分大小写，无法识别的取值会使配置报错。启用后，Acore 将通过 uTLS 库 **模拟** `TLS` 指纹，或随机生成。支持三种配置方式：
 
 1. 常见浏览器最新版本的 TLS 指纹 包括
 
@@ -218,16 +256,17 @@ CipherSuites 用于配置受支持的密码套件列表, 每个套件名称之�
 - `"360"`
 - `"qq"`
 
-2. 在 xray 启动时自动生成一个指纹
+2. 在 Acore 启动时自动生成一个指纹
 
 - `"random"`: 在较新版本的浏览器里随机抽取一个
 - `"randomized"`: 完全随机生成一个独一无二的指纹 (100% 支持 TLS 1.3 使用 X25519)
+- `"randomizednoalpn"`: 同 `randomized`，但不带 ALPN
 
 3. 使用 uTLS 原生指纹变量名 例如`"HelloRandomizedNoALPN"` `"HelloChrome_106_Shuffle"`。完整名单见 [uTLS 库](https://github.com/refraction-networking/utls/blob/master/u_common.go#L434)
 
 ::: tip
 此功能仅 **模拟** `TLS Client Hello` 的指纹，行为、其他指纹与 Golang 相同。如果你希望更加完整地模拟浏览器 `TLS`
-指纹与行为，可以使用 [Browser Dialer](./transports/websocket.md#browser-dialer)。
+指纹与行为，可以使用 [Browser Dialer](./features/browser_dialer.md)。
 :::
 
 ::: tip
@@ -238,14 +277,20 @@ CipherSuites 用于配置受支持的密码套件列表, 每个套件名称之�
 
 > `pinnedPeerCertSha256`: string
 
-用于指定远程服务器的证书 SHA256 散列值，使用 hex 且大小写不敏感。如 `e8e2d387fdbffeb38e9c9065cf30a97ee23c0e3d32ee6f78ffae40966befccc9`. 该编码与 Chrome 证书查看器 SHA-256 证书指纹，以及 crt.sh 的 Certificate Fingerprints SHA-256 格式均相同。也可以使用 `xray tls leafCertHash --cert <cert.pem>` 进行计算。可以使用 `~` 连接更多的散列值，匹配到任何一个即通过验证。
+仅客户端。远程服务器证书的 SHA-256 散列值，使用 hex 且大小写不敏感，也可以带冒号（`AB:CD:...`）。如 `e8e2d387fdbffeb38e9c9065cf30a97ee23c0e3d32ee6f78ffae40966befccc9`。该编码与 Chrome 证书查看器 SHA-256 证书指纹、crt.sh 的 Certificate Fingerprints SHA-256，以及 `openssl x509 -noout -fingerprint -sha256 -in cert.pem` 的输出格式均相同。多个散列值用逗号 `,` 分隔，匹配到任何一个即通过验证。
 
-该验证在正常证书验证成功后才会调用，分为两种情况。
+设置后，证书链必须包含一个被 pin 的证书，该检查**取代**普通的 CA 验证，且无论 `allowInsecure` 是否开启都会执行：
 
-- 1.当核心找到匹配的散列值为叶子证书，验证直接通过。
-- 2.当核心找到匹配的值为 CA 证书（可以是根证书也可以是中级证书），将验证叶子证书上的签名是否来自该 CA 授权。
+- 匹配到的是叶子证书时，验证直接通过（适用于自签证书，无需开启 `allowInsecure`）。
+- 匹配到的是 CA 证书（可以是根证书也可以是中级证书）时，用该 CA 验证叶子证书，名称使用 `verifyPeerCertInNames`（未设置时使用 `serverName`；两者都为空时报错）。
 
-在该验证前会先执行正常的证书验证，故自签证书可以考虑开启 `allowInsecure` 并在此配置散列，而自签 CA 可以在这里 pin CA 并设置 `verifyPeerCertInNames` （其验证流程使用的 CA 证书将会被这里找到的 CA 证书替换）
+> `pinnedPeerCertificateChainSha256`: \[ string \]
+
+仅客户端。整条证书链的散列值列表（base64），对端发来的证书链散列匹配其中任一项即通过。可用 `acore tls certChainHash --cert <fullchain.pem>` 计算。
+
+> `pinnedPeerCertificatePublicKeySha256`: \[ string \]
+
+仅客户端。证书公钥（SubjectPublicKeyInfo）SHA-256 散列值列表（base64），验证通过的证书链中任一证书的公钥匹配即通过。需要正常的证书链验证，不能与 `allowInsecure` 同时使用。
 
 > `certificates`: \[ [CertificateObject](#certificateobject) \]
 
@@ -253,12 +298,12 @@ CipherSuites 用于配置受支持的密码套件列表, 每个套件名称之�
 
 ::: tip
 如果要在 ssllibs 或者 myssl 获得 A/A+ 等级的评价,
-请参考 [这里](https://github.com/XTLS/Xray-core/discussions/56#discussioncomment-215600).
+请参考 [这里](https://github.com/XTLS/Xray-core/discussions/56#discussioncomment-215600)（上游讨论）。
 :::
 
 > `curvePreferences`: \[ string \]
 
-一个字符串数组，指定 TLS 握手执行ECDHE时支持的曲线。支持的曲线列表如下（大小写不敏感）.
+一个字符串数组，指定 TLS 握手执行ECDHE时支持的曲线。支持的曲线列表如下（大小写不敏感），无法识别的名称会被忽略并打印告警。
 
 ```
 CurveP256
@@ -268,17 +313,17 @@ X25519
 X25519MLKEM768
 ```
 
-默认值截止至 go1.25 为包含上述五种曲线。调整顺序并不会使客户端或者服务器偏好使用哪种曲线，实际曲线将由密钥交换机制自行协商。
+留空时使用 Go 标准库的默认曲线列表。调整顺序并不会使客户端或者服务器偏好使用哪种曲线，实际曲线将由密钥交换机制自行协商。
 
 > `masterKeyLog` : string
 
-(Pre)-Master-Secret log 文件路径，可用于Wireshark等软件解密Xray发送的TLS连接。
+(Pre)-Master-Secret log 文件路径，可用于 Wireshark 等软件解密 Acore 发送的 TLS 连接。填 `"none"` 等同于不设置。
 
 > `echServerKeys` : string
 
 仅服务端参数，用于服务端启用 Encrypted Client Hello.
 
-使用 `xray tls ech --serverName example.com` 生成可用的 ECH Server Key 和对应的 Config, 其中 example.com 是在 SNI 被加密用用于暴露在外部的 SNI, 可以随便填。Server Key 包含了 ECHConfig, 如果你不慎弄丢了客户端用的 Config 可以使用 `xray tls ech -i "你的 server key"` 重新获得。你可以把它发布到 DNS 的 HTTPS 记录中，格式参考[这里](https://dns.google/query?name=encryptedsni.com&rr_type=HTTPS) 或者 RFC 9460
+使用 `acore tls ech --serverName example.com` 生成可用的 ECH Server Key 和对应的 Config（不指定 `--serverName` 时为 `cloudflare-ech.com`），其中 example.com 是在 SNI 被加密时用于暴露在外部的 SNI，可以随便填。Server Key 包含了 ECHConfig，如果你不慎弄丢了客户端用的 Config 可以使用 `acore tls ech -i "你的 server key"` 重新获得。你可以把它发布到 DNS 的 HTTPS 记录中，格式参考[这里](https://dns.google/query?name=encryptedsni.com&rr_type=HTTPS) 或者 RFC 9460
 
 注意服务端配置 ECH 后仍然接受正常的非 ECH 连接。
 
@@ -288,15 +333,15 @@ X25519MLKEM768
 
 第一种直接 固定 ECHConfig, 如 `"AF7+DQBaAAAgACA51i3Ssu4wUMV4FNCc8iRX5J+YC4Bhigz9sacl2lCfSQAkAAEAAQABAAIAAQADAAIAAQACAAIAAgADAAMAAQADAAIAAwADAAtleGFtcGxlLmNvbQAA"`
 
-第二种从 DNS 服务器查询，比方说使用 CDN 时可以通过 HTTPS 记录动态获取其配置的 ECHConfig, 如果获取到有效 ECH Config, Xray 会遵守服务器下发的 TTL，查询目标会是配置的 SNI, 或者配置的服务器域名(如果 SNI 为空且目标为一个域名)
+第二种从 DNS 服务器查询，比方说使用 CDN 时可以通过 HTTPS 记录动态获取其配置的 ECHConfig，如果获取到有效 ECH Config，Acore 会遵守服务器下发的 TTL，查询目标会是配置的 SNI，或者配置的服务器域名（如果 SNI 为空且目标为一个域名）
 
 基础格式为 `"udp://1.1.1.1"` 表示从 UDP DNS 1.1.1.1 查询，也可以使用 `"https://1.1.1.1/dns-query"`(或者 `h2c://`) 这样的格式，代表使用 DOH(h2c) 进行查询(实际使用请替换成当地可用的服务器). 上述三种均支持修改端口号，如 `udp://1.1.1.1:53`，没写会按照协议默认 53/443.
 
-特别地，可以使用指定的域名用于查询 ECHConfig, 格式为 `"example.com+https://1.1.1.1/dns-query"` 这样 Xray 会强制使用 example.com 的 DNS 记录中的 ECHConfig 用于连接，如果你想从 DNS 获取 ECHConfig 但又不想暴露自己在查询这个域名的 HTTPS 记录或者在这个域名下发布 HTTPS 记录时有一些用。
+特别地，可以使用指定的域名用于查询 ECHConfig，格式为 `"example.com+https://1.1.1.1/dns-query"`，这样 Acore 会强制使用 example.com 的 DNS 记录中的 ECHConfig 用于连接，如果你想从 DNS 获取 ECHConfig 但又不想暴露自己在查询这个域名的 HTTPS 记录或者在这个域名下发布 HTTPS 记录时有一些用。
 
 > `echForceQuery` : string
 
-控制使用 DNS 查询 ECH Config 时的策略，可选 `none`(默认) `half` `full`
+控制使用 DNS 查询 ECH Config 时的策略，可选 `none`(默认) `half` `full`，其他取值会使配置报错。
 
 `none`: 查询一次，如果没能获取有效 ECH Config 五分钟后才会继续查询。如果查询失败**不会使用 ECH**.
 
@@ -315,6 +360,7 @@ X25519MLKEM768
 ```json
 {
   "show": false,
+  "masterKeyLog": "",
   "target": "example.com:443",
   "xver": 0,
   "serverNames": ["example.com", "www.example.com"],
@@ -344,44 +390,54 @@ X25519MLKEM768
 ```
 
 ::: tip
-更多信息请参考 [REALITY 项目](https://github.com/XTLS/REALITY).
+更多信息请参考上游 [REALITY 项目](https://github.com/XTLS/REALITY)。Acore 的 REALITY 与上游 Xray-core 线协议兼容。
 :::
 
 ::: tip
-Reality 只是修改了TLS，客户端的实现只需要轻度修改完全随机的 session id 和自定义证书验证即可，理论上与大多数 TLS 组合完全兼容。
+REALITY 只是修改了TLS，客户端的实现只需要轻度修改完全随机的 session id 和自定义证书验证即可，理论上与大多数 TLS 组合完全兼容。
 
-但这并不适用于 QUIC, 因为 Reality 需要修改的 session id 字段在几乎所有 TCP TLS 的实现上出于兼容目的全部是随机数，但是在 QUIC TLS 上该字段为 0 长度，没有修改的空间。
+但这并不适用于 QUIC, 因为 REALITY 需要修改的 session id 字段在几乎所有 TCP TLS 的实现上出于兼容目的全部是随机数，但是在 QUIC TLS 上该字段为 0 长度，没有修改的空间。
 :::
 
 > `show` : true | false
 
 当值为 `true` 时，输出调试信息。
 
+> `masterKeyLog` : string
+
+(Pre)-Master-Secret log 文件路径，同 [TLSObject](#tlsobject) 的 `masterKeyLog`。
+
 ::: tip
 以下为**入站**（**服务端**）配置。
 :::
 
-> `target` : string
+> `target` : string | number
 
 必填，格式同 VLESS `fallbacks` 的 [dest](./features/fallback.md#fallbackobject)。
 
-旧称 dest, 当前版本两个字段互为alias
+`dest` 是它的旧称，两个字段互为别名。
 
-如果 target 支持后量子密钥交换算法 X25519MLKEM768, 那么 reality 客户端也会自动使用该后量子算法进行密钥协商。具体是否支持可以使用 `xray tls ping cloudflare.com` (网址更改为dest, 可以带端口号) 检查。
+如果 target 支持后量子密钥交换算法 X25519MLKEM768，那么 REALITY 客户端也会自动使用该后量子算法进行密钥协商。具体是否支持可以使用 `acore tls ping cloudflare.com`（网址更改为 target，可以带端口号）检查。
 
 核心按照这个字段是否存在区分是当前是客户端还是服务端配置，不要在客户端填写，否则会造成识别异常。
 
 ::: warning
-为了伪装的效果考虑，Xray对于鉴权失败（非合法reality请求）的流量，会**直接转发**至 target.
+为了伪装的效果考虑，Acore 对于鉴权失败（非合法 REALITY 请求）的流量，会**直接转发**至 target.
 如果 target 网站的 IP 地址特殊（如使用了 CloudFlare CDN 的网站） 则相当于你的服务器充当了 CloudFlare 的端口转发，可能造成被扫描后偷跑流量的情况。
 
 为了杜绝这种情况，可以考虑前置 Nginx 等方法过滤掉不符合要求的 SNI。
 或者也可以考虑配置 `limitFallbackUpload` 和 `limitFallbackDownload`，限制其速率。
+
+Acore 另外提供两个进程级环境变量，限制向同一个 target 发起回落连接的并发数与速率（默认 0 表示不限制）：`ACORE_REALITY_DEST_DIAL_MAX_CONCURRENCY`、`ACORE_REALITY_DEST_DIAL_MAX_QPS`，见 [环境变量](./features/env.md)。
 :::
+
+> `type` : string
+
+选填，target 的网络类型。留空时自动推断：以 `/` 或 `@` 开头为 `unix`，否则为 `tcp`。一般不需要填写。
 
 > `xver` : number
 
-选填，格式同 VLESS `fallbacks` 的 [xver](./features/fallback.md#fallbackobject)
+选填，格式同 VLESS `fallbacks` 的 [xver](./features/fallback.md#fallbackobject)，只能是 0、1、2。
 
 > `serverNames` : \[string\]
 
@@ -391,19 +447,19 @@ Reality 只是修改了TLS，客户端的实现只需要轻度修改完全随机
 
 其中可包含空值 `""` 代表接受没有SNI的连接。使用此特性不要求 `target` 具有 IP 证书，只需确保在收到无 SNI 的 Client Hello 其不会拒绝连接。使用这一特性时客户端 `serverName` 不能为空，需要填入任意有效 IP 地址占位。
 
-可以使用 `xray tls ping` 观察服务端对无 SNI 请求的响应行为。
+可以使用 `acore tls ping` 观察服务端对无 SNI 请求的响应行为。
 
 > `privateKey` : string
 
-必填，执行 `./xray x25519` 生成。
+必填，执行 `acore x25519` 生成（输出中的 `PrivateKey`）。
 
 > `minClientVer` : string
 
-选填，客户端 Xray 最低版本，格式为 `x.y.z`。
+选填，允许的客户端核心最低版本，格式为 `x.y.z`。REALITY 客户端在握手中上报的是核心的兼容版本号：Acore 客户端上报 `25.12.8`（派生基线版本），上游 Xray-core 客户端上报其自身版本。
 
 > `maxClientVer` : string
 
-选填，客户端 Xray 最高版本，格式为 `x.y.z`。
+选填，允许的客户端核心最高版本，格式为 `x.y.z`。
 
 > `maxTimeDiff` : number
 
@@ -419,11 +475,11 @@ Reality 只是修改了TLS，客户端的实现只需要轻度修改完全随机
 
 > `mldsa65Seed` : string
 
-仅服务端，为发送给 Reality 客户端的证书添加额外的后量子签名所使用的私钥，使用 ML-DSA-65 (如果存在可以破解 x25519 的量子计算机，password 泄露可能导致连接可以被 mitm, 该功能可以防止未来的这种攻击)
+仅服务端，为发送给 REALITY 客户端的证书添加额外的后量子签名所使用的私钥，使用 ML-DSA-65（如果存在可以破解 x25519 的量子计算机，password 泄露可能导致连接可以被 mitm，该功能可以防止未来的这种攻击）。不能与 `privateKey` 相同。
 
-使用 `xray mldsa65` 生成使用的公私钥对，服务端配置私钥后只会在证书扩展中添加，不影响旧版客户端或没启用该功能的客户端。
+使用 `acore mldsa65` 生成使用的公私钥对（输出中的 `Seed` 填在这里，`Verify` 填到客户端的 `mldsa65Verify`），服务端配置私钥后只会在证书扩展中添加，不影响未启用该功能的客户端。
 
-注意，配置该功能后 target 所返回的证书长度**必须**大于 3500, 因为后量子签名会导致 Reality 返回的临时证书变大，为了防止产生特征 target 返回的证书也要很大。 可以使用 `xray tls ping example.com` 进行查看检查。同时为了完美的后量子安全，target 也需要支持后量子密钥交换 X25519MLKEM768, 支持情况一样可以通过前面的命令查看。
+注意，配置该功能后 target 所返回的证书长度**必须**大于 3500，因为后量子签名会导致 REALITY 返回的临时证书变大，为了防止产生特征 target 返回的证书也要很大。可以使用 `acore tls ping example.com` 进行查看检查。同时为了完美的后量子安全，target 也需要支持后量子密钥交换 X25519MLKEM768，支持情况一样可以通过前面的命令查看。
 
 > `limitFallbackUpload`/`limitFallbackDownload`
 
@@ -466,11 +522,11 @@ Reality 只是修改了TLS，客户端的实现只需要轻度修改完全随机
 
 服务端 `serverNames` 之一。
 
-特别地，客户端可以将其设置为任意 IP 地址，Xray 将会发送无 SNI 扩展的 Client Hello. 要使用这一特性请确保服务端 `serverNames` 中包含空值 `""`。
+特别地，客户端可以将其设置为任意 IP 地址，Acore 将会发送无 SNI 扩展的 Client Hello。要使用这一特性请确保服务端 `serverNames` 中包含空值 `""`。
 
 > `fingerprint` : string
 
-必填，同 [TLSObject](#tlsobject)。 注意：此处不支持使用 `unsafe` 禁用 utls, 因为 REALITY 协议实现使用了该库以操作底层 TLS 参数。
+同 [TLSObject](#tlsobject)，留空时为 `chrome`。注意：此处不支持使用 `unsafe`（以及 `HelloGolang`）禁用 utls，因为 REALITY 协议实现使用了该库以操作底层 TLS 参数。
 
 > `shortId` : string
 
@@ -480,19 +536,19 @@ Reality 只是修改了TLS，客户端的实现只需要轻度修改完全随机
 
 如 `aa1234` 会被自动补全为 `aa12340000000000`, 但是`aaa1234` 则会导致错误。
 
-0也是偶数，所以若服务端的 `shordIDs` 包含空值 `""` ，客户端也可为空。
+0 也是偶数，所以若服务端的 `shortIds` 包含空值 `""`，客户端也可为空。
 
 > `password` : string
 
-必填，服务端私钥对应的公钥。使用 `./xray x25519 -i "服务器私钥"` 生成。旧称 publicKey, 为防止误解更名(这个东西地位上确实是 x25519 公钥但是在 Reality 的设计中是客户端持有，不能公开)
+必填，服务端私钥对应的公钥。使用 `acore x25519 -i "服务器私钥"` 生成（输出中的 `Password`）。旧称 `publicKey`，两个字段互为别名；为防止误解更名（这个东西地位上确实是 x25519 公钥，但是在 REALITY 的设计中是客户端持有，不能公开）。
 
-> `mldsa65Verify`
+> `mldsa65Verify` : string
 
-可选，mldsa65 签名验证使用的公钥，非空时使用该公钥检查服务端返回的证书，详情见 `"mldsa65Seed"` 的描述。
+可选，ML-DSA-65 签名验证使用的公钥（`acore mldsa65` 输出中的 `Verify`），非空时使用该公钥检查服务端返回的证书，详情见 `"mldsa65Seed"` 的描述。
 
 > `spiderX` : string
 
-爬虫初始路径与参数，建议每个客户端不同。
+爬虫初始路径与参数，建议每个客户端不同。默认为 `/`，必须以 `/` 开头。
 
 #### CertificateObject
 
@@ -555,7 +611,8 @@ Reality 只是修改了TLS，客户端的实现只需要轻度修改完全随机
 }
 ```
 
-服务端证书，每隔 3600 秒(即一小时)将进行热重载。
+
+服务端证书，每隔 3600 秒(即一小时)将进行热重载。只有同时以文件形式（`certificateFile` 与 `keyFile`）提供证书和私钥时才会热重载；直接写在 `certificate` / `key` 中的内容只加载一次。
 
 > `ocspStapling`: number
 
@@ -567,7 +624,7 @@ OCSP 装订更新间隔，单位为秒，默认值为 0. 任意非 0 值将启�
 
 > `usage`: "encipherment" | "verify" | "issue"
 
-证书用途，默认值为 `"encipherment"`。
+证书用途，默认值为 `"encipherment"`（无法识别的取值也按 `"encipherment"` 处理）。
 
 - `"encipherment"`：证书用于 TLS 认证和加密。
 - `"verify"`：证书用于验证远端 TLS 的证书。当使用此项时，当前证书必须为 CA 证书。
@@ -578,12 +635,12 @@ OCSP 装订更新间隔，单位为秒，默认值为 0. 任意非 0 值将启�
 :::
 
 ::: tip TIP 2
-当有新的客户端请求时，假设所指定的 `serverName` 为 `"xray.com"`，Xray 会先从证书列表中寻找可用于 `"xray.com"` 的证书，如果没有找到，则使用任一 `usage`
-为 `"issue"` 的证书签发一个适用于 `"xray.com"` 的证书，有效期为一小时。并将新的证书加入证书列表，以供后续使用。
+当有新的客户端请求时，假设所指定的 `serverName` 为 `"example.com"`，Acore 会先从证书列表中寻找可用于 `"example.com"` 的证书，如果没有找到，则使用任一 `usage`
+为 `"issue"` 的证书签发一个适用于 `"example.com"` 的证书，有效期为一小时。并将新的证书加入证书列表，以供后续使用。
 :::
 
 ::: tip TIP 3
-当 `certificateFile` 和 `certificate` 同时指定时，Xray 优先使用 `certificateFile`。`keyFile` 和 `key` 也一样。
+当 `certificateFile` 和 `certificate` 同时指定时，Acore 优先使用 `certificateFile`。`keyFile` 和 `key` 也一样。
 :::
 
 ::: tip TIP 4
@@ -591,7 +648,7 @@ OCSP 装订更新间隔，单位为秒，默认值为 0. 任意非 0 值将启�
 :::
 
 ::: tip TIP 5
-使用 `xray tls cert` 可以生成自签名的 CA 证书。
+使用 `acore tls cert` 可以生成自签名的证书，加 `--ca` 生成 CA 证书。
 :::
 
 ::: tip TIP 6
@@ -608,7 +665,7 @@ OCSP 装订更新间隔，单位为秒，默认值为 0. 任意非 0 值将启�
 
 > `certificateFile`: string
 
-证书文件路径，如使用 OpenSSL 生成，后缀名为 .crt。
+证书文件路径，如使用 OpenSSL 生成，后缀名为 .crt。相对路径相对于证书目录（环境变量 `ACORE_LOCATION_CERT`，默认为 `acore` 可执行文件所在目录）解析，见 [环境变量](./features/env.md)。
 
 > `certificate`: \[ string \]
 
@@ -616,7 +673,7 @@ OCSP 装订更新间隔，单位为秒，默认值为 0. 任意非 0 值将启�
 
 > `keyFile`: string
 
-密钥文件路径，如使用 OpenSSL 生成，后缀名为 .key。目前暂不支持需要密码的 key 文件。
+密钥文件路径，如使用 OpenSSL 生成，后缀名为 .key。目前暂不支持需要密码的 key 文件。相对路径的解析方式同 `certificateFile`。
 
 > `key`: \[ string \]
 
@@ -627,20 +684,23 @@ OCSP 装订更新间隔，单位为秒，默认值为 0. 任意非 0 值将启�
 ```json
 {
   "mark": 0,
-  "tcpMaxSeg": 1440,
+  "tcpMaxSeg": 0,
   "tcpFastOpen": false,
   "tproxy": "off",
   "domainStrategy": "AsIs",
   "dialerProxy": "",
   "acceptProxyProtocol": false,
   "tcpKeepAliveInterval": 0,
-  "tcpKeepAliveIdle": 300,
-  "tcpUserTimeout": 10000,
-  "tcpcongestion": "bbr",
-  "interface": "wg0",
-  "V6Only": false,
-  "tcpWindowClamp": 600,
+  "tcpKeepAliveIdle": 0,
+  "tcpUserTimeout": 0,
+  "tcpCongestion": "",
+  "interface": "",
+  "v6only": false,
+  "tcpWindowClamp": 0,
   "tcpMptcp": false,
+  "penetrate": false,
+  "sourcePortSync": false,
+  "trustedXForwardedFor": [],
   "addressPortStrategy": "",
   "customSockopt": []
 }
@@ -648,14 +708,16 @@ OCSP 装订更新间隔，单位为秒，默认值为 0. 任意非 0 值将启�
 
 > `mark`: number
 
-一个整数。当其值非零时，在 outbound 连接上以此数值标记 SO_MARK。
+一个整数。当其值非零时，在连接上以此数值标记 SO_MARK（出站连接与入站监听 socket 均适用）。
 
-- 仅适用于 Linux 系统。
+- 适用于 Linux 系统（FreeBSD 上改为设置 `SO_USER_COOKIE`）。
 - 需要 CAP_NET_ADMIN 权限。
+
+出站启用透明 socket（`tproxy` 非 `off`，或 `sendThrough` 使用随机前缀模式）时，Acore 会在 mark 中补上 `0x8000` 出站角色位，以便 eBPF/nftables 透明回包路径区分入站与出站 socket；若已有 mark 占用了其他角色位，配置报错。
 
 > `tcpMaxSeg`: number
 
-用于设置 TCP 数据包的最大传输单元。
+用于设置 TCP 数据包的最大分段大小（MSS）。仅支持 Linux。
 
 > `tcpFastOpen`: true | false | number
 
@@ -679,13 +741,14 @@ OCSP 装订更新间隔，单位为秒，默认值为 0. 任意非 0 值将启�
 
 - 对于 Outbound，设定为 `true` 或`正整数`在任何操作系统都仅表示启用 TFO。
 
-> `tproxy`: "redirect" | "tproxy" | "off"
+> `tproxy`: "redirect" | "tproxy" | "ebpf" | "off"
 
 是否开启透明代理（仅适用于 Linux）。
 
 - `"redirect"`：使用 Redirect 模式的透明代理。支持所有基于 IPv4/6 的 TCP 连接。
 - `"tproxy"`：使用 TProxy 模式的透明代理。支持所有基于 IPv4/6 的 TCP 和 UDP 连接。
-- `"off"`：关闭透明代理。
+- `"ebpf"`：Acore 独有。与 `"tproxy"` 相同地从本地地址取原目标，用于顶层 [`ebpfTproxy`](/config/ebpftproxy.md) 的 eBPF TC 快速路径；此时 dokodemo-door 可以不填 `port`（由内核分配，按 `inboundTag` 注册给 eBPF 程序）。见 [EBPF_TPROXY.md](https://github.com/ImAubrey/acore/blob/main/docs/design/EBPF_TPROXY.md)。
+- `"off"`：关闭透明代理（默认，其他取值也按 `"off"` 处理）。
 
 透明代理需要 Root 或 `CAP_NET_ADMIN` 权限。
 
@@ -698,12 +761,12 @@ OCSP 装订更新间隔，单位为秒，默认值为 0. 任意非 0 值将启�
 > "UseIP" | "UseIPv6v4" | "UseIPv6" | "UseIPv4v6" | "UseIPv4"<br>
 > "ForceIP" | "ForceIPv6v4" | "ForceIPv6" | "ForceIPv4v6" | "ForceIPv4"
 
-默认值 `"AsIs"`。
+默认值 `"AsIs"`。取值不区分大小写，其他取值会使配置报错。
 
 当目标地址为域名时，配置相应的值，Outbound 连接远端服务器的行为模式如下：
 
-- 当使用 `"AsIs"` 时, Xray 不对域名进行特殊处理，到最后 Xray 将直接使用 go 自带的 Dial 发起连接，优先级固定为 RFC6724 的默认值(不会遵守 gai.conf 等配置) 通常来说为 IPv6 优先。
-- 当填写其他值时，将使用 Xray-core [内置 DNS 服务器](dns.md) 服务器进行解析。若不存在DNSObject，则使用系统DNS。若有多个符合条件的IP地址时，核心会随机选择一个IP作为目标IP。
+- 当使用 `"AsIs"` 时，Acore 不对域名进行特殊处理，到最后 Acore 将直接使用 go 自带的 Dial 发起连接，优先级固定为 RFC6724 的默认值（不会遵守 gai.conf 等配置），通常来说为 IPv6 优先。
+- 当填写其他值时，将使用 Acore [内置 DNS 服务器](dns.md) 进行解析。若不存在DNSObject，则使用系统DNS。若有多个符合条件的IP地址时，核心会随机选择一个IP作为目标IP。
 - `"IPv4"` 代表尝试仅使用 IPv4 进行连接，`"IPv4v6"` 代表尝试使用 IPv4 或 IPv6 连接，但对于双栈域名，使用 IPv4。（v4v6 调换后同理，不再赘述）
 - 当在内置DNS设置了 `"queryStrategy"` 后，实际行为将会与这个选项取并，只有都被包含的IP类型才会被解析，如 `"queryStrategy": "UseIPv4"` `"domainStrategy": "UseIP"`，实际上等同于 `"domainStrategy": "UseIPv4"`。
 - 当使用 `"Use"` 开头的选项时，若解析结果不符合要求（如，域名只有IPv4解析结果但使用了UseIPv6），则会回落回AsIs。
@@ -719,36 +782,32 @@ OCSP 装订更新间隔，单位为秒，默认值为 0. 任意非 0 值将启�
 
 一句话版本：连接到服务器，需要等待 DNS 查询结果；完成 DNS 查询，需要连接到服务器。
 
-> Tony: 先有鸡还是先有蛋?
-
 详细解释：
 
 1. 触发条件：代理服务器（proxy.com）。内置 DNS 服务器，非 Local 模式。
-2. Xray 尝试向 proxy.com 建立 TCP 连接 **前** ，通过内置 DNS 服务器查询 proxy.com。
+2. Acore 尝试向 proxy.com 建立 TCP 连接 **前** ，通过内置 DNS 服务器查询 proxy.com。
 3. 内置 DNS 服务器向 dns.com 建立连接，并发送查询，以获取 proxy.com 的 IP。
 4. **不当的** 的路由规则，导致 proxy.com 代理了步骤 3 中发出的查询。
-5. Xray 尝试向 proxy.com 建立另一个 TCP 连接。
+5. Acore 尝试向 proxy.com 建立另一个 TCP 连接。
 6. 在建立连接前，通过内置 DNS 服务器查询 proxy.com。
 7. 内置 DNS 服务器复用步骤 3 中的连接，发出查询。
 8. 问题出现。步骤 3 中连接的建立，需要等待步骤 7 中的查询结果；步骤 7 完成查询，需要等待步骤 3 中的连接完全建立。
-9. Good Game！
+9. 两者互相等待，连接无法建立。
 
 解决方案：
 
 - 改内置 DNS 服务器的分流。
 - 用 Hosts。
-- ~~如果你还是不知道解决方案，就别用这个功能了。~~
 
 因此，**不建议** 经验不足的用户擅自使用此功能。
 :::
 
 > `dialerProxy`: ""
 
-一个 destination 的标识（outbound 或 balancer）。当值不为空时，将解析并使用该 destination 发出连接。此选项可用于支持底层传输方式的链式转发。
+一个 destination 的标识：出站 `tag`，或[负载均衡](./balancer.md)的 `tag`（先选出一个具体出站再转发）。当值不为空时，本出站的底层连接将交给该 destination 发出。此选项可用于支持底层传输方式的链式转发。找不到对应的出站时连接失败。
 
-::: danger
-此选项与 ProxySettingsObject.Tag 不兼容
-:::
+- 设置后，本出站的 `sendThrough` / `sendThrough6` 不生效。
+- 指向 `freedom` 出站时，Acore 不经过该出站转发，而是直接拨号，并采用该 freedom 出站的 `sendThrough` / `targetStrategy`、`domainStrategy`、`redirect`，以及本 sockopt 未设置而该 freedom 出站设置了的 sockopt 项（例如 `mark`、`interface`）。该 freedom 出站在自身转发流程中才生效的设置（`fragment`、`noises`、`proxyProtocol` 等）此时**不起作用**。
 
 > `acceptProxyProtocol`: true | false
 
@@ -764,9 +823,9 @@ OCSP 装订更新间隔，单位为秒，默认值为 0. 任意非 0 值将启�
 
 TCP 空闲时间阈值，单位为秒。当 TCP 连接空闲时间达到这个阈值时，将开始发送 Keep-Alive 探测包。
 
-对于出站, xray 使用 Chrome 的默认值 idle 与 interval 均为 45s, 该选项与 `tcpKeepAliveInterval` 任意一个设置为负数将禁用该默认 keepalive, 正数则会覆盖该默认值。
+对于出站，Acore 使用 Chrome 的默认值 idle 与 interval 均为 45s，该选项与 `tcpKeepAliveInterval` 任意一个设置为负数将禁用该默认 keepalive，正数则会覆盖该默认值。两者一正一负会使连接报错。
 
-对于入站, Keep-Alive 默认禁用，该选项与 `tcpKeepAliveInterval` 任意一个非零时启用，如果只设置二者之一那么另一个将跟随操作系统设置。
+对于入站，Keep-Alive 默认禁用，该选项与 `tcpKeepAliveInterval` 任意一个为正数时启用，如果只设置二者之一那么另一个将跟随操作系统设置。
 
 > `tcpKeepAliveInterval`: number
 
@@ -774,9 +833,9 @@ TCP 进入 Keep-Alive 状态后发送 Keep-Alive 数据包间的时间间隔，�
 
 > `tcpUserTimeout`: number
 
-单位为毫秒。详细介绍：https://github.com/grpc/proposal/blob/master/A18-tcp-user-timeout.md
+单位为毫秒。仅支持 Linux。详细介绍：https://github.com/grpc/proposal/blob/master/A18-tcp-user-timeout.md
 
-> `tcpcongestion`: ""
+> `tcpCongestion`: ""
 
 TCP 拥塞控制算法。仅支持 Linux。
 不配置此项表示使用系统默认值。
@@ -795,20 +854,34 @@ TCP 拥塞控制算法。仅支持 Linux。
 
 > `interface`: ""
 
-指定绑定出口网卡名称，支持 linux / iOS / Mac OS / Windows。
+指定绑定出口网卡名称，支持 linux / iOS / Mac OS / Windows。`sendThrough` 的 `interface*` 模式也从这里读取网卡。
 
-> `V6Only`: true | false
+> `v6only`: true | false
 
-填写 `true` 时，监听 `::` 地址仅接受 IPv6 连接。仅支持 Linux。
+填写 `true` 时，监听 `::` 地址仅接受 IPv6 连接。支持 Linux、macOS、Windows。
 
 > `tcpWindowClamp`: number
 
-绑定通告的 windows 大小为该值。内核会在它与 SOCK_MIN_RCVBUF/2 之间选一个最大值。
+绑定通告的 windows 大小为该值。内核会在它与 SOCK_MIN_RCVBUF/2 之间选一个最大值。仅支持 Linux。
 
 > `tcpMptcp`: true | false
 
-默认值 `false`，填写 `true` 时，启用 [Multipath TCP](https://en.wikipedia.org/wiki/Multipath_TCP)，仅客户端参数，因为 golang 在 1.24+ 版本已默认在监听时启用 MPTCP.
+默认值 `false`，填写 `true` 时，启用 [Multipath TCP](https://en.wikipedia.org/wiki/Multipath_TCP)，入站监听与出站拨号均可设置。Acore 使用的 Go 版本在系统支持时已默认在监听端启用 MPTCP，因此主要用于出站。
 当前仅支持Linux，需要Linux Kernel 5.6及以上。
+
+> `penetrate`: true | false
+
+仅对配置了 `downloadSettings` 的 XHTTP 出站有效，写在外层（上行）`streamSettings.sockopt` 中：为 `true` 时，下行连接也使用这份 sockopt（替换 `downloadSettings` 自己的 `sockopt`）。默认值为 `false`。
+
+> `sourcePortSync`: true | false
+
+仅用于透明入站经过 `freedom` 直连出站的场景。启用后，出站 socket 优先使用透明入站的来源端口；TCP 遇到本地端口占用类错误时保留源 IP 并回退到随机源端口，其他绑定错误仍会导致连接失败。源 IP 仍由 `sendThrough` 决定：`srcip` 保留来源 IP，固定地址或系统路由可用于端口保留 NAT。若后续 SNAT 规则会改写端口，仍需在防火墙侧保证端口保留。相同五元组的前后腿需要使用 conntrack zone 隔离。默认值为 `false`。
+
+> `trustedXForwardedFor`: \[ string \]
+
+仅用于 WebSocket、HTTPUpgrade、XHTTP、gRPC 入站。一个 HTTP 请求头名称列表（gRPC 为请求 metadata）：请求同时带有 `X-Forwarded-For` 和列表中任一请求头时，才使用 `X-Forwarded-For` 中的第一个 IP 作为来源地址。用于前置 CDN 或反向代理的场景，例如 `["CF-Connecting-IP"]`，或填写反向代理才会添加的自定义请求头。
+
+未配置时忽略 `X-Forwarded-For`，始终使用真实连接的来源地址（收到该请求头时打印告警）；已配置但请求不带列表中的请求头时，同样忽略并记录可能伪造的 `X-Forwarded-For`。
 
 > `tcpNoDelay`: true | false
 
@@ -816,9 +889,9 @@ TCP 拥塞控制算法。仅支持 Linux。
 
 > `addressPortStrategy`: "none" | "SrvPortOnly" | "SrvAddressOnly" | "SrvPortAndAddress" | "TxtPortOnly" | "TxtAddressOnly" | "TxtPortAndAddress"
 
-使用 SRV 记录或 TXT 记录指定出站使用的目标地址/端口，默认 `none` 即关闭
+使用 SRV 记录或 TXT 记录指定出站使用的目标地址/端口，默认 `none` 即关闭。取值不区分大小写，其他取值会使配置报错。
 
-查询直接通过系统DNS而不是Xray的内置DNS, 尝试去查询的域名将会是出站中的域名。如果查询失败请求会按原地址和端口发出
+查询直接通过系统 DNS 而不是 Acore 的内置 DNS，尝试去查询的域名将会是出站中的域名。如果查询失败请求会按原地址和端口发出
 
 `Srv` 开头代表查询 SRV 记录(标准格式), `Txt` 开头代表查询 TXT 记录(格式形如 `127.0.0.1:80`)
 
@@ -830,7 +903,7 @@ PS: 如果有正常上网的域名流量被 AsIs 的 freedom 出站送过来，�
 
 > `customSockopt`: []
 
-一个数组，用于高级用户指定需要的任何 sockopt, 理论上上述所有与连接有关的设置均可以在此等价设置, 自然也可以设置存在但是核心未添加的其他选项。目前支持 Linux Winows Darwin 操作系统。下方示例等价于核心中的 `"tcpcongestion": "bbr"`
+一个数组，用于高级用户指定需要的任何 sockopt, 理论上上述所有与连接有关的设置均可以在此等价设置, 自然也可以设置存在但是核心未添加的其他选项。目前支持 Linux Windows Darwin 操作系统。下方示例等价于核心中的 `"tcpCongestion": "bbr"`
 
 使用前请确保你了解 Socket 编程。
 
@@ -838,6 +911,7 @@ PS: 如果有正常上网的域名流量被 AsIs 的 freedom 出站送过来，�
 "customSockopt": [
   {
     "system": "linux",
+    "network": "tcp",
     "type": "str",
     "level":"6",
     "opt": "13",
@@ -850,6 +924,10 @@ PS: 如果有正常上网的域名流量被 AsIs 的 freedom 出站送过来，�
 
 可选，指定生效的系统，如果运行的系统不匹配则跳过该 sockopt. 目前可选 `linux` `windows` `darwin` (全部小写). 若留空则直接执行
 
+> `network`: ""
+
+可选，按网络类型前缀过滤：如 `"tcp"` 匹配 tcp4/tcp6，`"udp"` 匹配 udp4/udp6。留空时对所有网络类型生效。
+
 > `type`: ""
 
 必填，设置的类型，目前可选int或str.
@@ -860,11 +938,10 @@ PS: 如果有正常上网的域名流量被 AsIs 的 freedom 出站送过来，�
 
 > `opt`: ""
 
-操作的选项名称，使用十进制(此处示例为 TCP_CONGESTION 的值 定义为 0xd 转换为10进制即为13)
+必填，操作的选项名称，使用十进制(此处示例为 TCP_CONGESTION 的值 定义为 0xd 转换为10进制即为13)
 
 > `value`: ""
 
 要设置的选项值，此处示例为设置为bbr.
 
 当 type 指定为 int 时需要使用十进制数字。
-

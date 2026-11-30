@@ -1,6 +1,6 @@
-# Xray Features in Detail
+# Acore Features in Detail
 
-Xray has the following features:
+Acore has the following features:
 
 - [XTLS Deep Dive](xtls.md)
 - [Fallback](fallback.md)
