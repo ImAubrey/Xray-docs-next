@@ -42,4 +42,4 @@ mKCP 是流式传输协议，由 [KCP 协议](https://github.com/skywind3000/kcp
 
 ### AXPath
 
-AXPath 是 Acore 独有的多路径传输层，配置见 [AXPath](/config/transports/axpath.md)，线协议与架构见仓库的 [AXPATH_ARCHITECTURE.md](https://github.com/ImAubrey/acore/blob/main/docs/design/AXPATH_ARCHITECTURE.md) 和 [AXPATH_V4_CREDIT.md](https://github.com/ImAubrey/acore/blob/main/docs/design/AXPATH_V4_CREDIT.md)。
+AXPath 是 Acore 独有的多路径传输层，配置见 [AXPath](/config/transports/axpath.md)，线协议与架构见仓库的 `docs/design/AXPATH_ARCHITECTURE.md` 和 `docs/design/AXPATH_V4_CREDIT.md`。

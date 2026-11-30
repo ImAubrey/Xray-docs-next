@@ -19,7 +19,7 @@
 
 ## 7.2 安装 Acore
 
-首先，Acore 就是 [ImAubrey/acore](https://github.com/ImAubrey/acore) 开源项目（基于 `MPL-2.0` 开源协议，派生自上游 [XTLS/Xray-core](https://github.com/XTLS/Xray-core)）编译出来的一个二进制程序 `acore`。你把这个程序放在服务器运行，它就是服务器端；你把它下载到本地电脑运行，它就是客户端。主要区别来源于【配置】。
+首先，Acore 是一个名为 `acore` 的二进制程序，派生自上游 [XTLS/Xray-core](https://github.com/XTLS/Xray-core)。你把这个程序放在服务器运行，它就是服务器端；在本地电脑运行，它就是客户端。主要区别来源于【配置】。
 
 Acore **没有**官方的一键安装脚本，我们就手动安装。别担心，一共也就十来条命令，而且每一条都会用到前面学过的知识，正好复习一下。安装完成后，文件会放在下面这些位置（以后查错时会经常用到）：
 
@@ -32,7 +32,7 @@ Acore **没有**官方的一键安装脚本，我们就手动安装。别担心�
 | `/etc/systemd/system/acore.service` | 让 `systemd` 管理 Acore 的服务文件 |
 
 ::: tip
-其他安装方式（比如 Docker 镜像 `ghcr.io/imaubrey/acore`、从源码编译）请看[下载安装](/document/install.md)。本文坚持手动安装，因为每一步你都看得见、改得了。
+其他安装方式（比如 Docker 镜像、从源码编译）请看[下载安装](/document/install.md)。本文坚持手动安装，因为每一步你都看得见、改得了。
 :::
 
 1. 小小白白 Linux 基础命令：
@@ -53,9 +53,9 @@ Acore **没有**官方的一键安装脚本，我们就手动安装。别担心�
    - 显示 `x86_64`：下载 `Acore-linux-64.zip`（本文以它为例）
    - 显示 `aarch64`：下载 `Acore-linux-arm64-v8a.zip`，下面命令里的文件名也要跟着换
 
-   所有版本都在 [Acore 的 Releases 页面](https://github.com/ImAubrey/acore/releases)，每个压缩包旁边都有一个同名的 `.dgst` 校验文件。
+   从发行方取得平台对应的压缩包和同版本的 `.dgst` 校验文件。
 
-3. 安装解压工具，建立一个临时文件夹并下载压缩包和校验文件：
+3. 安装解压工具并准备安装文件夹。
 
    ```shell
    sudo apt update && sudo apt install unzip
@@ -65,14 +65,7 @@ Acore **没有**官方的一键安装脚本，我们就手动安装。别担心�
    mkdir -p ~/acore_install && cd ~/acore_install
    ```
 
-   ```shell
-   wget https://github.com/ImAubrey/acore/releases/latest/download/Acore-linux-64.zip
-   wget https://github.com/ImAubrey/acore/releases/latest/download/Acore-linux-64.zip.dgst
-   ```
-
-   ::: tip
-   `latest/download` 会自动指向最新的正式版本。如果你想安装某个指定版本，把链接里的 `latest/download` 换成 `download/v版本号` 即可（Acore 的版本号是日期，比如 `download/v2026.11.29`）。
-   :::
+   将已经取得的压缩包和校验文件传到服务器的 `~/acore_install` 后再继续。
 
 4. 校验压缩包。下载的文件有没有损坏、有没有被人调包，对一对“指纹”就知道了：
 
@@ -126,7 +119,7 @@ Acore **没有**官方的一键安装脚本，我们就手动安装。别担心�
    ```ini
    [Unit]
    Description=Acore Service
-   Documentation=https://github.com/ImAubrey/acore
+   Documentation=https://acore-docs.pages.dev/
    After=network.target nss-lookup.target
 
    [Service]

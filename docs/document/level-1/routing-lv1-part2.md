@@ -179,7 +179,7 @@
 - `process`
 - `ruleTag`、`requireRuleTag`（规则标记与链式匹配）
 
-但这些内容实在是过多，全部展开就远远不是 `level-1` 的内容了，所以，需要这些复杂条件的朋友，请仔细阅读 [《基础配置模块 - 路由》文档](../../config/routing.md) 自学哦！发现文档有问题，可以到 [ImAubrey/acore 的 Issues](https://github.com/ImAubrey/acore/issues) 反馈。
+但这些内容实在是过多，全部展开就远远不是 `level-1` 的内容了，所以，需要这些复杂条件的朋友，请仔细阅读 [《基础配置模块 - 路由》文档](../../config/routing.md) 自学哦！发现文档有问题，可以到 [文档问题跟踪](https://github.com/ImAubrey/Xray-docs-next/issues) 反馈。
 
 ## 6. “霸业初定”：路由规则整体回顾
 

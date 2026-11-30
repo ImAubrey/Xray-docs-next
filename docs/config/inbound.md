@@ -80,7 +80,7 @@ v2026.11.29 起提供。专用 DNS 入站（例如把 53 端口转给 `dns` 出�
 
 - `tun` 入站（从网卡读取数据，不监听端口）；
 - `network` 只有 `icmp` 的 dokodemo-door；
-- `streamSettings.sockopt.tproxy` 为 `"ebpf"` 的 dokodemo-door（由内核分配端口，配合顶层 [`ebpfTproxy`](/config/ebpftproxy.md) 使用，见 [EBPF_TPROXY.md](https://github.com/ImAubrey/acore/blob/main/docs/design/EBPF_TPROXY.md)）。
+- `streamSettings.sockopt.tproxy` 为 `"ebpf"` 的 dokodemo-door（由内核分配端口，配合顶层 [`ebpfTproxy`](/config/ebpftproxy.md) 使用，见 `docs/design/EBPF_TPROXY.md`）。
 
 除此之外（以及监听 Unix domain socket 时），不填 `port` 会报错。
 

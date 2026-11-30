@@ -179,7 +179,7 @@ Not yet covered in this article:
 - `process`
 - `ruleTag`, `requireRuleTag` (rule tagging and chained matching)
 
-However, expanding on all these would be too much content, far beyond the scope of `level-1`. Therefore, friends who need these complex conditions, please carefully read the [[Basic Configuration Module - Routing] documentation](../../config/routing.md) to learn on your own! If you find a problem in the documentation, report it in the [ImAubrey/acore Issues](https://github.com/ImAubrey/acore/issues).
+However, expanding on all these would be too much content, far beyond the scope of `level-1`. Therefore, friends who need these complex conditions, please carefully read the [[Basic Configuration Module - Routing] documentation](../../config/routing.md) to learn on your own! If you find a problem in the documentation, report it in the [documentation issue tracker](https://github.com/ImAubrey/Xray-docs-next/issues).
 
 ## 6. "The Empire is Set": A Comprehensive Review of Routing Rules
 

@@ -268,6 +268,7 @@ export const sidebar: DefaultTheme.Config["sidebar"] = {
       link: "/ru/document/level-2/",
       collapsed: true,
       items: [
+        { text: "Трёхступенчатое реле", link: "/ru/document/level-2/three-stage-relay.md" },
         {
           text: "Введение в прозрачный прокси",
           link: "/ru/document/level-2/transparent_proxy/transparent_proxy.md"

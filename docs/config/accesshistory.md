@@ -95,4 +95,4 @@ go build -tags acore_no_access_history -o acore ./main
 
 `accessHistory`（本机 SQLite）和 [`flowExport`](/config/flowexport.md)（IPFIX 导出到集中采集器）相互独立，可以单独或同时启用，各有自己的队列和计数。
 
-设计说明见 [ACCESS_HISTORY_DESIGN.md](https://github.com/ImAubrey/acore/blob/main/docs/design/ACCESS_HISTORY_DESIGN.md)。
+设计说明见 `docs/design/ACCESS_HISTORY_DESIGN.md`。

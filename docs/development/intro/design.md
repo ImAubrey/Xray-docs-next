@@ -11,7 +11,7 @@
 
 每一层内包含数个模块，模块间互相独立，同类型的模块可无缝替换。
 
-代码位于仓库的 `go-main/` 目录（Go 模块 `github.com/ImAubrey/acore`）。各功能的接口定义在 `go-main/features/` 下，具体实现在 `go-main/app/`、`go-main/proxy/` 和 `go-main/transport/` 下；JSON 配置由 `go-main/infra/conf/` 解析为各模块的 protobuf 配置。
+代码位于仓库的 `go-main/` 目录。各功能的接口定义在 `go-main/features/` 下，具体实现在 `go-main/app/`、`go-main/proxy/` 和 `go-main/transport/` 下；JSON 配置由 `go-main/infra/conf/` 解析为各模块的 protobuf 配置。
 
 ### 应用层
 
@@ -39,11 +39,11 @@
 
 #### 入站代理
 
-- 实现 [proxy.Inbound](https://github.com/ImAubrey/acore/blob/main/go-main/proxy/proxy.go) 接口；
+- 实现 `proxy.Inbound` 接口，定义见 `go-main/proxy/proxy.go`。
 
 #### 出站代理
 
-- 实现 [proxy.Outbound](https://github.com/ImAubrey/acore/blob/main/go-main/proxy/proxy.go) 接口；
+- 实现 `proxy.Outbound` 接口，定义见 `go-main/proxy/proxy.go`。
 
 ### 传输层
 

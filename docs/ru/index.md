@@ -52,15 +52,15 @@ Acore — сетевое прокси-ядро, производное от [XTL
 
 ## С чего начать
 
-- Установка: [Загрузка и установка](/ru/document/install.md); скачайте `Acore-<платформа>.zip` со страницы [GitHub Releases](https://github.com/ImAubrey/acore/releases)
+- Установка: [Загрузка и установка](/ru/document/install.md) из архива поставщика `Acore-<платформа>.zip`
 - Конфигурация: [Конфигурационный файл](/ru/config/), [Переменные среды](/ru/config/features/env.md)
 - Переход с вышестоящего проекта: [Переход с Xray-core](/ru/about/migrate.md)
 - Руководство для новичков: [Простые разговоры о сложном](/ru/document/level-0/)
 - Разработка и сборка: [Руководство по разработке](/ru/development/)
 - Релизы: [Выпуски](/ru/about/news.md)
-- Обратная связь: [GitHub Issues](https://github.com/ImAubrey/acore/issues)
+- Отзывы о документации: [GitHub Issues](https://github.com/ImAubrey/Xray-docs-next/issues)
 
 ## Лицензия
 
-- Код: [Mozilla Public License 2.0](https://github.com/ImAubrey/acore/blob/main/docs/LICENSE). Файлы, производные от Xray-core, сохраняют исходные условия MPL-2.0.
+- Лицензия исходного проекта: [Mozilla Public License 2.0](https://www.mozilla.org/MPL/2.0/). Файлы, производные от Xray-core, сохраняют исходные условия MPL-2.0.
 - Документация: CC-BY-SA 4.0. Этот сайт создан на основе документации Xray сообщества Project X.

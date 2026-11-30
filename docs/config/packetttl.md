@@ -65,4 +65,4 @@ TCP 的入站 TTL 只能由 eBPF 数据面提供（内置 TC 程序在 SYN 时�
 - `packetTTL` 本身不是热重载目标。它在构建配置时写入 `dokodemo-door` 入站和 `freedom` 出站的 socket 设置，因此修改后需要重启内核，或用 Metrics `/core/hotreload` 重载 `inbounds` 与 `outbounds`；`tcpSynGateMaxTTL` 属于 eBPF 数据面，修改后需要重启。
 - `fixed` 模式只设置出站 socket，不会额外开启入站 TTL 接收。
 
-设计说明见 [EBPF_TPROXY.md](https://github.com/ImAubrey/acore/blob/main/docs/design/EBPF_TPROXY.md)。
+设计说明见 `docs/design/EBPF_TPROXY.md`。

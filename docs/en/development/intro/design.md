@@ -11,7 +11,7 @@ The core is divided into three layers: Application Layer, Proxy Layer, and Trans
 
 Each layer contains several modules. Modules are independent of each other, and modules of the same type can be seamlessly replaced.
 
-The code is in the `go-main/` directory of the repository (Go module `github.com/ImAubrey/acore`). The interfaces of each feature are defined under `go-main/features/`, and the implementations live under `go-main/app/`, `go-main/proxy/` and `go-main/transport/`; `go-main/infra/conf/` parses the JSON configuration into each module's protobuf configuration.
+The code is in the `go-main/` directory of the repository. The interfaces of each feature are defined under `go-main/features/`, and the implementations live under `go-main/app/`, `go-main/proxy/` and `go-main/transport/`; `go-main/infra/conf/` parses the JSON configuration into each module's protobuf configuration.
 
 ### Application Layer
 
@@ -39,11 +39,11 @@ The two parts are independent of each other. An inbound proxy does not depend on
 
 #### Inbound Proxy
 
-- Implements the [proxy.Inbound](https://github.com/ImAubrey/acore/blob/main/go-main/proxy/proxy.go) interface.
+- Implements the `proxy.Inbound` interface defined in `go-main/proxy/proxy.go`.
 
 #### Outbound Proxy
 
-- Implements the [proxy.Outbound](https://github.com/ImAubrey/acore/blob/main/go-main/proxy/proxy.go) interface.
+- Implements the `proxy.Outbound` interface defined in `go-main/proxy/proxy.go`.
 
 ### Transport Layer
 

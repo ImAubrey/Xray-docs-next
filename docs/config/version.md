@@ -50,4 +50,4 @@ REALITY 握手中上报的兼容版本号另有来源：`go-main/core/core.go` �
 Acore 2026.11.29 (Acore, Penetrates Everything.) <build> (<Go 版本> <os>/<arch>)
 ```
 
-v2026.11.25 及更早的发布显示 `Acore 25.12.8 (...)`。其中 `<build>` 是编译时通过 `-X github.com/ImAubrey/acore/core.build=<commit>` 写入的提交号（Releases 中的包取自 `git describe --always --dirty`，自行编译未设置时为 `Custom`）。详见 [命令参数](/document/command.md#acore-version)。
+v2026.11.25 及更早的发布显示 `Acore 25.12.8 (...)`。其中 `<build>` 是编译时通过 `-X <module-path>/core.build=<commit>` 写入的提交号（Releases 中的包取自 `git describe --always --dirty`，自行编译未设置时为 `Custom`）。详见 [命令参数](/document/command.md#acore-version)。

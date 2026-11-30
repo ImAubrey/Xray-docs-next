@@ -2,6 +2,6 @@
 
 Acore has no sponsorship or donation channels.
 
-- Bug reports and feature requests: [GitHub Issues](https://github.com/ImAubrey/acore/issues)
-- Core changes: open a Pull Request against [ImAubrey/acore](https://github.com/ImAubrey/acore); the development workflow is described in [Development Standards](/en/development/intro/guide.md)
+- Documentation feedback: [GitHub Issues](https://github.com/ImAubrey/Xray-docs-next/issues)
+- Core issues and feature requests: contact the maintainer through your software distribution channel.
 - Documentation changes: open a Pull Request against [ImAubrey/Xray-docs-next](https://github.com/ImAubrey/Xray-docs-next); see [Contributing to the Documentation](/en/document/document.md)

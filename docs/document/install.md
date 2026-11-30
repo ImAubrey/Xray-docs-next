@@ -1,6 +1,6 @@
 # 下载安装
 
-Acore 的获取方式有三种：从 [GitHub Releases](https://github.com/ImAubrey/acore/releases) 下载预编译包、使用 Docker 镜像 `ghcr.io/imaubrey/acore`、从源码编译。
+使用发行方提供的预编译包或 Docker 镜像。已取得本地内核源码的读者也可以自行编译。
 
 ::: warning
 Acore 没有官方的一键安装脚本，也没有发布到 apt、Homebrew、AUR、Scoop 等包管理器。网上面向 Xray 的安装脚本、软件包和 Docker 镜像安装的是上游 Xray-core，不是 Acore。
@@ -97,14 +97,7 @@ Windows 可在 PowerShell 中运行 `Get-FileHash .\Acore-windows-64.zip -Algori
 
 ### 手动安装
 
-1. 下载压缩包和摘要文件，并按 [验证安装包](#验证安装包) 校验：
-
-   ```bash
-   curl -LO https://github.com/ImAubrey/acore/releases/latest/download/Acore-linux-64.zip
-   curl -LO https://github.com/ImAubrey/acore/releases/latest/download/Acore-linux-64.zip.dgst
-   ```
-
-   `latest` 指向最新的正式版本。需要指定版本时，把 `latest/download` 换成 `download/vYYYY.MM.DD`。
+1. 从发行方取得对应平台的 ZIP 压缩包和同版本的 `.dgst` 摘要文件，放在同一目录，按 [验证安装包](#验证安装包) 校验。
 
 2. 解压并安装：
 
@@ -138,7 +131,7 @@ Windows 可在 PowerShell 中运行 `Get-FileHash .\Acore-windows-64.zip -Algori
 ```ini
 [Unit]
 Description=Acore Service
-Documentation=https://github.com/ImAubrey/acore
+Documentation=https://acore-docs.pages.dev/
 After=network.target nss-lookup.target
 
 [Service]
@@ -214,7 +207,7 @@ Windows 上 Acore 只在程序所在目录（或环境变量 `ACORE_LOCATION_ASS
 
 ## Docker 安装方式
 
-Acore 的镜像为 `ghcr.io/imaubrey/acore`，由仓库的 `.github/workflows/docker.yml` 在 GitHub Actions 中随发布构建并推送。能拉取到哪些标签，以 ghcr.io 上实际存在的为准；拉取不到时，可以按下文 [自行构建镜像](#自行构建镜像)。镜像的构建规则：
+以下示例使用本地的 `acore:local` 镜像。导入发行方提供的镜像后，可用 `docker tag` 将已导入的镜像标记为 `acore:local`，也可以按下文 [自行构建镜像](#自行构建镜像)。镜像的构建规则如下。
 
 - 标签：版本号去掉开头的 `v`（如 `vYYYY.MM.DD` 对应 `YYYY.MM.DD`）；正式版本同时更新 `latest`。
 - 架构：`linux/amd64`、`linux/arm64/v8`、`linux/arm/v7`、`linux/arm/v6`、`linux/386`、`linux/ppc64le`、`linux/s390x`、`linux/riscv64`、`linux/loong64`。
@@ -228,7 +221,7 @@ docker run -d --name acore --restart=on-failure \
   -v /srv/acore/config:/usr/local/etc/acore \
   -v /srv/acore/log:/var/log/acore \
   -p 443:443 \
-  ghcr.io/imaubrey/acore:latest
+  acore:local
 ```
 
 挂载的配置目录需要对 UID 65532 可读，日志目录需要可写。容器内的时区默认为 `Etc/UTC`，可以用 `-e TZ=Asia/Shanghai` 等方式修改。
@@ -248,11 +241,9 @@ docker run -d --name acore --restart=on-failure \
 
 ### 自行构建镜像
 
-在仓库根目录用 `.github/docker/Dockerfile` 构建（需要 BuildKit，构建时会从 Loyalsoldier/v2ray-rules-dat 下载 geodata）：
+在本地内核源码根目录用 `.github/docker/Dockerfile` 构建（需要 BuildKit，构建时会从 Loyalsoldier/v2ray-rules-dat 下载 geodata）：
 
 ```bash
-git clone https://github.com/ImAubrey/acore.git
-cd acore
 docker build -f .github/docker/Dockerfile -t acore:local .
 ```
 
@@ -260,15 +251,13 @@ docker build -f .github/docker/Dockerfile -t acore:local .
 
 ## 源码编译
 
-需要 Go（版本见 `go-main/go.mod`）。geodata 不在源码中，需要另行从 Loyalsoldier/v2ray-rules-dat 下载。
+进入已取得的本地内核源码的 `go-main/` 目录。需要 Go（版本见 `go.mod`）。geodata 可以从 Loyalsoldier/v2ray-rules-dat 取得。
 
 ```bash
-git clone https://github.com/ImAubrey/acore.git
-cd acore/go-main
 CGO_ENABLED=0 go build -o acore -trimpath -buildvcs=false -ldflags="-s -w -buildid=" ./main
 ```
 
-- 嵌入提交号（显示在 `acore version` 中）：在 `-ldflags` 中加入 `-X github.com/ImAubrey/acore/core.build=$(git describe --always --dirty)`。不设置时显示为 `Custom`。
+- 如需在 `acore version` 中显示提交号，按 [编译 Acore](/development/intro/compile.md) 中的方式设置构建标识。
 - 交叉编译：设置 `GOOS`、`GOARCH`（以及 `GOARM`、`GOMIPS` 等），如 `GOOS=linux GOARCH=arm64`。Windows 目标请输出为 `acore.exe`。
 - 不需要本地访问历史（SQLite）的自定义构建可以加 `-tags acore_no_access_history`。
 

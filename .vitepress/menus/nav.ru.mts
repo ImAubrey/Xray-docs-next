@@ -7,6 +7,7 @@ export const nav: DefaultTheme.Config["nav"] = [
     items: [
       { text: "Обзор", link: "/ru/config/features/" },
       { text: "Базовая конфигурация", link: "/ru/config/" },
+      { text: "Трёхступенчатое реле", link: "/ru/document/level-2/three-stage-relay.md" },
       { text: "Входящие подключения", link: "/ru/config/inbounds/" },
       { text: "Исходящие подключения", link: "/ru/config/outbounds/" },
       { text: "Транспортный уровень", link: "/ru/config/transports/" }
@@ -33,7 +34,7 @@ export const nav: DefaultTheme.Config["nav"] = [
       { text: "Выпуски", link: "/ru/about/news.md" },
       {
         text: "Сообщить о проблеме",
-        link: "https://github.com/ImAubrey/acore/issues"
+        link: "https://github.com/ImAubrey/Xray-docs-next/issues"
       }
     ]
   }

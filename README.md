@@ -5,7 +5,7 @@
 - 这里是 Acore 的公开文档仓库，使用 [VitePress](https://vitepress.dev/) 构建。可以直接阅读 [Acore 文档首页](docs/index.md)。
 - 页面源文件在 `docs/`：简体中文在根目录（以中文为准），`docs/en/`、`docs/ru/` 为英文和俄文镜像。
 - 站点配置在 `.vitepress/`：`config.mts`、导航 `menus/nav*.mts`、侧边栏 `menus/sidebar*.mts`、主题 `theme/`。
-- 内核源码、发布产物及部分技术参考位于 [ImAubrey/acore](https://github.com/ImAubrey/acore)，需有内核仓库访问权限。
+- 内核的安装步骤见[下载安装](docs/document/install.md)，版本摘要见[发布记录](docs/about/news.md)。
 - 文档内容基于 Project X 社区的 Xray 文档修改，根据 CC-BY-SA 4.0 许可协议授权（见 `LICENSE`）。
 
 ## 帮助我们改进文档

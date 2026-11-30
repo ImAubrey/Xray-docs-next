@@ -4,11 +4,11 @@
 
 ### Version Control
 
-Acore's code, documentation and companion tools all live in one GitHub repository: [ImAubrey/acore](https://github.com/ImAubrey/acore).
+These directories describe a local Acore source checkout. See [Contributing to the Documentation](/en/document/document.md) for documentation changes.
 
 | Directory | Contents |
 | --- | --- |
-| `go-main/` | The core, Go module `github.com/ImAubrey/acore` |
+| `go-main/` | The core |
 | `ui/` | `ui/web/` React frontend, `ui/dash/acore-dash/` dashboard frontend |
 | `tools/acore-flowd/` | IPFIX collector (separate Go module) |
 | `plugins/` | OpenWrt LuCI plugin `luci-app-acore-metrics`, `sendthrough-updater` (each built separately) |
@@ -42,7 +42,7 @@ You can use [Git](https://git-scm.com/) to fetch the code.
 
 ### Before Writing Code
 
-If you find any issues or have any ideas for the project, please create an [issue](https://github.com/ImAubrey/acore/issues) for discussion to reduce repetitive work and time spent on code.
+Discuss documentation problems in the [documentation issue tracker](https://github.com/ImAubrey/Xray-docs-next/issues). Coordinate core changes with the maintainer through your software distribution channel.
 
 ### Modifying Code
 
@@ -57,21 +57,21 @@ If you find any issues or have any ideas for the project, please create an [issu
 
 ### Pull Request
 
-- Before submitting a PR, please run `git pull https://github.com/ImAubrey/acore.git main` to ensure the merge can proceed smoothly.
+- Before opening a PR, configure `upstream` for the original repository you work with, then update your local `main`.
 - One PR should do one thing. If there are fixes for multiple bugs, please submit a separate PR for each bug.
 - Due to the special requirements of Golang (Package path), the PR process for Go projects differs from other projects. The recommended process is as follows:
   1. Fork this project first and create your own `github.com/<your_name>/acore` repository.
   2. Clone your own repository locally: `git clone https://github.com/<your_name>/acore.git`.
   3. Create a new branch based on the `main` branch, e.g., `git branch issue24 main`.
   4. Make changes and commit them on the newly created branch.
-  5. Before pushing the completed branch to your own repository, switch to the `main` branch and run `git pull https://github.com/ImAubrey/acore.git main` to pull the latest remote code.
+  5. Before pushing the completed branch to your own repository, switch to the `main` branch and run `git pull --ff-only upstream main` to pull the latest remote code.
   6. If new remote code was pulled in the previous step, switch back to the branch you created and run `git rebase main` to perform the branch merge operation. If you encounter file conflicts, you need to resolve them.
   7. After the previous step is completed, you can push your created branch to your own repository: `git push -u origin your-branch`.
-  8. Finally, send a PR from the newly pushed branch in your repository to the `main` branch of `ImAubrey/acore`.
+  8. Open a PR from your pushed branch to the `main` branch of the core repository you have access to.
   9. In the title and body of the PR, please fully describe the problem solved / new feature added / intention of the code changes, etc.
   10. Wait patiently for the developers' response.
 
-In a forked repository, the import paths of the Go code are still `github.com/ImAubrey/acore/...`; they do not need to be changed.
+Keep the module path declared in `go-main/go.mod` when using a fork. Go import paths stay the same.
 
 ### Changes to Code
 

@@ -7,6 +7,7 @@ export const nav: DefaultTheme.Config["nav"] = [
     items: [
       { text: "Feature Details", link: "/en/config/features/" },
       { text: "Basic Configuration", link: "/en/config/" },
+      { text: "Three-stage relay", link: "/en/document/level-2/three-stage-relay.md" },
       { text: "Inbound Protocols", link: "/en/config/inbounds/" },
       { text: "Outbound Protocols", link: "/en/config/outbounds/" },
       { text: "Transports", link: "/en/config/transports/" }
@@ -33,7 +34,7 @@ export const nav: DefaultTheme.Config["nav"] = [
       { text: "Releases", link: "/en/about/news.md" },
       {
         text: "Issues",
-        link: "https://github.com/ImAubrey/acore/issues"
+        link: "https://github.com/ImAubrey/Xray-docs-next/issues"
       }
     ]
   }

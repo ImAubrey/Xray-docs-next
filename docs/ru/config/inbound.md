@@ -80,7 +80,7 @@
 
 - входящее подключение `tun` (читает данные из сетевого интерфейса и не прослушивает порт);
 - dokodemo-door, у которого `network` содержит только `icmp`;
-- dokodemo-door с `streamSettings.sockopt.tproxy`, равным `"ebpf"` (порт назначается ядром, используется вместе с [`ebpfTproxy`](/ru/config/ebpftproxy.md) верхнего уровня, см. [EBPF_TPROXY.md](https://github.com/ImAubrey/acore/blob/main/docs/design/EBPF_TPROXY.md)).
+- dokodemo-door с `streamSettings.sockopt.tproxy`, равным `"ebpf"` (порт назначается ядром, используется вместе с [`ebpfTproxy`](/ru/config/ebpftproxy.md) верхнего уровня, см. `docs/design/EBPF_TPROXY.md`).
 
 В остальных случаях (а также при прослушивании Unix domain socket) отсутствие `port` приводит к ошибке.
 

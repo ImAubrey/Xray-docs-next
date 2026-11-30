@@ -737,7 +737,7 @@ Whether to enable transparent proxy (Linux only).
 
 - `"redirect"`: Use Redirect mode transparent proxy. Supports all IPv4/6 TCP connections.
 - `"tproxy"`: Use TProxy mode transparent proxy. Supports all IPv4/6 TCP and UDP connections.
-- `"ebpf"`: Acore-specific. Takes the original destination from the local address just like `"tproxy"`, for the eBPF TC fast path of the top-level [`ebpfTproxy`](/en/config/ebpftproxy.md); in this mode dokodemo-door may omit `port` (the kernel allocates it and it is registered to the eBPF program by `inboundTag`). See [EBPF_TPROXY.md](https://github.com/ImAubrey/acore/blob/main/docs/design/EBPF_TPROXY.md).
+- `"ebpf"`: Acore-specific. Takes the original destination from the local address just like `"tproxy"`, for the eBPF TC fast path of the top-level [`ebpfTproxy`](/en/config/ebpftproxy.md); in this mode dokodemo-door may omit `port` (the kernel allocates it and it is registered to the eBPF program by `inboundTag`). See `docs/design/EBPF_TPROXY.md`.
 - `"off"`: Disable transparent proxy (default; any other value is also treated as `"off"`).
 
 Transparent proxy requires Root or `CAP_NET_ADMIN` permission.

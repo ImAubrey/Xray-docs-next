@@ -6,7 +6,7 @@ You are welcome to contribute to the Acore documentation, and we appreciate ever
 
 The Acore documentation sources are in the `docs/` directory of [ImAubrey/Xray-docs-next](https://github.com/ImAubrey/Xray-docs-next). Chinese pages are at the root, and English and Russian pages in `en/` and `ru/` respectively.
 
-If you find a mistake in the documentation, or something that does not match the code's behavior, you can submit a change directly or [open an Issue](https://github.com/ImAubrey/Xray-docs-next/issues). Configuration fields, default values, and commands in the documentation follow the code under `go-main/` in the [core repository](https://github.com/ImAubrey/acore); please verify against the code when you make changes.
+If you find a mistake in the documentation, or something that does not match the code's behavior, you can submit a change directly or [open an Issue](https://github.com/ImAubrey/Xray-docs-next/issues). Configuration fields, default values, and commands in the documentation follow the code under `go-main/` in a local core checkout; please verify against the code when you make changes.
 
 ## Run the Documentation Site Locally
 

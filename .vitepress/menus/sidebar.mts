@@ -205,6 +205,7 @@ export const sidebar: DefaultTheme.Config["sidebar"] = {
       link: "/document/level-2/",
       collapsed: true,
       items: [
+        { text: "三段中继", link: "/document/level-2/three-stage-relay.md" },
         {
           text: "透明代理入门",
           link: "/document/level-2/transparent_proxy/transparent_proxy.md"

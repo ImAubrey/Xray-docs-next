@@ -95,4 +95,4 @@ In such a build, `/access-history/status` reports `unsupported`, and `"enabled":
 
 `accessHistory` (local SQLite) and [`flowExport`](/en/config/flowexport.md) (IPFIX export to a central collector) are independent. They can be enabled separately or together, and each has its own queue and counters.
 
-For the design notes, see [ACCESS_HISTORY_DESIGN.md](https://github.com/ImAubrey/acore/blob/main/docs/design/ACCESS_HISTORY_DESIGN.md).
+For the design notes, see `docs/design/ACCESS_HISTORY_DESIGN.md`.

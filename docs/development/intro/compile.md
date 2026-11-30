@@ -10,16 +10,16 @@ Acore 使用 [Golang](https://go.dev/) 作为编程语言。所需的 Go 版本�
 
 > 如果你使用 Windows，请 **务必** 使用 PowerShell。
 
-## 拉取 Acore 源代码
+## 准备 Acore 源码
+
+从已取得的本地内核源码检出开始，在其根目录执行。
 
 ```bash
-git clone https://github.com/ImAubrey/acore.git
-cd acore/go-main && go mod download
+cd go-main
+go mod download
 ```
 
-> 也可以使用 GitHub 官方工具：`gh repo clone ImAubrey/acore`
-
-Go 模块位于仓库的 `go-main/` 目录，模块路径为 `github.com/ImAubrey/acore`。仓库根目录还有 `ui/`、`tools/`、`plugins/`、`docs/` 等目录，它们不属于这个 Go 模块。
+Go 模块位于内核源码的 `go-main/` 目录，模块路径由其中的 `go.mod` 声明。根目录还有 `ui/`、`tools/`、`plugins/`、`docs/` 等目录。
 
 注意：在无法正常访问 Google 的网络环境，依赖无法被正常拉取，需要先设置 `GOPROXY`：
 
@@ -125,19 +125,23 @@ CGO_ENABLED=1 GOOS=android GOARCH=arm64 \
 
 ## 可复现构建：
 
-使用以下命令进行构建（`<short commit ID>` 替换为对应提交的缩写哈希，发布构建使用 `git describe --always --dirty` 的输出）：
+以下命令使用本地模块路径和当前提交号进行构建：
 
 ```bash
-CGO_ENABLED=0 go build -o acore -trimpath -buildvcs=false -gcflags="all=-l=4" -ldflags="-X github.com/ImAubrey/acore/core.build=<short commit ID> -s -w -buildid=" -v ./main
+acore_module=$(go list -m -f '{{.Path}}')
+acore_build=$(git describe --always --dirty 2>/dev/null || printf %s Custom)
+CGO_ENABLED=0 go build -o acore -trimpath -buildvcs=false -gcflags="all=-l=4" -ldflags="-X $acore_module/core.build=$acore_build -s -w -buildid=" -v ./main
 ```
 
 其中对 MIPS/MIPSLE 架构，应该使用：
 
 ```bash
-CGO_ENABLED=0 go build -o acore -trimpath -buildvcs=false -gcflags="-l=4" -ldflags="-X github.com/ImAubrey/acore/core.build=<short commit ID> -s -w -buildid=" -v ./main
+acore_module=$(go list -m -f '{{.Path}}')
+acore_build=$(git describe --always --dirty 2>/dev/null || printf %s Custom)
+CGO_ENABLED=0 go build -o acore -trimpath -buildvcs=false -gcflags="-l=4" -ldflags="-X $acore_module/core.build=$acore_build -s -w -buildid=" -v ./main
 ```
 
-`-X github.com/ImAubrey/acore/core.build=...` 写入的值会出现在 `acore version` 的输出中，未设置时为 `Custom`。
+编译时写入的 `build` 值显示在 `acore version` 中。未设置时显示为 `Custom`。
 
 ::: warning
 请先确认您使用的 Golang 版本与编译 Release 的一致，并以对应 Release 说明为准：例如 v2026.11.13 的说明写明它使用 go1.26.2 构建，并因该版本 Go 链接器的问题省略了 `-gcflags="all=-l=4"`。

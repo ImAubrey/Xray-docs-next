@@ -2,10 +2,10 @@
 
 > **这个章节告诉你如何获取 Acore，并开始使用 Acore。**
 
-Acore 是一个网络代理核心，派生自上游 [XTLS/Xray-core](https://github.com/XTLS/Xray-core)（MPL-2.0，派生基线 v25.12.8），在此基础上加入了统一的路由目标、防火墙、全局嗅探、流量观测等功能。Acore 不是 XTLS 的官方项目，源码和发布见 [ImAubrey/acore](https://github.com/ImAubrey/acore)。
+Acore 是一个网络代理核心，派生自上游 [XTLS/Xray-core](https://github.com/XTLS/Xray-core)（MPL-2.0，派生基线 v25.12.8），在此基础上加入了统一的路由目标、防火墙、全局嗅探、流量观测等功能。Acore 是独立于 XTLS 的项目。
 
 ::: tip
-本章的命令、路径和配置都以 Acore 的代码为准。与上游 Xray-core 的主要差异见仓库中的 [UPSTREAM_DIFF.md](https://github.com/ImAubrey/acore/blob/main/docs/reference/UPSTREAM_DIFF.md) 和 [CONFIG_JSON.md](https://github.com/ImAubrey/acore/blob/main/docs/reference/CONFIG_JSON.md)。
+本章的命令、路径和配置以 Acore 为准。主要差异见 [关于 Acore](/about/acore.md)，配置字段见 [配置文件](/config/)。
 :::
 
 ## 下载安装

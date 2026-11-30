@@ -53,15 +53,15 @@ Acore 是一个网络代理内核，派生自 [XTLS/Xray-core](https://github.co
 
 ## 从这里开始
 
-- 安装：[下载安装](/document/install.md)，从 [GitHub Releases](https://github.com/ImAubrey/acore/releases) 下载 `Acore-<平台>.zip`
+- 安装：[下载安装](/document/install.md)，使用发行方提供的 `Acore-<平台>.zip`
 - 配置：[配置文件](/config/)、[环境变量](/config/features/env.md)
 - 从上游迁移：[从 Xray-core 迁移](/about/migrate.md)
 - 新手教程：[小小白白话文](/document/level-0/)
 - 开发与编译：[开发指南](/development/)
 - 发布：[发布记录](/about/news.md)
-- 反馈：[GitHub Issues](https://github.com/ImAubrey/acore/issues)
+- 文档反馈：[GitHub Issues](https://github.com/ImAubrey/Xray-docs-next/issues)
 
 ## 许可
 
-- 代码：[Mozilla Public License 2.0](https://github.com/ImAubrey/acore/blob/main/docs/LICENSE)。派生自 Xray-core 的文件保留原有的 MPL-2.0 条款。
+- 上游代码许可：[Mozilla Public License 2.0](https://www.mozilla.org/MPL/2.0/)。派生自 Xray-core 的文件保留原有的 MPL-2.0 条款。
 - 文档：CC-BY-SA 4.0。本站基于 Project X 社区的 Xray 文档修改。

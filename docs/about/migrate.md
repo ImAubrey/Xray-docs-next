@@ -24,7 +24,7 @@ acore run -test -c /usr/local/etc/acore/config.json
 | 日志 | `/var/log/xray/` | `/var/log/acore/` |
 | systemd 服务 | `xray.service` | `acore.service` |
 
-- **没有官方一键安装脚本**。从 [Releases](https://github.com/ImAubrey/acore/releases) 下载 `Acore-<平台>.zip` 与 `.dgst`，校验后手动安装，步骤和 systemd 单元见 [下载安装](/document/install.md)。仓库的 Docker 工作流（`.github/workflows/docker.yml`）构建的镜像名为 `ghcr.io/imaubrey/acore`。
+- **手动安装**。从发行方取得 `Acore-<平台>.zip` 和同版本的 `.dgst`，校验后按 [下载安装](/document/install.md) 的步骤安装。
 - **子命令名称不变**，只是程序名换成 `acore`：`acore run`（默认命令）、`acore version`、`acore api`、`acore convert pb`、`acore tls`、`acore uuid`、`acore x25519`、`acore wg`、`acore mldsa65`、`acore mlkem768`、`acore vlessenc`。见 [命令参数](/document/command.md)。
 - **geodata 查找路径**（非 Windows）依次为：`ACORE_LOCATION_ASSET`（默认是可执行文件所在目录）、`/usr/local/share/acore/`、`/usr/share/acore/`、`/opt/share/acore/`。`/usr/local/share/xray/` 等旧目录不会被查找，请把 `geoip.dat`、`geosite.dat` 复制到新目录。Windows 只查找 `ACORE_LOCATION_ASSET` 或可执行文件所在目录。
 - **默认配置**：未指定 `-confdir` 时，先看 `ACORE_LOCATION_CONFDIR` 指向的目录是否存在，存在就按配置目录读取。仍然没有任何配置文件时，Acore 依次查找工作目录下的 `config.json`、`config.jsonc`、`config.toml`、`config.yaml`、`config.yml`，再找 `ACORE_LOCATION_CONFIG`（默认是可执行文件所在目录）下的 `config.json`，都没有则从标准输入读取。

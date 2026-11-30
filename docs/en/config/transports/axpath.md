@@ -1,6 +1,6 @@
 # AXPath
 
-> AXPath is a multipath layer unique to Acore. Both ends must run Acore; it does not interoperate with upstream Xray-core. The current wire protocol is HELLO v4; see [`docs/design/AXPATH_V4_CREDIT.md`](https://github.com/ImAubrey/acore/blob/main/docs/design/AXPATH_V4_CREDIT.md) for the protocol and resource contract. This page describes v4 behavior; mechanisms of the old version (v2) are only listed in the historical note at the end of "Protocol Details".
+> AXPath is a multipath layer unique to Acore. Both ends must run Acore; it does not interoperate with upstream Xray-core. The current wire protocol is HELLO v4; see `docs/design/AXPATH_V4_CREDIT.md` for the protocol and resource contract. This page describes v4 behavior; mechanisms of the old version (v2) are only listed in the historical note at the end of "Protocol Details".
 
 AXPath carries one logical connection over multiple parallel TCP subconnections (subflows). The sender splits the byte stream in user space into segments of at most `chunkSize`, labels them with a connection-level Data Sequence Number (DSN, a byte offset), and hands each segment to the most suitable subflow based on its estimated arrival time; the receiver reorders by DSN and reassembles a continuous byte stream.
 
@@ -85,7 +85,7 @@ These are the rules of v2026.11.29. v2026.11.29 fixed normal paths being marked 
 ## Protocol Details
 
 The component relationships, connect/reconnect sequences, send and receive state machines, resource bounds, and failure behavior of the current implementation are described in
-[`docs/design/AXPATH_ARCHITECTURE.md`](https://github.com/ImAubrey/acore/blob/0295fa262e7812f71a5c501e1f042bfd3264f42f/docs/design/AXPATH_ARCHITECTURE.md).
+`docs/design/AXPATH_ARCHITECTURE.md`.
 
 - Handshake: each subflow first completes the chosen transport and security layer, then exchanges a 64-byte HELLO (v4). The server groups subflows into a session by session ID; the first subflow creates the session, and later subflows must match the session's wire parameters.
 - 0-RTT: with a single entry, the client of a new session may send the first data segment right after writing HELLO without waiting for the server's reply, and continues once the server replies with the agreed receive credit; if the peer does not support it, the client falls back to waiting for the reply before sending.
@@ -273,4 +273,4 @@ Deprecated. The per-subflow DATA queue length of v2; in v4 each subflow has a fi
 - Ingress groups and low-quality exclusion: the info-level log `axpath: ingress groups timed` lists the ranking and the kept groups of each timing; `axpath: path … closed for low quality` gives the low count, average, RTT and excluded address of the closed path.
 - Programmatic observation: AXPath connections implement `Snapshot() axpath.SessionSnapshot`, which returns a secret-free snapshot covering session/path state, the send window and peer credit, waits classified by reason, head-of-line resend and move counters, FEC, the kernel view, and Brutal state; it can be wired into a metrics system through an anonymous interface assertion. The snapshot also includes the session's ingress group, the number of paths kept, and each path's entry address, TCP connect time and low marks. `axpath.IngressSnapshots()` returns each ingress group's rank, whether it is kept, handshake times, session count and excluded addresses.
 - Metrics: when an AXPath outbound that uses ingress groups is not observed by [observatory](/en/config/observatory.md), the `statuses` of [`GET /nodes`](/en/config/metrics.md#nodes-load-balancing-observation) fill in its status from the ingress group timing: the handshake time of the fastest kept group is used as the delay; when no group has completed a handshake, it is marked unavailable.
-- For development, see the 1 GiB loopback test and fault injection cases in [`go-main/testing/scenarios/AXPATH_DEBUG.md`](https://github.com/ImAubrey/acore/blob/main/go-main/testing/scenarios/AXPATH_DEBUG.md) in the repository, and `go-main/testing/axlab/lab.sh`, which builds a real lossy environment on Linux with network namespaces and netem.
+- For development, see the 1 GiB loopback test and fault injection cases in `go-main/testing/scenarios/AXPATH_DEBUG.md` in the repository, and `go-main/testing/axlab/lab.sh`, which builds a real lossy environment on Linux with network namespaces and netem.

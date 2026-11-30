@@ -51,7 +51,7 @@ Mux.Cool использует симметричный формат переда
 
 - ID: уникальный идентификатор подсоединения
   - Для обычных подсоединений Mux ID начинается с 1 и увеличивается
-  - Для [Single XUDP](https://github.com/ImAubrey/acore/blob/main/go-main/common/xudp/xudp.go), реализованного в Acore (и в вышестоящем Xray-core), ID всегда равен 0
+  - Для Single XUDP, реализованного в Acore (и в вышестоящем Xray-core), ID всегда равен 0
 - Opt:
   - D(0x01): есть дополнительные данные
 

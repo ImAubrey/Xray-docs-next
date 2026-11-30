@@ -19,7 +19,7 @@ The original configuration in this article was successfully tested in an Arch Li
 
 Note that you need to install the corresponding programs: `# sudo apt install iptables` (which includes ip6tables) or `# sudo apt install nftables`.
 
-If Acore is not installed on the side router, download the archive for your platform (such as `Acore-linux-64.zip`) and its `.dgst` checksum file from [Releases](https://github.com/ImAubrey/acore/releases), verify it, and install it manually following the steps in [Download and Install](/en/document/install). Acore has no official one-click installation script.
+If Acore is not installed on the side router, obtain the archive for your platform (such as `Acore-linux-64.zip`) and the matching `.dgst` from the distributor, verify them, and follow [Download and Install](/en/document/install).
 
 ## Acore Configuration
 

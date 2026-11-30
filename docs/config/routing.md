@@ -230,7 +230,7 @@ Acore 的路由模块按规则把每条入站连接交给指定的出站或负�
 采集在选路之前，必要时最多等待首段 200 ms，随后按原有规则顺序选出口。
 这只是长度分组，不是 BT/MSE 协议识别；正常 Telegram 等业务也可能落入相同范围。
 只热更新规则不能让旧 eBPF owner 开始采集。该条件与 [防火墙](/config/firewall.md) 共用，
-完整定义见设计文档 [TCP_FIRST_LENGTH.md](https://github.com/ImAubrey/acore/blob/main/docs/design/TCP_FIRST_LENGTH.md)。
+完整定义见设计文档 `docs/design/TCP_FIRST_LENGTH.md`。
 
 > `ttl`: number | string
 
@@ -252,7 +252,7 @@ Acore 的路由模块按规则把每条入站连接交给指定的出站或负�
 
 一个数组，数组内每一项是一个用户标识。当某一项与来源用户完全一致（区分大小写）时，此规则生效。
 
-用户标识是入站用户的 `userTag`（`email` 是它的兼容别名）。VLESS、VMess、Trojan、Shadowsocks 的 `clients`，SOCKS / HTTP 的 `accounts`，以及 WireGuard 的 `peers` 都可以设置 `userTag`；未设置时 Acore 会在知道入站 tag 后生成稳定的默认标识（如 `<inboundTag>:client:<指纹>`），不暴露密码或 UUID。未认证的 SOCKS / HTTP 请求没有用户标识。详见设计文档 [USER_ROUTING.md](https://github.com/ImAubrey/acore/blob/main/docs/design/USER_ROUTING.md)。
+用户标识是入站用户的 `userTag`（`email` 是它的兼容别名）。VLESS、VMess、Trojan、Shadowsocks 的 `clients`，SOCKS / HTTP 的 `accounts`，以及 WireGuard 的 `peers` 都可以设置 `userTag`；未设置时 Acore 会在知道入站 tag 后生成稳定的默认标识（如 `<inboundTag>:client:<指纹>`），不暴露密码或 UUID。未认证的 SOCKS / HTTP 请求没有用户标识。详见设计文档 `docs/design/USER_ROUTING.md`。
 
 以 `regexp:` 开头的项按正则表达式匹配（同样需要把 `\` 写成 `\\`，见 domain 部分的解释），语法错误的正则项会被忽略。
 
@@ -562,6 +562,6 @@ ALPN 条件的简写。每一项会自动补上 `alpn:` 前缀（已写成 `alpn
 
 除数据文件中的分类外，Acore 还提供虚拟分类 `all`（见上文 `domain` 一节）。
 
-GeoSite 在配置阶段构建共享索引，每条有域名的流量只分类一次，路由、防火墙、DNS 与连接统计复用同一份分类结果。替换数据文件后需要重新加载配置或重启。实现细节见设计文档 [GEOSITE_CLASSIFICATION.md](https://github.com/ImAubrey/acore/blob/main/docs/design/GEOSITE_CLASSIFICATION.md) 与 [GEOIP_CLASSIFICATION.md](https://github.com/ImAubrey/acore/blob/main/docs/design/GEOIP_CLASSIFICATION.md)。
+GeoSite 在配置阶段构建共享索引，每条有域名的流量只分类一次，路由、防火墙、DNS 与连接统计复用同一份分类结果。替换数据文件后需要重新加载配置或重启。实现细节见设计文档 `docs/design/GEOSITE_CLASSIFICATION.md` 与 `docs/design/GEOIP_CLASSIFICATION.md`。
 
 你也可以在这里查看完整的域名列表 [Domain list community](https://github.com/v2fly/domain-list-community)。

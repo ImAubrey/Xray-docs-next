@@ -164,4 +164,4 @@
 - При развёртывании из двух процессов программой TC и таблицами владеет только один процесс (`attachTc: true`), а другой использует `observerOnly: true` и указывает тот же `flowMapPath`.
 - Тайм-ауты записей TCP / UDP / ICMP в таблице потоков берутся из `nf_conntrack_tcp_timeout_established`, `nf_conntrack_udp_timeout_stream` (или `nf_conntrack_udp_timeout`) и `nf_conntrack_icmp_timeout`; если их не удалось прочитать, используются 432000 / 120 / 30 секунд.
 
-Путь данных, развёртывание из двух процессов, обработка UDP / ICMP и другие подробности описаны в проектном документе [EBPF_TPROXY.md](https://github.com/ImAubrey/acore/blob/main/docs/design/EBPF_TPROXY.md), настройка на стороне nftables — в [руководстве по эксплуатации nftables](https://github.com/ImAubrey/acore/tree/main/docs/ops/nftables).
+Путь данных, развёртывание из двух процессов, обработка UDP / ICMP и другие подробности описаны в проектном документе `docs/design/EBPF_TPROXY.md`, настройка на стороне nftables — в `docs/ops/nftables`.

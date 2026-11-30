@@ -747,7 +747,7 @@ OCSP 装订更新间隔，单位为秒，默认值为 0. 任意非 0 值将启�
 
 - `"redirect"`：使用 Redirect 模式的透明代理。支持所有基于 IPv4/6 的 TCP 连接。
 - `"tproxy"`：使用 TProxy 模式的透明代理。支持所有基于 IPv4/6 的 TCP 和 UDP 连接。
-- `"ebpf"`：Acore 独有。与 `"tproxy"` 相同地从本地地址取原目标，用于顶层 [`ebpfTproxy`](/config/ebpftproxy.md) 的 eBPF TC 快速路径；此时 dokodemo-door 可以不填 `port`（由内核分配，按 `inboundTag` 注册给 eBPF 程序）。见 [EBPF_TPROXY.md](https://github.com/ImAubrey/acore/blob/main/docs/design/EBPF_TPROXY.md)。
+- `"ebpf"`：Acore 独有。与 `"tproxy"` 相同地从本地地址取原目标，用于顶层 [`ebpfTproxy`](/config/ebpftproxy.md) 的 eBPF TC 快速路径；此时 dokodemo-door 可以不填 `port`（由内核分配，按 `inboundTag` 注册给 eBPF 程序）。见 `docs/design/EBPF_TPROXY.md`。
 - `"off"`：关闭透明代理（默认，其他取值也按 `"off"` 处理）。
 
 透明代理需要 Root 或 `CAP_NET_ADMIN` 权限。

@@ -49,7 +49,7 @@ Tunnel (туннель), ранее называвшийся dokodemo-door («д
 
 Если при этом в [sockopt](/ru/config/transport.md#sockoptobject) не задан `tproxy`, Acore по умолчанию получает исходный адрес назначения способом `"redirect"`; для прозрачного прокси TProxy нужно явно задать `sockopt.tproxy`.
 
-При использовании прозрачного прокси на eBPF (`sockopt.tproxy: "ebpf"`, см. конфигурацию верхнего уровня [`ebpfTproxy`](/ru/config/ebpftproxy.md) и [EBPF_TPROXY.md](https://github.com/ImAubrey/acore/blob/main/docs/design/EBPF_TPROXY.md)) `port` входящего подключения можно не указывать — порт прослушивания назначит ядро.
+При использовании прозрачного прокси на eBPF (`sockopt.tproxy: "ebpf"`, см. конфигурацию верхнего уровня [`ebpfTproxy`](/ru/config/ebpftproxy.md) и `docs/design/EBPF_TPROXY.md`) `port` входящего подключения можно не указывать — порт прослушивания назначит ядро.
 
 > `userLevel`: number
 

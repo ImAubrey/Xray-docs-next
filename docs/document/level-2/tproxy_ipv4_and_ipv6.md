@@ -19,7 +19,7 @@
 
 注意安装相应程序 `# sudo apt install iptables`（已包含 ip6tables）或 `# sudo apt install nftables`。
 
-若旁路由未安装 Acore，从 [Releases](https://github.com/ImAubrey/acore/releases) 下载对应平台的压缩包（如 `Acore-linux-64.zip`）及其 `.dgst` 校验文件，校验后按 [下载安装](/document/install) 中的步骤手动安装。Acore 没有官方一键安装脚本。
+若旁路由未安装 Acore，从发行方取得对应平台的压缩包（如 `Acore-linux-64.zip`）及其 `.dgst`，校验后按 [下载安装](/document/install) 的步骤安装。
 
 ## Acore 配置
 

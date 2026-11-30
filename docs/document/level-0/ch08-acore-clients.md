@@ -106,7 +106,7 @@ vless://uuiduuid-uuid-uuid-uuid-uuiduuiduuid@a-name.yourdomain.com:443?encryptio
 
 它的劣势应该就是【需要手写配置文件】有点麻烦了。但其实，你想想，服务器上你已经成功的写过一次了，现在又有什么区别呢？接下来，还是老样子，我们分解一下步骤：
 
-1. 首先请从 [Acore 的 Releases 页面](https://github.com/ImAubrey/acore/releases) 获取对应平台的压缩包（比如 Windows 用 `Acore-windows-64.zip`，Apple 芯片的 Mac 用 `Acore-macos-arm64-v8a.zip`），像第 7 章一样用 `.dgst` 文件里 `SHA2-256=` 那一行校验后，解压缩到合适的文件夹（Windows 没有 `sha256sum`，可以在 PowerShell 里用 `Get-FileHash Acore-windows-64.zip` 计算 SHA-256，它显示的是大写字母，对照时不用管大小写；macOS 用 `shasum -a 256 Acore-macos-arm64-v8a.zip`）
+1. 首先请从发行方取得对应平台的压缩包（比如 Windows 用 `Acore-windows-64.zip`，Apple 芯片的 Mac 用 `Acore-macos-arm64-v8a.zip`），像第 7 章一样用 `.dgst` 文件里 `SHA2-256=` 那一行校验后，解压缩到合适的文件夹（Windows 没有 `sha256sum`，可以在 PowerShell 里用 `Get-FileHash Acore-windows-64.zip` 计算 SHA-256，它显示的是大写字母，对照时不用管大小写；macOS 用 `shasum -a 256 Acore-macos-arm64-v8a.zip`）
 2. 压缩包里除了程序本体（Windows 下是 `acore.exe`，其他系统是 `acore`），还有 `geoip.dat` 和 `geosite.dat`。请让这两个文件和程序待在同一个文件夹里，Acore 默认会在程序所在的文件夹里找它们
 3. 在同一个文件夹建立空白配置文件：`config.json` （自己常用平台下新建文件大家肯定都会，这就真不用啰嗦了）
 4. 填写客户端配置
@@ -336,7 +336,7 @@ Acore 是一个强大而丰富的网络工具集合，平台化的提供了众�
 
 1. [配置文件](/config/) - 本站的完整配置说明，每个字段的含义和默认值都在这里
 2. [进阶文档](/document/level-1/) - 回落、路由等功能的详细讲解
-3. [Acore 的 GitHub 仓库](https://github.com/ImAubrey/acore) - 源代码和[版本发布](https://github.com/ImAubrey/acore/releases)；遇到问题可以先搜索 [Issues](https://github.com/ImAubrey/acore/issues)，搜不到再提问
+3. [Acore 发布记录](/about/news.md)和[文档问题反馈](https://github.com/ImAubrey/Xray-docs-next/issues)。
 
 ![TO INFINITY AND BEYOND!](./ch08-img02-buzz.png)
 

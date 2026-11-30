@@ -164,4 +164,4 @@ WAN 接口，用于处理回程方向的报文。为空时依次使用 `proxyEgr
 - 双进程部署时，只有一个进程（`attachTc: true`）拥有 TC 程序和表，另一个进程使用 `observerOnly: true` 并指向相同的 `flowMapPath`。
 - 流表中 TCP / UDP / ICMP 条目的超时取自 `nf_conntrack_tcp_timeout_established`、`nf_conntrack_udp_timeout_stream`（或 `nf_conntrack_udp_timeout`）、`nf_conntrack_icmp_timeout`，读取失败时使用 432000 / 120 / 30 秒。
 
-数据路径、双进程部署、UDP / ICMP 处理等细节见设计文档 [EBPF_TPROXY.md](https://github.com/ImAubrey/acore/blob/main/docs/design/EBPF_TPROXY.md)，nftables 侧的配置见 [nftables 运维说明](https://github.com/ImAubrey/acore/tree/main/docs/ops/nftables)。
+数据路径、双进程部署、UDP / ICMP 处理等细节见设计文档 `docs/design/EBPF_TPROXY.md`，nftables 侧的配置见 `docs/ops/nftables`。

@@ -80,7 +80,7 @@ When only one port is specified, Acore listens for inbound connections on this p
 
 - the `tun` inbound (it reads from a network interface and does not listen on a port);
 - dokodemo-door whose `network` contains only `icmp`;
-- dokodemo-door with `streamSettings.sockopt.tproxy` set to `"ebpf"` (the port is allocated by the kernel; used together with the top-level [`ebpfTproxy`](/en/config/ebpftproxy.md), see [EBPF_TPROXY.md](https://github.com/ImAubrey/acore/blob/main/docs/design/EBPF_TPROXY.md)).
+- dokodemo-door with `streamSettings.sockopt.tproxy` set to `"ebpf"` (the port is allocated by the kernel; used together with the top-level [`ebpfTproxy`](/en/config/ebpftproxy.md), see `docs/design/EBPF_TPROXY.md`).
 
 Apart from these cases (and listening on a Unix domain socket), omitting `port` is an error.
 

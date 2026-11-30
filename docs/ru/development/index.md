@@ -42,4 +42,4 @@ mKCP — это потоковый транспортный протокол, о
 
 ### AXPath
 
-AXPath — собственный многопутевой транспортный уровень Acore. Его настройка описана на странице [AXPath](/ru/config/transports/axpath.md), а сетевой протокол и архитектура — в файлах репозитория [AXPATH_ARCHITECTURE.md](https://github.com/ImAubrey/acore/blob/main/docs/design/AXPATH_ARCHITECTURE.md) и [AXPATH_V4_CREDIT.md](https://github.com/ImAubrey/acore/blob/main/docs/design/AXPATH_V4_CREDIT.md).
+AXPath — собственный многопутевой транспортный уровень Acore. Его настройка описана на странице [AXPath](/ru/config/transports/axpath.md), а сетевой протокол и архитектура — в файлах репозитория `docs/design/AXPATH_ARCHITECTURE.md` и `docs/design/AXPATH_V4_CREDIT.md`.

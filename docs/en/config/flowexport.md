@@ -85,6 +85,6 @@ Common parameters of `acore-flowd`:
 | `-allow-exporter` | `127.0.0.0/8,::1/128` | Allowed exporter IPs / CIDRs, comma-separated |
 | `-enterprise-number` | Required | The PEN, same as the exporter's `enterpriseNumber` |
 
-For storage backends, API authentication and the full list of parameters, see [`tools/acore-flowd/README.md`](https://github.com/ImAubrey/acore/blob/main/tools/acore-flowd/README.md); for the design notes, see [NETFLOW.md](https://github.com/ImAubrey/acore/blob/main/docs/design/NETFLOW.md).
+For storage backends, API authentication and the full list of parameters, see `tools/acore-flowd/README.md`; for the design notes, see `docs/design/NETFLOW.md`.
 
 In the dashboard ([acore-dash](/en/config/ui.md)), you can reverse-proxy a same-origin path (such as `/flowd`) to the collector's HTTP API and enter that path under **Collector connection** on the history page; the collector authenticates with its own bearer token.

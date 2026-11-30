@@ -1,6 +1,6 @@
 # Download and Install
 
-There are three ways to get Acore: download a prebuilt package from [GitHub Releases](https://github.com/ImAubrey/acore/releases), use the Docker image `ghcr.io/imaubrey/acore`, or build it from source.
+Use a prebuilt package or Docker image supplied by the distributor. You can also build Acore from a local source checkout you already have.
 
 ::: warning
 Acore has no official one-click installation script and is not published to package managers such as apt, Homebrew, AUR, or Scoop. Installation scripts, packages, and Docker images for Xray found online install upstream Xray-core, not Acore.
@@ -97,14 +97,7 @@ The following uses `linux-64` as an example; for other architectures, substitute
 
 ### Manual Installation
 
-1. Download the archive and the digest file, and verify them as described in [Verify Installation Packages](#verify-installation-packages):
-
-   ```bash
-   curl -LO https://github.com/ImAubrey/acore/releases/latest/download/Acore-linux-64.zip
-   curl -LO https://github.com/ImAubrey/acore/releases/latest/download/Acore-linux-64.zip.dgst
-   ```
-
-   `latest` points to the newest stable release. To pick a specific version, replace `latest/download` with `download/vYYYY.MM.DD`.
+1. Obtain the archive and matching `.dgst` file for your platform from the distributor. Put both in the same directory and follow [Verify Installation Packages](#verify-installation-packages).
 
 2. Extract and install:
 
@@ -138,7 +131,7 @@ Create `/etc/systemd/system/acore.service`:
 ```ini
 [Unit]
 Description=Acore Service
-Documentation=https://github.com/ImAubrey/acore
+Documentation=https://acore-docs.pages.dev/
 After=network.target nss-lookup.target
 
 [Service]
@@ -214,7 +207,7 @@ Files downloaded with a browser may carry a quarantine attribute, which makes ma
 
 ## Docker Installation
 
-The Acore image is `ghcr.io/imaubrey/acore`. It is built and pushed by the repository's `.github/workflows/docker.yml` in GitHub Actions along with each release. The tags that can actually be pulled are whatever exists on ghcr.io; if you cannot pull one, you can [build the image yourself](#build-the-image-yourself) as described below. The image is built as follows:
+The example uses a local image named `acore:local`. Use `docker tag` to assign that tag to a supplied image after importing it, or [build the image yourself](#build-the-image-yourself). The image has the following build properties.
 
 - Tags: the version number without the leading `v` (e.g. `vYYYY.MM.DD` becomes `YYYY.MM.DD`); stable releases also update `latest`.
 - Architectures: `linux/amd64`, `linux/arm64/v8`, `linux/arm/v7`, `linux/arm/v6`, `linux/386`, `linux/ppc64le`, `linux/s390x`, `linux/riscv64`, `linux/loong64`.
@@ -228,7 +221,7 @@ docker run -d --name acore --restart=on-failure \
   -v /srv/acore/config:/usr/local/etc/acore \
   -v /srv/acore/log:/var/log/acore \
   -p 443:443 \
-  ghcr.io/imaubrey/acore:latest
+  acore:local
 ```
 
 The mounted configuration directory must be readable by UID 65532, and the log directory must be writable. The time zone inside the container defaults to `Etc/UTC`; you can change it with, for example, `-e TZ=Asia/Shanghai`.
@@ -248,11 +241,9 @@ The mounted configuration directory must be readable by UID 65532, and the log d
 
 ### Build the Image Yourself
 
-Build with `.github/docker/Dockerfile` from the repository root (BuildKit is required; geodata is downloaded from Loyalsoldier/v2ray-rules-dat during the build):
+From the root of your local Acore source checkout, build with `.github/docker/Dockerfile` (BuildKit is required; the build downloads geodata from Loyalsoldier/v2ray-rules-dat):
 
 ```bash
-git clone https://github.com/ImAubrey/acore.git
-cd acore
 docker build -f .github/docker/Dockerfile -t acore:local .
 ```
 
@@ -260,15 +251,13 @@ The `linux/386`, `linux/arm/v6`, `linux/riscv64`, and `linux/loong64` architectu
 
 ## Build from Source
 
-You need Go (see `go-main/go.mod` for the version). Geodata is not part of the source tree; download it separately from Loyalsoldier/v2ray-rules-dat.
+Enter the `go-main/` directory in your local Acore source checkout. You need Go (see `go.mod`) and geodata from Loyalsoldier/v2ray-rules-dat.
 
 ```bash
-git clone https://github.com/ImAubrey/acore.git
-cd acore/go-main
 CGO_ENABLED=0 go build -o acore -trimpath -buildvcs=false -ldflags="-s -w -buildid=" ./main
 ```
 
-- To embed the commit (shown in `acore version`), add `-X github.com/ImAubrey/acore/core.build=$(git describe --always --dirty)` to `-ldflags`. If not set, it shows `Custom`.
+- To show a commit ID in `acore version`, set the build identifier as shown in [Compiling Acore](/en/development/intro/compile.md).
 - Cross-compiling: set `GOOS` and `GOARCH` (plus `GOARM`, `GOMIPS`, and so on), for example `GOOS=linux GOARCH=arm64`. For Windows targets, name the output `acore.exe`.
 - Custom builds that do not need local access history (SQLite) can add `-tags acore_no_access_history`.
 

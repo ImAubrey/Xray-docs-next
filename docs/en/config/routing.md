@@ -230,7 +230,7 @@ Unknown or old owners, multi-segment aggregation and unsupported paths do not ma
 The length is collected before routing, waiting up to 200 ms for the first segment if necessary, and then outbounds are selected in the normal rule order.
 This is only length bucketing, not BT/MSE protocol identification; normal traffic such as Telegram can fall into the same range.
 Hot-reloading rules alone cannot make an old eBPF owner start collecting. This condition is shared with the [firewall](/en/config/firewall.md);
-see the design document [TCP_FIRST_LENGTH.md](https://github.com/ImAubrey/acore/blob/main/docs/design/TCP_FIRST_LENGTH.md) for the full definition.
+see the design document `docs/design/TCP_FIRST_LENGTH.md` for the full definition.
 
 > `ttl`: number | string
 
@@ -252,7 +252,7 @@ Ineffective for UDP (UDP is message-oriented, so it cannot be tracked); it alway
 
 An array, where each item is a user identifier. The rule takes effect when any item exactly equals the source user (case-sensitive).
 
-The user identifier is the inbound user's `userTag` (`email` is its compatibility alias). `clients` of VLESS, VMess, Trojan and Shadowsocks, `accounts` of SOCKS / HTTP, and `peers` of WireGuard can all set `userTag`. When it is not set, Acore generates a stable default identifier once the inbound tag is known (such as `<inboundTag>:client:<fingerprint>`), without exposing passwords or UUIDs. Unauthenticated SOCKS / HTTP requests have no user identifier. See the design document [USER_ROUTING.md](https://github.com/ImAubrey/acore/blob/main/docs/design/USER_ROUTING.md).
+The user identifier is the inbound user's `userTag` (`email` is its compatibility alias). `clients` of VLESS, VMess, Trojan and Shadowsocks, `accounts` of SOCKS / HTTP, and `peers` of WireGuard can all set `userTag`. When it is not set, Acore generates a stable default identifier once the inbound tag is known (such as `<inboundTag>:client:<fingerprint>`), without exposing passwords or UUIDs. Unauthenticated SOCKS / HTTP requests have no user identifier. See the design document `docs/design/USER_ROUTING.md`.
 
 Items starting with `regexp:` are matched as regular expressions (likewise, write `\` as `\\`; see the explanation in the domain section). Items with invalid regular expression syntax are ignored.
 
@@ -562,6 +562,6 @@ Common categories include:
 
 Besides the categories in the data file, Acore also provides the virtual category `all` (see the `domain` section above).
 
-GeoSite builds a shared index at configuration time: each flow with a domain is classified only once, and routing, the firewall, DNS and connection statistics reuse the same classification result. After replacing the data file, reload the configuration or restart. For implementation details, see the design documents [GEOSITE_CLASSIFICATION.md](https://github.com/ImAubrey/acore/blob/main/docs/design/GEOSITE_CLASSIFICATION.md) and [GEOIP_CLASSIFICATION.md](https://github.com/ImAubrey/acore/blob/main/docs/design/GEOIP_CLASSIFICATION.md).
+GeoSite builds a shared index at configuration time: each flow with a domain is classified only once, and routing, the firewall, DNS and connection statistics reuse the same classification result. After replacing the data file, reload the configuration or restart. For implementation details, see the design documents `docs/design/GEOSITE_CLASSIFICATION.md` and `docs/design/GEOIP_CLASSIFICATION.md`.
 
 You can also view the complete domain list here: [Domain list community](https://github.com/v2fly/domain-list-community).

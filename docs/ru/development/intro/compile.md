@@ -10,16 +10,16 @@ Acore написан на языке [Golang](https://go.dev/). Требуема
 
 > Если вы используете Windows, **обязательно** используйте PowerShell.
 
-## Получение исходного кода Acore
+## Подготовка исходного кода Acore
+
+Начните из корня уже полученной локальной копии исходного кода Acore.
 
 ```bash
-git clone https://github.com/ImAubrey/acore.git
-cd acore/go-main && go mod download
+cd go-main
+go mod download
 ```
 
-> Можно также воспользоваться официальным инструментом GitHub: `gh repo clone ImAubrey/acore`
-
-Go-модуль находится в каталоге репозитория `go-main/`, путь модуля — `github.com/ImAubrey/acore`. В корне репозитория есть также каталоги `ui/`, `tools/`, `plugins/`, `docs/` и другие; они не входят в этот Go-модуль.
+Модуль Go расположен в `go-main/`, а его путь объявлен в `go.mod`. В корне также находятся каталоги `ui/`, `tools/`, `plugins/` и `docs/`.
 
 Примечание: в сетевых средах, где нет доступа к Google, зависимости не могут быть получены обычным способом, поэтому необходимо сначала установить `GOPROXY`:
 
@@ -125,19 +125,23 @@ CGO_ENABLED=1 GOOS=android GOARCH=arm64 \
 
 ## Воспроизводимая сборка:
 
-Используйте следующие команды для сборки (`<short commit ID>` замените сокращённым хешем соответствующего коммита; релизные сборки используют вывод `git describe --always --dirty`):
+Выполните сборку с локальным путём модуля и идентификатором текущего коммита:
 
 ```bash
-CGO_ENABLED=0 go build -o acore -trimpath -buildvcs=false -gcflags="all=-l=4" -ldflags="-X github.com/ImAubrey/acore/core.build=<short commit ID> -s -w -buildid=" -v ./main
+acore_module=$(go list -m -f '{{.Path}}')
+acore_build=$(git describe --always --dirty 2>/dev/null || printf %s Custom)
+CGO_ENABLED=0 go build -o acore -trimpath -buildvcs=false -gcflags="all=-l=4" -ldflags="-X $acore_module/core.build=$acore_build -s -w -buildid=" -v ./main
 ```
 
 Для архитектур MIPS/MIPSLE следует использовать:
 
 ```bash
-CGO_ENABLED=0 go build -o acore -trimpath -buildvcs=false -gcflags="-l=4" -ldflags="-X github.com/ImAubrey/acore/core.build=<short commit ID> -s -w -buildid=" -v ./main
+acore_module=$(go list -m -f '{{.Path}}')
+acore_build=$(git describe --always --dirty 2>/dev/null || printf %s Custom)
+CGO_ENABLED=0 go build -o acore -trimpath -buildvcs=false -gcflags="-l=4" -ldflags="-X $acore_module/core.build=$acore_build -s -w -buildid=" -v ./main
 ```
 
-Значение, записанное через `-X github.com/ImAubrey/acore/core.build=...`, отображается в выводе `acore version`; если оно не задано, выводится `Custom`.
+Значение `build` отображается в выводе `acore version`. По умолчанию используется `Custom`.
 
 ::: warning
 Сначала убедитесь, что используемая вами версия Golang совпадает с той, которой собирался релиз, и сверьтесь с примечаниями к соответствующему релизу: например, в примечаниях к v2026.11.13 указано, что он собран go1.26.2 и что из-за проблемы компоновщика этой версии Go флаг `-gcflags="all=-l=4"` был опущен.

@@ -22,5 +22,5 @@ VLESS、VMess、Trojan、Shadowsocks 的 `clients`，SOCKS、HTTP 的 `accounts`
 - SOCKS、HTTP：`<入站tag>:account:<用户名>`
 - WireGuard：`<入站tag>:peer:<公钥指纹>`
 
-指纹由凭据计算，更换密码或 UUID 会改变默认标识；需要固定路由身份时请显式写 `userTag`。`userTag` 去掉首尾空白后最长 256 字节，必须是合法 UTF-8，不能含控制字符。[Hysteria 入站](/config/inbounds/hysteria.md) 不支持 `userTag`，也没有默认标识，用户标识只能写 `email`。设计说明见 [USER_ROUTING.md](https://github.com/ImAubrey/acore/blob/main/docs/design/USER_ROUTING.md)。
+指纹由凭据计算，更换密码或 UUID 会改变默认标识；需要固定路由身份时请显式写 `userTag`。`userTag` 去掉首尾空白后最长 256 字节，必须是合法 UTF-8，不能含控制字符。[Hysteria 入站](/config/inbounds/hysteria.md) 不支持 `userTag`，也没有默认标识，用户标识只能写 `email`。设计说明见 `docs/design/USER_ROUTING.md`。
 :::

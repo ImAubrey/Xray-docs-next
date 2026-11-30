@@ -345,15 +345,15 @@ Acore 用 socket mark 的 `0xc000` 两位区分透明代理 socket 的角色：`
 
 TTL 相关的 `packetTTL`（含依赖内置 TC 程序的 `tcpSynGateMaxTTL`）见 [配置说明](/config/packetttl.md)；`ebpfTproxy.tcpTraceRouteMaxTTL` 是旧写法，新配置应放到 `packetTTL` 中。路由/防火墙中的 `tcp-first-length` 条件（仅 `"ebpf"` 模式）和 TCP 连接的 `ttl` 条件（需要 eBPF 提供首包 TTL）见 [路由](/config/routing) 与 [防火墙](/config/firewall)。
 
-完整的设计、mark 编码、TCP/UDP/ICMP 处理流程和双进程配置见 [eBPF TProxy 设计文档](https://github.com/ImAubrey/acore/blob/main/docs/design/EBPF_TPROXY.md)，配置模板见 [`acore-ebpf-owner.jsonc`](https://github.com/ImAubrey/acore/blob/main/go-main/config/acore-ebpf-owner.jsonc)（持有 TC 程序的主进程）和 [`acore-ebpf-observer.yaml`](https://github.com/ImAubrey/acore/blob/main/go-main/config/acore-ebpf-observer.yaml)（只读观察进程）。
+完整的设计、mark 编码、TCP/UDP/ICMP 处理流程和双进程配置见 `docs/design/EBPF_TPROXY.md`，配置模板见 `go-main/config/acore-ebpf-owner.jsonc`（持有 TC 程序的主进程）和 `go-main/config/acore-ebpf-observer.yaml`（只读观察进程）。
 
 ## nftables 双实例方案
 
-[nftables 运维文档](https://github.com/ImAubrey/acore/blob/main/docs/ops/nftables/README.md) 记录了一套在 OpenWrt 上同时运行两个透明代理实例的 nftables 规则（v5）。它的要点：
+`docs/ops/nftables/README.md` 记录了一套在 OpenWrt 上同时运行两个透明代理实例的 nftables 规则（v5）。它的要点：
 
 - 普通直连和走 nft 回落路径的客户端段留在默认 conntrack，保证 DNAT、状态防火墙和 flow offload 正常；Acore 出站段经 socket mark 与 cgroup 双重校验后才 `notrack`（启用 eBPF 快速路径时，已由 eBPF 成功分配的代理包也会提前 `notrack`）。
 - 透明入站 `sockopt.mark` 设为 `16384`（`0x4000`，前端角色），透明出站设为 `32768`（`0x8000`，出站角色）；进程由 init 放入各自的 cgroup v2。
 - 已建立的 TCP 连接和已 connect 的 UDP 流直接投递到对应 socket，不再重复 TPROXY；WAN 回包只做一次 socket 查找。
 - 不创建随连接数增长的 nft set/map，规则数量固定；可以与上面的 eBPF 快速路径叠加，eBPF 未命中时回落到这些规则。
 
-规则文件、启动脚本和测试脚本在仓库的 [`go-main/config/`](https://github.com/ImAubrey/acore/tree/main/go-main/config) 目录下（`acore-nft*.nft`、`acore-nft*.sh`）。这套方案针对特定的 OpenWrt 双实例拓扑（接口名、端口、mark、cgroup 路径都是固定值），用于其他环境前需要按文档逐项调整。注意脚本和规则沿用了最初部署时的实例名：nft 表名 `xray` / `xray-home`、cgroup 路径 `services/xray` / `services/xray-home` 等都是实例标识而不是软件名；按其他服务名（如 `acore`）部署时，要同时修改脚本开头的 cgroup 变量和 `.nft` 文件里的 `cgroupv2` 路径，否则 socket 校验不会命中，详见运维文档开头的命名说明。
+规则文件、启动脚本和测试脚本在仓库的 `go-main/config` 目录下（`acore-nft*.nft`、`acore-nft*.sh`）。这套方案针对特定的 OpenWrt 双实例拓扑（接口名、端口、mark、cgroup 路径都是固定值），用于其他环境前需要按文档逐项调整。注意脚本和规则沿用了最初部署时的实例名：nft 表名 `xray` / `xray-home`、cgroup 路径 `services/xray` / `services/xray-home` 等都是实例标识而不是软件名；按其他服务名（如 `acore`）部署时，要同时修改脚本开头的 cgroup 变量和 `.nft` 文件里的 `cgroupv2` 路径，否则 socket 校验不会命中，详见运维文档开头的命名说明。

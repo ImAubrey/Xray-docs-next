@@ -19,7 +19,7 @@ What needs to be done next is very simple:
 
 ## 7.2 Installing Acore
 
-First, Acore is a binary program, `acore`, built from the [ImAubrey/acore](https://github.com/ImAubrey/acore) open-source project (licensed under `MPL-2.0` and derived from the upstream [XTLS/Xray-core](https://github.com/XTLS/Xray-core)). If you run this program on a server, it is the server side; if you download it to your local computer and run it, it is the client side. The main difference lies in the [Configuration].
+Acore is a binary named `acore`, derived from upstream [XTLS/Xray-core](https://github.com/XTLS/Xray-core). It can run as a server or as a client, depending on its configuration.
 
 Acore does **not** have an official one-click installation script, so we will install it manually. Don't worry: it's only about a dozen commands, and every one of them uses something you learned in the earlier chapters, so it doubles as a review. After installation, the files will live in the following locations (you will refer to them often when troubleshooting):
 
@@ -32,7 +32,7 @@ Acore does **not** have an official one-click installation script, so we will in
 | `/etc/systemd/system/acore.service` | Service file that lets `systemd` manage Acore |
 
 ::: tip
-For other installation methods (such as the Docker image `ghcr.io/imaubrey/acore` or building from source), see [Download and Install](/en/document/install.md). This article sticks to manual installation, because you can see, and change, every step.
+For other installation methods, including running a supplied Docker image, see [Download and Install](/en/document/install.md). This article sticks to manual installation, because you can see, and change, every step.
 :::
 
 1. Linux 101 - Basic Commands:
@@ -53,9 +53,9 @@ For other installation methods (such as the Docker image `ghcr.io/imaubrey/acore
    - If it shows `x86_64`: download `Acore-linux-64.zip` (used as the example in this article)
    - If it shows `aarch64`: download `Acore-linux-arm64-v8a.zip`, and change the file names in the commands below accordingly
 
-   All versions are on the [Acore Releases page](https://github.com/ImAubrey/acore/releases). Next to every archive there is a `.dgst` checksum file with the same name.
+   Obtain the archive and matching `.dgst` checksum file for your platform from the distributor.
 
-3. Install the unzip tool, create a temporary folder, and download the archive and its checksum file:
+3. Install the unzip tool and prepare an installation directory.
 
    ```shell
    sudo apt update && sudo apt install unzip
@@ -65,14 +65,7 @@ For other installation methods (such as the Docker image `ghcr.io/imaubrey/acore
    mkdir -p ~/acore_install && cd ~/acore_install
    ```
 
-   ```shell
-   wget https://github.com/ImAubrey/acore/releases/latest/download/Acore-linux-64.zip
-   wget https://github.com/ImAubrey/acore/releases/latest/download/Acore-linux-64.zip.dgst
-   ```
-
-   ::: tip
-   `latest/download` always points to the latest stable release. If you want to install a specific version, replace `latest/download` in the link with `download/v<version>` (Acore version numbers are dates, for example `download/v2026.11.29`).
-   :::
+   Transfer the supplied archive and checksum file to `~/acore_install` on the server before continuing.
 
 4. Verify the archive. Comparing "fingerprints" tells you whether the downloaded file is damaged or has been swapped out by someone:
 
@@ -126,7 +119,7 @@ For other installation methods (such as the Docker image `ghcr.io/imaubrey/acore
    ```ini
    [Unit]
    Description=Acore Service
-   Documentation=https://github.com/ImAubrey/acore
+   Documentation=https://acore-docs.pages.dev/
    After=network.target nss-lookup.target
 
    [Service]

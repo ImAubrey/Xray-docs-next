@@ -53,15 +53,15 @@ Acore is a network proxy core derived from [XTLS/Xray-core](https://github.com/X
 
 ## Getting started
 
-- Install: [Download and Install](/en/document/install.md); download `Acore-<platform>.zip` from [GitHub Releases](https://github.com/ImAubrey/acore/releases)
+- Install: [Download and Install](/en/document/install.md) using the `Acore-<platform>.zip` supplied by the distributor
 - Configure: [Configuration](/en/config/), [Environment Variables](/en/config/features/env.md)
 - Coming from upstream: [Migrating from Xray-core](/en/about/migrate.md)
 - Beginner tutorial: [Absolute Beginner's Plain Guide](/en/document/level-0/)
 - Development and building: [Developer Guide](/en/development/)
 - Releases: [Release notes](/en/about/news.md)
-- Feedback: [GitHub Issues](https://github.com/ImAubrey/acore/issues)
+- Documentation feedback: [GitHub Issues](https://github.com/ImAubrey/Xray-docs-next/issues)
 
 ## License
 
-- Code: [Mozilla Public License 2.0](https://github.com/ImAubrey/acore/blob/main/docs/LICENSE). Files derived from Xray-core keep their original MPL-2.0 terms.
+- Upstream code license: [Mozilla Public License 2.0](https://www.mozilla.org/MPL/2.0/). Files derived from Xray-core keep their original MPL-2.0 terms.
 - Documentation: CC-BY-SA 4.0. This site is adapted from the Xray documentation by the Project X community.

@@ -42,4 +42,4 @@ mKCP is a stream transport protocol, modified from the [KCP Protocol](https://gi
 
 ### AXPath
 
-AXPath is a multipath transport layer unique to Acore. For configuration, see [AXPath](/en/config/transports/axpath.md); for the wire protocol and architecture, see [AXPATH_ARCHITECTURE.md](https://github.com/ImAubrey/acore/blob/main/docs/design/AXPATH_ARCHITECTURE.md) and [AXPATH_V4_CREDIT.md](https://github.com/ImAubrey/acore/blob/main/docs/design/AXPATH_V4_CREDIT.md) in the repository.
+AXPath is a multipath transport layer unique to Acore. For configuration, see [AXPath](/en/config/transports/axpath.md); for the wire protocol and architecture, see `docs/design/AXPATH_ARCHITECTURE.md` and `docs/design/AXPATH_V4_CREDIT.md` in the repository.

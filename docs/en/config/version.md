@@ -50,4 +50,4 @@ The first line printed by `acore version` has this format:
 Acore 2026.11.29 (Acore, Penetrates Everything.) <build> (<Go version> <os>/<arch>)
 ```
 
-v2026.11.25 and earlier releases show `Acore 25.12.8 (...)`. `<build>` is the commit embedded at build time with `-X github.com/ImAubrey/acore/core.build=<commit>` (packages in Releases take it from `git describe --always --dirty`; it is `Custom` for self-built binaries that do not set it). See [Command Arguments](/en/document/command.md#acore-version) for details.
+v2026.11.25 and earlier releases show `Acore 25.12.8 (...)`. `<build>` is the commit embedded at build time with `-X <module-path>/core.build=<commit>` (packages in Releases take it from `git describe --always --dirty`; it is `Custom` for self-built binaries that do not set it). See [Command Arguments](/en/document/command.md#acore-version) for details.

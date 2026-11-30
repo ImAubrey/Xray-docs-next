@@ -10,16 +10,16 @@ Install Golang: [go.dev/doc/install](https://go.dev/doc/install)
 
 > If you are using Windows, please **be sure** to use PowerShell.
 
-## Pull Acore Source Code
+## Prepare Acore Source Code
+
+Start from the root of a local Acore source checkout you already have.
 
 ```bash
-git clone https://github.com/ImAubrey/acore.git
-cd acore/go-main && go mod download
+cd go-main
+go mod download
 ```
 
-> You can also use the official GitHub CLI: `gh repo clone ImAubrey/acore`
-
-The Go module lives in the `go-main/` directory of the repository, with the module path `github.com/ImAubrey/acore`. The repository root also contains directories such as `ui/`, `tools/`, `plugins/` and `docs/`, which are not part of this Go module.
+The Go module lives in `go-main/`, and its `go.mod` declares the module path. The root also contains directories such as `ui/`, `tools/`, `plugins/` and `docs/`.
 
 Note: In network environments where Google cannot be accessed normally, dependencies cannot be pulled correctly. You need to set `GOPROXY` first:
 
@@ -125,19 +125,23 @@ The `acore-flowd` collector and `acore-dash` dashboard archives are built separa
 
 ## Reproducible Build
 
-Use the following command to build (replace `<short commit ID>` with the abbreviated hash of the corresponding commit; release builds use the output of `git describe --always --dirty`):
+Build using the local module path and the current commit ID:
 
 ```bash
-CGO_ENABLED=0 go build -o acore -trimpath -buildvcs=false -gcflags="all=-l=4" -ldflags="-X github.com/ImAubrey/acore/core.build=<short commit ID> -s -w -buildid=" -v ./main
+acore_module=$(go list -m -f '{{.Path}}')
+acore_build=$(git describe --always --dirty 2>/dev/null || printf %s Custom)
+CGO_ENABLED=0 go build -o acore -trimpath -buildvcs=false -gcflags="all=-l=4" -ldflags="-X $acore_module/core.build=$acore_build -s -w -buildid=" -v ./main
 ```
 
 For MIPS/MIPSLE architectures, you should use:
 
 ```bash
-CGO_ENABLED=0 go build -o acore -trimpath -buildvcs=false -gcflags="-l=4" -ldflags="-X github.com/ImAubrey/acore/core.build=<short commit ID> -s -w -buildid=" -v ./main
+acore_module=$(go list -m -f '{{.Path}}')
+acore_build=$(git describe --always --dirty 2>/dev/null || printf %s Custom)
+CGO_ENABLED=0 go build -o acore -trimpath -buildvcs=false -gcflags="-l=4" -ldflags="-X $acore_module/core.build=$acore_build -s -w -buildid=" -v ./main
 ```
 
-The value written by `-X github.com/ImAubrey/acore/core.build=...` appears in the output of `acore version`; when it is not set, it is `Custom`.
+The embedded `build` value appears in `acore version`. The default is `Custom`.
 
 ::: warning
 Please first make sure that the Golang version you are using matches the one used to compile the Release, and treat the corresponding release notes as authoritative. For example, the notes for v2026.11.13 state that it was built with go1.26.2 and that `-gcflags="all=-l=4"` was omitted because of a linker problem in that Go version.

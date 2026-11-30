@@ -22,5 +22,5 @@ When `userTag` is omitted, Acore generates a stable default identifier once the 
 - SOCKS, HTTP: `<inbound tag>:account:<username>`
 - WireGuard: `<inbound tag>:peer:<public key fingerprint>`
 
-The fingerprint is derived from the credentials, so changing a password or UUID changes the default identifier; set `userTag` explicitly if you need a fixed routing identity. After trimming leading and trailing whitespace, `userTag` may be at most 256 bytes, must be valid UTF-8, and must not contain control characters. The [Hysteria inbound](/en/config/inbounds/hysteria.md) does not support `userTag` and has no default identifier; its user identifier can only be set with `email`. For the design notes, see [USER_ROUTING.md](https://github.com/ImAubrey/acore/blob/main/docs/design/USER_ROUTING.md).
+The fingerprint is derived from the credentials, so changing a password or UUID changes the default identifier; set `userTag` explicitly if you need a fixed routing identity. After trimming leading and trailing whitespace, `userTag` may be at most 256 bytes, must be valid UTF-8, and must not contain control characters. The [Hysteria inbound](/en/config/inbounds/hysteria.md) does not support `userTag` and has no default identifier; its user identifier can only be set with `email`. For the design notes, see `docs/design/USER_ROUTING.md`.
 :::

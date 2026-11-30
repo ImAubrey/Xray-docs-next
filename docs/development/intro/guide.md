@@ -4,11 +4,11 @@
 
 ### 版本控制
 
-Acore 的代码、文档和配套工具都在同一个 GitHub 仓库中：[ImAubrey/acore](https://github.com/ImAubrey/acore)。
+以下目录结构适用于已经取得的内核源码检出。文档贡献流程见 [为 Acore 的文档贡献](/document/document.md)。
 
 | 目录 | 内容 |
 | --- | --- |
-| `go-main/` | 内核，Go 模块 `github.com/ImAubrey/acore` |
+| `go-main/` | 内核 |
 | `ui/` | `ui/web/` React 前端、`ui/dash/acore-dash/` 面板前端 |
 | `tools/acore-flowd/` | IPFIX 采集器（独立 Go 模块） |
 | `plugins/` | OpenWrt LuCI 插件 `luci-app-acore-metrics`、`sendthrough-updater`（各自独立构建） |
@@ -42,7 +42,7 @@ Acore 的代码、文档和配套工具都在同一个 GitHub 仓库中：[ImAub
 
 ### 写代码之前
 
-发现任何问题，或对项目有任何想法，请创建 [issue](https://github.com/ImAubrey/acore/issues) 讨论以减少重复劳动和消耗在代码上的时间。
+文档问题可在 [文档问题跟踪](https://github.com/ImAubrey/Xray-docs-next/issues) 中讨论。内核变更请通过软件交付渠道和维护方协调。
 
 ### 修改代码
 
@@ -57,21 +57,21 @@ Acore 的代码、文档和配套工具都在同一个 GitHub 仓库中：[ImAub
 
 ### Pull Request
 
-- 提交 PR 之前，请先运行 `git pull https://github.com/ImAubrey/acore.git main` 以确保 merge 可顺利进行；
+- 提交 PR 前，将使用的原仓库配置为 `upstream`，再更新本地 `main`。
 - 一个 PR 只做一件事，如有对多个 bug 的修复，请对每一个 bug 提交一个 PR；
 - 由于 Golang 的特殊需求（Package path），Go 项目的 PR 流程和其它项目有所不同，建议流程如下：
   1. 先 Fork 本项目，创建你自己的 `github.com/<your_name>/acore` 仓库；
   2. 克隆你自己的仓库到本地：`git clone https://github.com/<your_name>/acore.git`；
   3. 基于 `main` 分支创建新的分支，例如 `git branch issue24 main`；
   4. 在新创建的分支上作修改并提交修改(commit)；
-  5. 在推送(push)修改完成的分支到自己的仓库前，先切换到 `main` 分支，运行 `git pull https://github.com/ImAubrey/acore.git main` 拉取最新的远端代码；
+  5. 在推送(push)修改完成的分支到自己的仓库前，先切换到 `main` 分支，运行 `git pull --ff-only upstream main` 拉取最新的远端代码；
   6. 如果上一步拉取得到了新的远端代码，则切换到之前自己创建的分支，运行 `git rebase main` 执行分支合并操作。如遇到文件冲突，则需要解决冲突；
   7. 上一步处理完毕后，就可以把自己创建的分支推送到自己的仓库：`git push -u origin your-branch`
-  8. 最后，把自己仓库的新推送的分支往 `ImAubrey/acore` 的 `main` 分支发 PR 即可；
+  8. 从已推送的分支向你有权限的内核仓库的 `main` 分支发起 PR。
   9. 请在 PR 的标题和正文中，完整表述此次 PR 解决的问题 / 新增的功能 / 代码所做的修改的用意等；
   10. 耐心等待开发者的回应。
 
-Fork 后的仓库中，Go 代码的 import 路径仍是 `github.com/ImAubrey/acore/...`，不需要修改。
+Fork 后保持 `go-main/go.mod` 中声明的模块路径，Go 代码的 import 路径无需修改。
 
 ### 对代码的修改
 

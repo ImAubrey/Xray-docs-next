@@ -164,4 +164,4 @@ The inbound corresponding to a profile is still a regular transparent proxy `dok
 - In a two-process deployment, only one process (`attachTc: true`) owns the TC programs and tables; the other process uses `observerOnly: true` and points to the same `flowMapPath`.
 - The timeouts of TCP / UDP / ICMP entries in the flow table are taken from `nf_conntrack_tcp_timeout_established`, `nf_conntrack_udp_timeout_stream` (or `nf_conntrack_udp_timeout`) and `nf_conntrack_icmp_timeout`; when they cannot be read, 432000 / 120 / 30 seconds are used.
 
-For details on the data path, two-process deployments, UDP / ICMP handling and more, see the design document [EBPF_TPROXY.md](https://github.com/ImAubrey/acore/blob/main/docs/design/EBPF_TPROXY.md); for the nftables side, see the [nftables operations notes](https://github.com/ImAubrey/acore/tree/main/docs/ops/nftables).
+For details on the data path, two-process deployments, UDP / ICMP handling and more, see the design document `docs/design/EBPF_TPROXY.md`; for the nftables side, see the `docs/ops/nftables`.

@@ -76,7 +76,7 @@ When `decryption` is not `"none"`, `fallbacks` cannot be configured at the same 
 
 It does not turn Vision on by itself: the user's `flow` (or the inbound `settings.flow`) still has to be `xtls-rprx-vision`, and the other Vision rules are unchanged. It has no effect when `decryption` is not `"none"`, because Vision is already accepted on top of VLESS Encryption; connections with TLS or REALITY are handled as before (TLS still has to negotiate TLS 1.3).
 
-Only use it for inbounds fed by a trusted internal link, for example a landing service that receives plaintext VLESS from a relay where the transparent shim library has terminated VLESS Encryption (in that case `decryption` is `"none"`). Plaintext Vision is simply plaintext VLESS; Vision itself provides no confidentiality. For the design and limitations, see [TRANSPARENT_SHIM.md](https://github.com/ImAubrey/acore/blob/main/docs/design/TRANSPARENT_SHIM.md).
+Only use it for inbounds fed by a trusted internal link, for example a landing service that receives plaintext VLESS from a relay where the transparent shim library has terminated VLESS Encryption (in that case `decryption` is `"none"`). Plaintext Vision is simply plaintext VLESS; Vision itself provides no confidentiality. For the design and limitations, see `docs/design/TRANSPARENT_SHIM.md`.
 
 > `fallbacks`: \[ [FallbackObject](/en/config/features/fallback.md) \]
 

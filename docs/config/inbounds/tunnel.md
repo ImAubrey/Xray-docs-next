@@ -49,7 +49,7 @@ Tunnel（隧道），旧称 dokodemo-door（任意门），可以监听数个本
 
 开启后，若 [sockopt](/config/transport.md#sockoptobject) 中未设置 `tproxy`，Acore 默认按 `"redirect"` 方式取原始目标；TProxy 透明代理需要显式设置 `sockopt.tproxy`。
 
-配合 eBPF 透明代理（`sockopt.tproxy: "ebpf"`，见顶层 [`ebpfTproxy`](/config/ebpftproxy.md) 配置与 [EBPF_TPROXY.md](https://github.com/ImAubrey/acore/blob/main/docs/design/EBPF_TPROXY.md)）时，入站可以不写 `port`，由内核分配监听端口。
+配合 eBPF 透明代理（`sockopt.tproxy: "ebpf"`，见顶层 [`ebpfTproxy`](/config/ebpftproxy.md) 配置与 `docs/design/EBPF_TPROXY.md`）时，入站可以不写 `port`，由内核分配监听端口。
 
 > `userLevel`: number
 

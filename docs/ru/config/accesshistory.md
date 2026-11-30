@@ -95,4 +95,4 @@ go build -tags acore_no_access_history -o acore ./main
 
 `accessHistory` (локальная SQLite) и [`flowExport`](/ru/config/flowexport.md) (экспорт IPFIX на централизованный коллектор) независимы друг от друга, могут включаться по отдельности или вместе, и у каждого свои очередь и счётчики.
 
-Проектное описание см. в [ACCESS_HISTORY_DESIGN.md](https://github.com/ImAubrey/acore/blob/main/docs/design/ACCESS_HISTORY_DESIGN.md).
+Проектное описание см. в `docs/design/ACCESS_HISTORY_DESIGN.md`.

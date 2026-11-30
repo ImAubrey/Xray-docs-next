@@ -2,10 +2,10 @@
 
 > **This chapter shows you how to get Acore and start using it.**
 
-Acore is a network proxy core derived from upstream [XTLS/Xray-core](https://github.com/XTLS/Xray-core) (MPL-2.0, derivation baseline v25.12.8). On top of that base it adds unified routing destinations, a firewall, global sniffing, traffic observation, and more. Acore is not an official XTLS project; source code and releases are at [ImAubrey/acore](https://github.com/ImAubrey/acore).
+Acore is a network proxy core derived from upstream [XTLS/Xray-core](https://github.com/XTLS/Xray-core) (MPL-2.0, derivation baseline v25.12.8). On top of that base it adds unified routing destinations, a firewall, global sniffing, traffic observation, and more. Acore is independent of XTLS.
 
 ::: tip
-The commands, paths, and configuration in this chapter follow the Acore code. For the main differences from upstream Xray-core, see [UPSTREAM_DIFF.md](https://github.com/ImAubrey/acore/blob/main/docs/reference/UPSTREAM_DIFF.md) and [CONFIG_JSON.md](https://github.com/ImAubrey/acore/blob/main/docs/reference/CONFIG_JSON.md) in the repository.
+The commands, paths, and configuration in this chapter follow Acore. See [About Acore](/en/about/acore.md) for the main differences and [Configuration](/en/config/) for the fields.
 :::
 
 ## Download and Install

@@ -1,6 +1,6 @@
 # Загрузка и установка
 
-Получить Acore можно тремя способами: скачать готовую сборку из [GitHub Releases](https://github.com/ImAubrey/acore/releases), использовать Docker-образ `ghcr.io/imaubrey/acore` или собрать из исходного кода.
+Используйте готовую сборку или образ Docker, предоставленные поставщиком. Если исходный код уже есть у вас локально, Acore можно собрать самостоятельно.
 
 ::: warning
 У Acore нет официального скрипта установки в одну команду, и он не публикуется в менеджерах пакетов apt, Homebrew, AUR, Scoop и т. п. Скрипты установки, пакеты и Docker-образы для Xray, которые можно найти в интернете, устанавливают вышестоящий Xray-core, а не Acore.
@@ -97,14 +97,7 @@ sha256sum -c --ignore-missing SHA256SUMS
 
 ### Ручная установка
 
-1. Скачайте архив и файл контрольных сумм и проверьте их, как описано в разделе [Проверка установочного пакета](#проверка-установочного-пакета):
-
-   ```bash
-   curl -LO https://github.com/ImAubrey/acore/releases/latest/download/Acore-linux-64.zip
-   curl -LO https://github.com/ImAubrey/acore/releases/latest/download/Acore-linux-64.zip.dgst
-   ```
-
-   `latest` указывает на последнюю стабильную версию. Чтобы скачать конкретную версию, замените `latest/download` на `download/vYYYY.MM.DD`.
+1. Получите у поставщика архив для вашей платформы и соответствующий файл `.dgst`. Поместите оба файла в один каталог и следуйте разделу [Проверка установочного пакета](#проверка-установочного-пакета).
 
 2. Распакуйте и установите:
 
@@ -138,7 +131,7 @@ sha256sum -c --ignore-missing SHA256SUMS
 ```ini
 [Unit]
 Description=Acore Service
-Documentation=https://github.com/ImAubrey/acore
+Documentation=https://acore-docs.pages.dev/
 After=network.target nss-lookup.target
 
 [Service]
@@ -214,7 +207,7 @@ sudo systemctl daemon-reload
 
 ## Установка с помощью Docker
 
-Образ Acore — `ghcr.io/imaubrey/acore`. Он собирается и публикуется вместе с релизами в GitHub Actions через `.github/workflows/docker.yml` репозитория. Какие теги доступны, смотрите на ghcr.io; если загрузить образ не удаётся, можно [собрать его самостоятельно](#самостоятельная-сборка-образа), как описано ниже. Правила сборки образа:
+В примере используется локальный образ `acore:local`. После импорта предоставленного образа назначьте ему этот тег командой `docker tag` или [соберите образ самостоятельно](#самостоятельная-сборка-образа). Параметры сборки образа приведены ниже.
 
 - Теги: номер версии без начальной `v` (например, `vYYYY.MM.DD` соответствует `YYYY.MM.DD`); для стабильных версий также обновляется `latest`.
 - Архитектуры: `linux/amd64`, `linux/arm64/v8`, `linux/arm/v7`, `linux/arm/v6`, `linux/386`, `linux/ppc64le`, `linux/s390x`, `linux/riscv64`, `linux/loong64`.
@@ -228,7 +221,7 @@ docker run -d --name acore --restart=on-failure \
   -v /srv/acore/config:/usr/local/etc/acore \
   -v /srv/acore/log:/var/log/acore \
   -p 443:443 \
-  ghcr.io/imaubrey/acore:latest
+  acore:local
 ```
 
 Смонтированный каталог конфигурации должен быть доступен для чтения пользователю с UID 65532, а каталог журналов — для записи. Часовой пояс в контейнере по умолчанию — `Etc/UTC`; изменить его можно, например, через `-e TZ=Asia/Shanghai`.
@@ -248,11 +241,9 @@ docker run -d --name acore --restart=on-failure \
 
 ### Самостоятельная сборка образа
 
-Соберите образ в корне репозитория с помощью `.github/docker/Dockerfile` (нужен BuildKit; во время сборки geodata загружается из Loyalsoldier/v2ray-rules-dat):
+Запустите сборку с `.github/docker/Dockerfile` из корня локальной копии исходного кода Acore (требуется BuildKit, при сборке загружаются геоданные из Loyalsoldier/v2ray-rules-dat):
 
 ```bash
-git clone https://github.com/ImAubrey/acore.git
-cd acore
 docker build -f .github/docker/Dockerfile -t acore:local .
 ```
 
@@ -260,15 +251,13 @@ docker build -f .github/docker/Dockerfile -t acore:local .
 
 ## Сборка из исходного кода
 
-Нужен Go (версия указана в `go-main/go.mod`). Файлов geodata в исходном коде нет, их нужно отдельно скачать из Loyalsoldier/v2ray-rules-dat.
+Перейдите в каталог `go-main/` локальной копии исходного кода. Понадобятся Go (версия указана в `go.mod`) и геоданные из Loyalsoldier/v2ray-rules-dat.
 
 ```bash
-git clone https://github.com/ImAubrey/acore.git
-cd acore/go-main
 CGO_ENABLED=0 go build -o acore -trimpath -buildvcs=false -ldflags="-s -w -buildid=" ./main
 ```
 
-- Встраивание хеша коммита (отображается в `acore version`): добавьте в `-ldflags` параметр `-X github.com/ImAubrey/acore/core.build=$(git describe --always --dirty)`. Без него отображается `Custom`.
+- Чтобы выводить идентификатор коммита в `acore version`, задайте идентификатор сборки по инструкции [Сборка Acore](/ru/development/intro/compile.md).
 - Кросс-компиляция: задайте `GOOS`, `GOARCH` (а также `GOARM`, `GOMIPS` и т. п.), например `GOOS=linux GOARCH=arm64`. Для Windows задайте имя выходного файла `acore.exe`.
 - Для собственных сборок, которым не нужна локальная история доступа (SQLite), можно добавить `-tags acore_no_access_history`.
 

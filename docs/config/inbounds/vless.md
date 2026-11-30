@@ -76,7 +76,7 @@ Vision 的随机填充参数（至少 4 个 `uint32`）。当用户的 `testseed
 
 该项本身不启用 Vision：用户的 `flow`（或入站 `settings.flow`）仍须为 `xtls-rprx-vision`，其余 Vision 规则不变。`decryption` 不为 `"none"` 时该项不起作用，因为 VLESS 加密之上本来就接受 Vision；带 TLS 或 REALITY 的连接也照旧处理（TLS 仍须协商出 TLS 1.3）。
 
-只用于受信内部链路喂入的入站，例如中继用透明垫片库终结了 VLESS 加密、把明文 VLESS 交给本入站的落地服务（此时 `decryption` 为 `"none"`）。明文 Vision 就是明文 VLESS，Vision 本身不提供保密性。设计与限制见 [TRANSPARENT_SHIM.md](https://github.com/ImAubrey/acore/blob/main/docs/design/TRANSPARENT_SHIM.md)。
+只用于受信内部链路喂入的入站，例如中继用透明垫片库终结了 VLESS 加密、把明文 VLESS 交给本入站的落地服务（此时 `decryption` 为 `"none"`）。明文 Vision 就是明文 VLESS，Vision 本身不提供保密性。设计与限制见 `docs/design/TRANSPARENT_SHIM.md`。
 
 > `fallbacks`: \[ [FallbackObject](/config/features/fallback.md) \]
 

@@ -2,6 +2,10 @@
 
 **В этом разделе собран опыт продвинутого использования Acore. Если вы уже знакомы с основами работы с Acore, материалы этого раздела помогут использовать его возможности полнее.**
 
+[Настройка трёхступенчатого реле](./three-stage-relay.md)
+
+Настройка Inbound, Distributor и Outbound, подключение XBoard и описание пути потока в коде.
+
 [Введение в прозрачное проксирование](/ru/document/level-2/transparent_proxy/transparent_proxy) от <img src="https://avatars2.githubusercontent.com/u/57820613?s=32" width="32" height="32" alt="a"/> [@kirin](https://github.com/kirin10000)
 
 Вводная статья о прозрачном проксировании и необязательном быстром пути eBPF TProxy в Acore.

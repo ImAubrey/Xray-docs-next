@@ -50,4 +50,4 @@
 Acore 2026.11.29 (Acore, Penetrates Everything.) <build> (<версия Go> <os>/<arch>)
 ```
 
-Выпуски v2026.11.25 и более ранние показывают `Acore 25.12.8 (...)`. Здесь `<build>` — номер коммита, записанный при компиляции через `-X github.com/ImAubrey/acore/core.build=<commit>` (пакеты в Releases берут его из `git describe --always --dirty`; при самостоятельной сборке без этого параметра — `Custom`). Подробнее см. [Командные аргументы](/ru/document/command.md#acore-version).
+Выпуски v2026.11.25 и более ранние показывают `Acore 25.12.8 (...)`. Здесь `<build>` — номер коммита, записанный при компиляции через `-X <module-path>/core.build=<commit>` (пакеты в Releases берут его из `git describe --always --dirty`; при самостоятельной сборке без этого параметра — `Custom`). Подробнее см. [Командные аргументы](/ru/document/command.md#acore-version).

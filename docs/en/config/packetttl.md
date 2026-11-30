@@ -65,4 +65,4 @@ The inbound TTL of TCP can only be provided by the eBPF data plane (the built-in
 - `packetTTL` itself is not a hot reload target. It is written into the socket settings of `dokodemo-door` inbounds and `freedom` outbounds when the configuration is built, so after changing it, restart the core or reload `inbounds` and `outbounds` with Metrics `/core/hotreload`. `tcpSynGateMaxTTL` belongs to the eBPF data plane and requires a restart after a change.
 - `fixed` mode only sets the outbound socket and does not additionally enable inbound TTL reception.
 
-For the design notes, see [EBPF_TPROXY.md](https://github.com/ImAubrey/acore/blob/main/docs/design/EBPF_TPROXY.md).
+For the design notes, see `docs/design/EBPF_TPROXY.md`.

@@ -11,7 +11,7 @@
 
 Каждый уровень содержит несколько модулей, которые независимы друг от друга, и модули одного типа могут быть легко заменены.
 
-Код находится в каталоге репозитория `go-main/` (Go-модуль `github.com/ImAubrey/acore`). Интерфейсы функций определены в `go-main/features/`, а их реализации — в `go-main/app/`, `go-main/proxy/` и `go-main/transport/`; JSON-конфигурация разбирается в `go-main/infra/conf/` в protobuf-конфигурации отдельных модулей.
+Код находится в каталоге репозитория `go-main/`. Интерфейсы функций определены в `go-main/features/`, а их реализации — в `go-main/app/`, `go-main/proxy/` и `go-main/transport/`; JSON-конфигурация разбирается в `go-main/infra/conf/` в protobuf-конфигурации отдельных модулей.
 
 ### Уровень приложений
 
@@ -39,11 +39,11 @@
 
 #### Входящий прокси
 
-- Реализует интерфейс [proxy.Inbound](https://github.com/ImAubrey/acore/blob/main/go-main/proxy/proxy.go);
+- Реализует интерфейс `proxy.Inbound` из `go-main/proxy/proxy.go`.
 
 #### Исходящий прокси
 
-- Реализует интерфейс [proxy.Outbound](https://github.com/ImAubrey/acore/blob/main/go-main/proxy/proxy.go);
+- Реализует интерфейс `proxy.Outbound` из `go-main/proxy/proxy.go`.
 
 ### Транспортный уровень
 

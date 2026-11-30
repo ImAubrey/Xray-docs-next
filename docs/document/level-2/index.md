@@ -2,6 +2,10 @@
 
 **这个章节包含进阶级的 Acore 使用经验分享。如果您已经熟悉 Acore 的基本用法，这里的内容可以帮助您更充分地利用它。**
 
+[三段中继配置指南](./three-stage-relay.md)
+
+配置入口、分发和落地，查看配置校验、XBoard 接入和中继代码路径。
+
 [透明代理入门](/document/level-2/transparent_proxy/transparent_proxy) by <img src="https://avatars2.githubusercontent.com/u/57820613?s=32" width="32" height="32" alt="a"/> [@kirin](https://github.com/kirin10000)
 
 透明代理的入门篇章，并介绍 Acore 可选的 eBPF TProxy 快速路径。

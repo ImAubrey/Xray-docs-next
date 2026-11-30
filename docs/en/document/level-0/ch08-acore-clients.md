@@ -104,7 +104,7 @@ To answer this question, I added this bonus chapter. It's a bit beyond the sylla
 
 Its disadvantage is probably that [hand-writing configuration files] is a bit troublesome. But actually, think about it, you have already successfully written it once on the server, so what is the difference now? Next, as usual, let's break down the steps:
 
-1. First, get the archive for your platform from the [Acore Releases page](https://github.com/ImAubrey/acore/releases) (for example, `Acore-windows-64.zip` for Windows, or `Acore-macos-arm64-v8a.zip` for Macs with Apple silicon). Verify it against the `SHA2-256=` line of its `.dgst` file as in Chapter 7, then extract it to a suitable folder. (Windows doesn't have `sha256sum`; in PowerShell you can compute the SHA-256 with `Get-FileHash Acore-windows-64.zip`. It displays uppercase letters, so ignore letter case when comparing. On macOS, use `shasum -a 256 Acore-macos-arm64-v8a.zip`.)
+1. First, get the archive for your platform supplied by the distributor (for example, `Acore-windows-64.zip` for Windows, or `Acore-macos-arm64-v8a.zip` for Macs with Apple silicon). Verify it against the `SHA2-256=` line of its `.dgst` file as in Chapter 7, then extract it to a suitable folder. (Windows doesn't have `sha256sum`; in PowerShell you can compute the SHA-256 with `Get-FileHash Acore-windows-64.zip`. It displays uppercase letters, so ignore letter case when comparing. On macOS, use `shasum -a 256 Acore-macos-arm64-v8a.zip`.)
 2. Besides the program itself (`acore.exe` on Windows, `acore` on other systems), the archive also contains `geoip.dat` and `geosite.dat`. Keep these two files in the same folder as the program; by default, Acore looks for them in the folder where the program is located.
 3. Create a blank configuration file in the same folder: `config.json`. (I surely don't need to nag about how to create a new file on the platform you use every day.)
 4. Fill in the client configuration.
@@ -334,7 +334,7 @@ For more information, you can find it here:
 
 1. [Configuration File](/en/config/) - The complete configuration reference on this site, with the meaning and default value of every field
 2. [Beginner Skills](/en/document/level-1/) - Detailed explanations of fallbacks, routing, and other features
-3. [Acore's GitHub repository](https://github.com/ImAubrey/acore) - Source code and [releases](https://github.com/ImAubrey/acore/releases); if you run into a problem, search the [Issues](https://github.com/ImAubrey/acore/issues) first, and ask only if you can't find an answer
+3. [Acore release notes](/en/about/news.md) and [documentation issue tracker](https://github.com/ImAubrey/Xray-docs-next/issues).
 
 ![TO INFINITY AND BEYOND!](./ch08-img02-buzz.png)
 

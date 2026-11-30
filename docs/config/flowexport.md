@@ -85,6 +85,6 @@
 | `-allow-exporter` | `127.0.0.0/8,::1/128` | 允许的导出端 IP / CIDR，逗号分隔 |
 | `-enterprise-number` | 必填 | 与导出端 `enterpriseNumber` 相同的 PEN |
 
-存储后端、API 鉴权和完整参数见 [`tools/acore-flowd/README.md`](https://github.com/ImAubrey/acore/blob/main/tools/acore-flowd/README.md)，设计说明见 [NETFLOW.md](https://github.com/ImAubrey/acore/blob/main/docs/design/NETFLOW.md)。
+存储后端、API 鉴权和完整参数见 `tools/acore-flowd/README.md`，设计说明见 `docs/design/NETFLOW.md`。
 
 在面板（[acore-dash](/config/ui.md)）中，可以把同源路径（如 `/flowd`）反向代理到采集器的 HTTP API，并在历史页的 **Collector connection** 中填写该路径；采集器使用自己的 bearer token 鉴权。

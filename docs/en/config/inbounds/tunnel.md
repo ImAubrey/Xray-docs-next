@@ -49,7 +49,7 @@ When set to `true`, Tunnel recognizes data forwarded by iptables/nftables and fo
 
 When enabled and `tproxy` is not set in [sockopt](/en/config/transport.md#sockoptobject), Acore obtains the original destination in `"redirect"` mode by default; TProxy transparent proxying requires `sockopt.tproxy` to be set explicitly.
 
-When used with the eBPF transparent proxy (`sockopt.tproxy: "ebpf"`; see the top-level [`ebpfTproxy`](/en/config/ebpftproxy.md) configuration and [EBPF_TPROXY.md](https://github.com/ImAubrey/acore/blob/main/docs/design/EBPF_TPROXY.md)), the inbound can omit `port` and let the kernel assign the listening port.
+When used with the eBPF transparent proxy (`sockopt.tproxy: "ebpf"`; see the top-level [`ebpfTproxy`](/en/config/ebpftproxy.md) configuration and `docs/design/EBPF_TPROXY.md`), the inbound can omit `port` and let the kernel assign the listening port.
 
 > `userLevel`: number
 

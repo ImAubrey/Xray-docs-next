@@ -29,7 +29,7 @@ Acore 的文档位于 [ImAubrey/Xray-docs-next](https://github.com/ImAubrey/Xray
    注：推荐使用自动格式 [prettier](https://prettier.io/docs/install)
    以及 [中文文案排版指北](https://github.com/sparanoid/chinese-copywriting-guidelines)
 
-   配置字段、默认值和行为描述请以 [内核仓库](https://github.com/ImAubrey/acore) 的 `go-main/` 代码为准（JSON 字段见 `go-main/infra/conf/`）。
+   配置字段、默认值和行为描述请以本地内核的 `go-main/` 代码为准（JSON 字段见 `go-main/infra/conf/`）。
 
 5. 修改完成后，VSCode 插件会自动格式化您的更改，`.vscode/` 已经预先配置好了推荐的 VSCode 插件，您只要根据 VSCode 提示一键安装即可。
 

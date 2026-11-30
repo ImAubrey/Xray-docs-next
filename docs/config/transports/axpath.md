@@ -1,6 +1,6 @@
 # AXPath
 
-> AXPath 是 Acore 独有的多路径层，两端都必须是 Acore，与上游 Xray-core 不互通。当前线协议为 HELLO v4，协议与资源契约见 [`docs/design/AXPATH_V4_CREDIT.md`](https://github.com/ImAubrey/acore/blob/main/docs/design/AXPATH_V4_CREDIT.md)。本页描述 v4 的行为；旧版（v2）机制只在“协议细节”末尾的历史说明中列出。
+> AXPath 是 Acore 独有的多路径层，两端都必须是 Acore，与上游 Xray-core 不互通。当前线协议为 HELLO v4，协议与资源契约见 `docs/design/AXPATH_V4_CREDIT.md`。本页描述 v4 的行为；旧版（v2）机制只在“协议细节”末尾的历史说明中列出。
 
 AXPath 把一个逻辑连接承载在多条并行的 TCP 子连接（subflow）上。发送端在用户态把字节流切分为不超过 `chunkSize` 的数据段（segment），用连接级 Data Sequence Number（DSN，字节偏移）标记，按估计的到达时间把每个数据段交给最合适的子流；接收端按 DSN 重排并拼接回连续的字节流。
 
@@ -85,7 +85,7 @@ low 记的是连续周期数，一个周期正常就清零。一个入口地址�
 ## 协议细节
 
 当前实现的组件关系、建连/重连时序、发送与接收状态机、资源边界和失败行为见
-[`docs/design/AXPATH_ARCHITECTURE.md`](https://github.com/ImAubrey/acore/blob/0295fa262e7812f71a5c501e1f042bfd3264f42f/docs/design/AXPATH_ARCHITECTURE.md)。
+`docs/design/AXPATH_ARCHITECTURE.md`。
 
 - 握手：每条子流先完成所选传输与安全层，再交换 64 字节的 HELLO（v4）。服务端按会话 ID 把子流归入同一会话，首条子流创建会话；之后加入的子流必须与会话的线协议参数一致。
 - 0-RTT：只有一个入口时，新会话的客户端写出 HELLO 后不等服务端回复即可发送首个数据段，服务端回复确定接收额度后再继续；对端不支持时退回为等待回复后再发送。
@@ -273,4 +273,4 @@ low 记的是连续周期数，一个周期正常就清零。一个入口地址�
 - 入口组与低质量排除：info 级日志 `axpath: ingress groups timed` 列出每次计时的排名与保留组；`axpath: path … closed for low quality` 给出被关闭路径的 low 次数、平均值、RTT 和被排除的地址。
 - 程序化观测：AXPath 连接实现 `Snapshot() axpath.SessionSnapshot`；返回会话/路径、发送窗口与对端额度、按原因分类的等待、队头重发与搬移计数、FEC、内核视图和 Brutal 状态等无密钥快照，可通过匿名接口断言接入指标系统。快照还包含会话所在的入口组、保持的路径数、各路径的入口地址、TCP 连接耗时和 low 标记。`axpath.IngressSnapshots()` 返回各入口组的排名、是否保留、握手耗时、会话数和被排除的地址。
 - Metrics：使用入口组的 AXPath 出站如果没有被 [observatory](/config/observatory.md) 观测，[`GET /nodes`](/config/metrics.md#节点-负载均衡-观测) 的 `statuses` 用入口组计时结果填充它的状态：最快的保留组的握手耗时作为延迟；没有任何组完成握手时标记为不可用。
-- 开发场景下可参考仓库内 [`go-main/testing/scenarios/AXPATH_DEBUG.md`](https://github.com/ImAubrey/acore/blob/main/go-main/testing/scenarios/AXPATH_DEBUG.md) 的 1GiB 回环测试与故障注入用例，以及在 Linux 上用网络命名空间和 netem 构造真实丢包环境的 `go-main/testing/axlab/lab.sh`。
+- 开发场景下可参考仓库内 `go-main/testing/scenarios/AXPATH_DEBUG.md` 的 1GiB 回环测试与故障注入用例，以及在 Linux 上用网络命名空间和 netem 构造真实丢包环境的 `go-main/testing/axlab/lab.sh`。

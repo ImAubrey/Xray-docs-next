@@ -85,6 +85,6 @@
 | `-allow-exporter` | `127.0.0.0/8,::1/128` | Разрешённые IP / CIDR экспортёров, через запятую |
 | `-enterprise-number` | обязателен | PEN, совпадающий с `enterpriseNumber` экспортёра |
 
-Бэкенды хранения, аутентификация API и полный список параметров описаны в [`tools/acore-flowd/README.md`](https://github.com/ImAubrey/acore/blob/main/tools/acore-flowd/README.md), проектное описание — в [NETFLOW.md](https://github.com/ImAubrey/acore/blob/main/docs/design/NETFLOW.md).
+Бэкенды хранения, аутентификация API и полный список параметров описаны в `tools/acore-flowd/README.md`, проектное описание — в `docs/design/NETFLOW.md`.
 
 В панели ([acore-dash](/ru/config/ui.md)) можно проксировать путь на том же источнике (например, `/flowd`) на HTTP API коллектора через обратный прокси и указать этот путь в **Collector connection** на странице истории; коллектор аутентифицирует запросы собственным bearer-токеном.
