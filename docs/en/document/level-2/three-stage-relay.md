@@ -74,12 +74,16 @@ The decision rests on identity, not IP. Cloud hosts often have only a private IP
 **What it saves.** Between hosts, each byte gets TLS and Mux.Cool framing at Inbound, is unpacked, processed, and packed again at Distributor, and is unpacked once more at Landing before it reaches the local Acore. On one host the path becomes:
 
 ```text
-Client → Inbound → Unix socket, one per connection, no encryption or framing → Distributor: policy checks, plus decrypting
-       the client's VLESS Encryption on keyed bindings → direct connection to the local acore-backend landing service,
-       skipping the Landing forwarder → destination
+Client → a passthrough Inbound hands the client's socket to Distributor and leaves the data path → Distributor: reads the
+       request header and applies the policy, plus decrypting the client's VLESS Encryption on keyed bindings → direct
+       connection to the local acore-backend landing service, skipping the Landing forwarder → destination
 ```
 
-This removes two rounds of TLS encryption and decryption, two rounds of Mux.Cool framing, and the hop through the Landing process. User authentication, rate limits, accounting, the client source IP (PROXY header), and risk checks are the same as between hosts. The client's own VLESS Encryption protects the client-to-server link, so Distributor still decrypts it.
+Inbound passes the socket with Linux's mechanism for handing sockets between processes (`SCM_RIGHTS`). After that it no longer reads or writes the connection, but the connection still counts against the inbound's connection limit and its active connections, and it still ends when the inbound is removed or carries no data for 5 minutes. Without a distributor on the host, or with one that does not support this, Inbound keeps forwarding over one Unix socket per connection.
+
+For plaintext passthrough, once Distributor has made its routing decision, it sends the header bytes it read to acore-backend and lets the kernel move the rest directly between the two sockets (splice), without passing through Distributor's memory. A byte is then read and written once, by acore-backend, just as if Distributor and Landing ran in one process. Keyed flows must be decrypted in Distributor and are copied as before.
+
+This removes two rounds of TLS encryption and decryption, two rounds of Mux.Cool framing, the hops through the Inbound and Landing processes, and the copy in Distributor for plaintext passthrough. User authentication, rate limits, accounting, the client source IP (PROXY header), and risk checks are the same as between hosts. The client's own VLESS Encryption protects the client-to-server link, so Distributor still decrypts it.
 
 **Security boundary.** Only processes of the same service account use this path. That account can already read the private keys of all three components, so skipping encryption between its own processes does not weaken anything. Run untrusted programs under another account.
 
