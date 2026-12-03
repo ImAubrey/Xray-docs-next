@@ -122,7 +122,7 @@ Windows 上只在上述目录中查找。
 - 名称：`acore.buf.splice.speed` 或 `ACORE_BUF_SPLICE_SPEED`
 - 默认值：启用（未设置、或值为 `auto` / `enable` / `enabled` / `true` / `1` / `yes` / `on`）
 
-控制带[防火墙](../firewall.md)限速的连接能否继续走 splice。启用时，这类连接仍使用 splice，按 64 KiB 分块限速；设置为 `disable` / `disabled` / `false` / `0` / `no` / `off` 时，这类连接改走用户态复制。其他取值按默认处理。没有限速的连接不受影响。
+控制带[防火墙](../firewall.md)限速的连接能否继续走 splice。启用时，每个限速方向从最多 64 KiB 一批开始，持续高速转发时可以增至 128 或 256 KiB，每批仍受 `burstBytes` 限制。大 pipe 数量有上限，连接空闲时释放额外容量。设置为 `disable` / `disabled` / `false` / `0` / `no` / `off` 时，带限速器的方向改走用户态复制。其他取值按默认处理。
 
 ## VMess Padding 强制开关
 

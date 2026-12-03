@@ -122,7 +122,7 @@ Connections with a firewall flow observer keep the user-space observation path a
 - Name: `acore.buf.splice.speed` or `ACORE_BUF_SPLICE_SPEED`
 - Default: enabled (unset, or set to `auto` / `enable` / `enabled` / `true` / `1` / `yes` / `on`)
 
-Controls whether connections rate-limited by the [firewall](../firewall.md) may keep using splice. When enabled, such connections still use splice and are rate-limited in 64 KiB chunks; when set to `disable` / `disabled` / `false` / `0` / `no` / `off`, such connections switch to user-space copying. Other values are treated as the default. Connections without a rate limit are not affected.
+Controls whether connections rate-limited by the [firewall](../firewall.md) may keep using splice. Each rate-limited direction starts with batches of up to 64 KiB and can grow to 128 or 256 KiB when throughput stays high. `burstBytes` still caps each batch. The number of enlarged pipes is bounded, and idle directions release their extra capacity. Set this to `disable` / `disabled` / `false` / `0` / `no` / `off` to use user-space copying in directions with a rate limiter. Other values use the default.
 
 ## VMess Padding Override
 
