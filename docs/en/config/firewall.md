@@ -472,7 +472,7 @@ The sampling period must be between `100ms` and `10s` and a whole multiple of `1
 Both ends of a range must be in the same address family; IPv4 and IPv6 are both supported. A leading `!` negates the whole range, for example `"!192.168.69.100-192.168.69.200"`. Single IPs, CIDRs, `geoip:`, `ext:` / `ext-ip:` and their existing negation forms are unchanged. When `limit` or `speed` uses `key: "srcPrefix"` / `"dstPrefix"`, the match items that serve as the bucket source must still be written as CIDRs, not as `startIP-endIP` ranges.
 
 - `metric`: Must be `"bandwidth"` (aliases `rate`, `bps`) for a bandwidth trigger; omitted or `"connection"` means a connection-count trigger.
-- `key`: Default `"ruleWide"`; the 15 four-tuple combinations of connection triggers are also supported. The traffic selected by the rule is first bucketed by these fields, and the rates are then summed.
+- `key`: Defaults to `"ruleWide"`. The 15 four-tuple combinations group matching connections and sum their rates. With `effect.action: "speed"`, `"flow"` measures each connection tracked by Acore separately.
 - `direction`: Required; one of `"upload"` (`up`), `"download"` (`down`) or `"total"` (`both`, `sum`). `total` is the sum of the bytes in both directions.
 - `thresholdBps`: The required threshold in bytes per second; must be greater than `0`. A window counts as exceeding only when its average rate is strictly greater than this value.
 - `sampleInterval`: Optional rule-level sampling period; inherits the top-level configuration when omitted.
@@ -495,6 +495,10 @@ The `block` action publishes the bucket's block state, then closes the existing 
 ```
 
 The rate-limit action applies to both existing and new connections, and the connections of a bucket share one token bucket per configured direction. It can work together with static `speed` rules and other bandwidth rate-limit actions: the token buckets of every scope apply, and the wait time is the longest of them rather than their sum. Inactive dynamic limiters take the fast forwarding path directly. During the action, bandwidth trigger evaluation for that bucket is paused; when it expires, the progress is cleared and observation restarts from the next full window.
+
+With `key: "flow"`, closing the connection immediately clears its sampling and rate-limit state. A new connection starts fresh even if it reuses the same four-tuple. `effect.duration` is the maximum duration of one rate-limit activation while the flow stays open. Use match fields such as `domain` and `network` to select the traffic covered by the rule.
+
+On Linux, rate-limited connections already using splice adjust their transfer batch size to the measured rate within the limiter’s burst allowance. The relay uses the base batch size when pipe expansion is unavailable.
 
 Reloading the firewall clears the observation progress and any actions in progress. If a long-lived connection established before the reload has no limiter from the new configuration attached, it is reconnected precisely according to its connection lifetime when a new `speed` action first fires, so that it cannot bypass the new limit.
 
