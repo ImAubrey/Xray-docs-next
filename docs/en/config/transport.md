@@ -855,8 +855,20 @@ Bind advertised window size to this value. Kernel picks max between this and SOC
 
 > `tcpMptcp`: true | false
 
-Default `false`. When `true`, enables [Multipath TCP](https://en.wikipedia.org/wiki/Multipath_TCP); it can be set on both inbound listeners and outbound dials. The Go version used by Acore already enables MPTCP on listeners by default when the system supports it, so this is mainly useful for outbounds.
-Currently only supports Linux, requires Kernel 5.6+.
+Whether to use [Multipath TCP](https://en.wikipedia.org/wiki/Multipath_TCP) (MPTCP). Default `false`. In an inbound's `sockopt` it decides whether that inbound's TCP listener is MPTCP; in an outbound's `sockopt` it decides whether the connections that outbound dials are MPTCP.
+
+- `false` or unset: listeners and dials are plain TCP. An MPTCP-capable client that connects falls back to plain TCP.
+- `true`: listeners and dials use MPTCP. When the peer does not support MPTCP, the kernel falls back to plain TCP.
+
+Only this option turns MPTCP on. Since Go 1.24 the standard library makes TCP listeners MPTCP by default when the kernel supports it; Acore does not inherit that default. Inbound TCP listeners and the connections outbounds dial set MPTCP explicitly from this option, and a `GODEBUG=multipathtcp=...` environment variable does not change them. The management ports opened by `api.listen` and `metrics.listen` are always plain TCP; an API exposed through a dokodemo-door inbound follows that inbound's `tcpMptcp`. A few internal connections, such as VLESS and Trojan fallbacks and REALITY's connection to the target site, do not read this option and use the program default; released Acore binaries have MPTCP off by default (they are built with `multipathtcp=0`).
+
+Why it is off by default: data an MPTCP connection sends first goes into MPTCP's own send queue in the kernel and is then handed to the subflows, and `tcp_notsent_lowat` does not bound that queue. When a slow client gives up on a download, the server may already have written several megabytes into the kernel that will never be sent, and because traffic is counted when it is written, it is over-counted. Measured on Linux 6.12 with `TCP_NOTSENT_LOWAT` set to 128 KiB and a client that never reads: an MPTCP connection took about 8 MB before the write blocked, plain TCP about 0.4 MB.
+
+Plain TCP is bounded by `tcp_notsent_lowat` only when it is set; its unsent data then stays at about that value plus one segment. Acore does not set it per connection, so set the sysctl on servers, for example `sysctl -w net.ipv4.tcp_notsent_lowat=131072`, and persist it in `/etc/sysctl.d/`. The kernel default is 4294967295 (no limit), and unsent data is then bounded only by the send buffer (`net.ipv4.tcp_wmem`).
+
+To check: on Linux, `ss -lnM` lists MPTCP listeners; an inbound without `tcpMptcp` should not appear there.
+
+Linux only, requires kernel 5.6+. On other systems `true` behaves like plain TCP.
 
 > `penetrate`: true | false
 

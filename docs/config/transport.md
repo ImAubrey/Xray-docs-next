@@ -866,8 +866,20 @@ TCP 拥塞控制算法。仅支持 Linux。
 
 > `tcpMptcp`: true | false
 
-默认值 `false`，填写 `true` 时，启用 [Multipath TCP](https://en.wikipedia.org/wiki/Multipath_TCP)，入站监听与出站拨号均可设置。Acore 使用的 Go 版本在系统支持时已默认在监听端启用 MPTCP，因此主要用于出站。
-当前仅支持Linux，需要Linux Kernel 5.6及以上。
+是否使用 [Multipath TCP](https://en.wikipedia.org/wiki/Multipath_TCP)（MPTCP），默认值 `false`。写在入站的 `sockopt` 里，决定这个入站的 TCP 监听是不是 MPTCP；写在出站的 `sockopt` 里，决定这个出站拨出的连接是不是 MPTCP。
+
+- `false` 或不写：监听和拨号都是普通 TCP。支持 MPTCP 的客户端连进来时会自动退回普通 TCP。
+- `true`：监听和拨号都使用 MPTCP。对端不支持 MPTCP 时，内核自动退回普通 TCP。
+
+只有这个选项能打开 MPTCP。Go 1.24 起，标准库在内核支持时默认把 TCP 监听建成 MPTCP；Acore 不沿用这个默认值：入站的 TCP 监听和出站拨出的连接都按本选项明确设置，`GODEBUG=multipathtcp=...` 环境变量改变不了它们。`api.listen`、`metrics.listen` 开的管理端口始终是普通 TCP；经 dokodemo-door 入站暴露的 API 跟随那个入站的 `tcpMptcp`。VLESS、Trojan 的回落（fallbacks）和 REALITY 访问目标网站等少数内部连接不读本选项，使用程序的默认值；发布的 Acore 程序默认关闭 MPTCP（构建时设了 `multipathtcp=0`）。
+
+默认关闭的原因：MPTCP 连接要发送的数据先进入内核里 MPTCP 自己的发送队列，再分给各条子流，`tcp_notsent_lowat` 限制不了这个队列。慢速客户端中途放弃下载时，服务端可能已经往内核写入了几 MB 永远发不出去的数据，而流量在写入时就已计数，于是多计。实测（Linux 6.12，`TCP_NOTSENT_LOWAT` 设为 128 KiB，客户端不读）：MPTCP 连接在写入阻塞前写进约 8 MB，普通 TCP 约 0.4 MB。
+
+普通 TCP 只有在设置了 `tcp_notsent_lowat` 时才受它限制，这时没发出去的数据大约不超过这个值再加一个分段。Acore 不按连接设置这个值，服务端请设置 sysctl，例如 `sysctl -w net.ipv4.tcp_notsent_lowat=131072`，并写进 `/etc/sysctl.d/` 持久化。内核默认值是 4294967295（不限制），这时积压只受发送缓冲区（`net.ipv4.tcp_wmem`）限制。
+
+检查方法：在 Linux 上执行 `ss -lnM` 可以列出 MPTCP 监听；没有打开 `tcpMptcp` 的入站不应出现在结果里。
+
+当前仅支持 Linux，需要 Linux Kernel 5.6 及以上；在其他系统上 `true` 与普通 TCP 相同。
 
 > `penetrate`: true | false
 
