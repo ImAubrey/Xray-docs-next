@@ -34,6 +34,7 @@ export const sidebar: DefaultTheme.Config["sidebar"] = {
         { text: "反向代理", link: "/config/reverse.md" },
         { text: "路由", link: "/config/routing.md" },
         { text: "Firewall", link: "/config/firewall.md" },
+        { text: "动态规则（dynamicRules）", link: "/config/dynamicrules.md" },
         { text: "流量导出（flowExport）", link: "/config/flowexport.md" },
         { text: "访问历史（accessHistory）", link: "/config/accesshistory.md" },
         { text: "负载均衡", link: "/config/balancer.md" },

@@ -18,6 +18,7 @@ The top-level structure is shown below (it matches the `Config` struct in `infra
 {
   "log": {},
   "firewall": {},
+  "dynamicRules": {},
   "flowExport": {},
   "accessHistory": {},
   "sniffer": {},
@@ -83,6 +84,10 @@ Log configuration. Controls how Acore writes access logs and error logs.
 > `firewall`: [FirewallObject](/en/config/firewall.md)
 
 Local firewall. Its syntax is close to `routing.rules`. It runs after routing and can allow, block or rate-limit connections based on live connection count, new connections, rate, or bidirectional flow features.
+
+> `dynamicRules`: [DynamicRulesObject](/en/config/dynamicrules.md)
+
+Dynamic rules. When a connection matches a trigger, a routing or firewall rule bound to that connection's values (source, destination, …) is inserted; it expires after a set time or with the triggering connection.
 
 > `flowExport`: [FlowExportObject](/en/config/flowexport.md)
 

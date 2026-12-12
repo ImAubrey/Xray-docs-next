@@ -51,6 +51,10 @@ The file location is determined in this order:
 3. Otherwise, the directory of the main configuration file;
 4. Otherwise, the startup working directory.
 
+The format depends only on the file name: a name ending in `.yaml` or `.yml` is read and written as YAML, and any other name (including `.toml`) as JSON. A `.toml` file named in `SETTINGS_FILE` must therefore contain JSON; TOML syntax is not supported.
+
+If the settings file exists but cannot be parsed (for example truncated JSON, a YAML syntax error, or TOML written into a `.toml` file), the core logs a warning when it loads the file and leaves the file untouched: saves through `/settings`, `/ui/state` and the matching gRPC calls then fail with an error that names the file and the parse error, instead of replacing the file's content with defaults. Once the file is fixed, the next settings read (opening or refreshing the dashboard, or `GET /settings`) reloads it and saving works again. If the file is broken while the core is running, saves are refused from the next settings read on. A missing file is not an error; the first save creates it.
+
 When loading `-confdir`, `acore.ui.json` / `acore.ui.yaml` / `acore.ui.yml` are skipped and are not merged as configuration fragments.
 
 If you need a separate UI state file (for compatibility with older versions), specify it with the environment variable `UI_STATE_FILE`. The UI state is then no longer written to `acore.ui.*`.

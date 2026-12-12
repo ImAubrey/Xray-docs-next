@@ -84,7 +84,7 @@ A rule may also have **no destination** and only write a `ruleTag` (rule mark), 
 Evaluation order:
 
 1. Dynamic routing rules activated by firewall triggers ([`dynamicRule` of a `firewall` trigger](/en/config/firewall.md#connectiontrigger)) are evaluated first, in activation order;
-2. Static rules are then evaluated in configuration order.
+2. Static rules are then evaluated in configuration order. Families of [Dynamic Rules (dynamicRules)](/en/config/dynamicrules.md) with `target: "routing"` are spliced between static rules at their `position` (by default ahead of all static rules); when evaluation reaches one, it runs if the current connection has a matching instance and is skipped otherwise. Metrics `GET /rules` shows the actual order in `ruleOrder`.
 
 The core builds a candidate index for rules by `inboundTag` and `network` to reduce the cost of large rule sets. The index does not change the order above and does not cache routing decisions.
 
@@ -234,7 +234,7 @@ see the design document `docs/design/TCP_FIRST_LENGTH.md` for the full definitio
 
 > `ttl`: number | string
 
-Matches the IPv4 TTL or IPv6 Hop Limit observed on the first inbound packet. Supports single values, ranges and comma combinations, such as `64`, `"1-32"` or `"1,32,64-128"`; every value must be between 1 and 255. `hopLimit` is an equivalent alias, but a rule cannot set both fields. The condition also works in firewall rules and in trigger `dynamicRule`s. When TTL rules exist, inbound TTL reception for UDP/ICMP is enabled automatically, but outbound TTL inheritance is not. If the top-level [`packetTTL.enabled: false`](/en/config/packetttl.md) is set explicitly, TTL rules are rejected at startup. TCP TTL can only be matched when the inbound/eBPF data path provides that metadata. When TTL metadata is unavailable, the condition does not match.
+Matches the IPv4 TTL or IPv6 Hop Limit observed on the first inbound packet. Supports single values, ranges and comma combinations, such as `64`, `"1-32"` or `"1,32,64-128"`; every value must be between 1 and 255. `hopLimit` is an equivalent alias, but a rule cannot set both fields. The condition also works in firewall rules, in trigger `dynamicRule`s, and in the `trigger` and `rule` of [dynamicRules](/en/config/dynamicrules.md). When TTL rules exist, inbound TTL reception for UDP/ICMP is enabled automatically, but outbound TTL inheritance is not. If the top-level [`packetTTL.enabled: false`](/en/config/packetttl.md) is set explicitly, TTL rules are rejected at startup. TCP TTL can only be matched when the inbound/eBPF data path provides that metadata. When TTL metadata is unavailable, the condition does not match.
 
 > `sourceIP`: \[string\]
 

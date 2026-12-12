@@ -266,6 +266,10 @@ acore:
 
 OpenWrt 用户也可以使用仓库中的 LuCI 插件 `plugins/luci/luci-app-acore-metrics`，它在 LuCI 页面中显示 metrics API 的输出。
 
+::: warning
+这个插件把浏览器的请求转发给 metrics API。它会先尝试 `luci.httpclient`，但那需要安装 `luci-lib-httpclient`，而插件并不依赖这个包。没有它时，每个请求都由插件在路由器上启动 `uclient-fetch` 或 `wget` 来完成，访问密钥（`X-Access-Key` 请求头；浏览器把密钥放在查询参数里时，还有 URL 里的 `access_key=`）和 POST 请求体都作为命令行参数交给这个程序。路由器上的任何本地用户都能用 `ps w` 或读取 `/proc/<pid>/cmdline` 看到这些参数。仪表盘一直在轮询，只要盯一会儿进程列表就能拿到密钥，而有了密钥就能读写配置、重启内核。只有 root 能执行命令的路由器不受影响（root 本来就能读 `/etc/config/acore-luci`）。如果路由器上有你不信任的用户或服务能执行命令，不要在这台路由器上使用这个插件，并给 metrics 设一个别处不用的密钥。验证方法：打开仪表盘，在路由器上用普通用户反复执行 `ps w | grep -e uclient-fetch -e wget`。
+:::
+
 ## HTTP API（本地）
 
 以下接口均返回 JSON（SSE 流除外），响应带 `Access-Control-Allow-Origin: *`，可被其他源的网页调用。设置 `access_key` 后需要鉴权。
@@ -274,6 +278,9 @@ OpenWrt 用户也可以使用仓库中的 LuCI 插件 `plugins/luci/luci-app-aco
 
 - `GET /connections`：连接快照（聚合后的连接组与上下行总量、速率；总量包含已关闭的连接）。
 - `GET /connections/stream?interval=1000`：SSE 推送连接快照，`interval` 单位毫秒，默认 1000，最小 200。
+- `GET /connections/stats`：轻量总量与速率，返回 `uploadTotal` / `downloadTotal`（字节）、`uploadRate` / `downloadRate`（字节/秒）、`rateSampledAt`（RFC3339Nano）及 `activeConnections`（活跃会话数），不包含连接明细，也不遍历连接表。累计值与速率均计入两次采样间已创建并关闭的短连接；首次采样速率为 0，同一进程内请求共享至少 200 毫秒的速率采样。
+- `GET /connections/stats/stream?interval=1000`：SSE 推送上述轻量统计，立即发送首帧；`interval` 默认 1000 毫秒，最小 200。`/connections/stats` 轮询也可指定 `interval`：超过 `max(5 秒, 3 × interval)` 未采样时重新建立速率基线，速率为 0；SSE 新订阅首帧按默认周期判断是否重新采样，持续订阅的长周期按其 `interval` 容忍抖动。
+- `GET /connections/summary`：低频聚合摘要，服务端共享缓存 5 秒，无后台扫描。返回 `sampledAt`、`activeConnections`、`connectionGroups`、`uniqueDestinations`，以及 `topSources: [{label, query, count}]`、`protocols: [{network, type, alpn, ech, count}]`、`inbounds` / `outbounds: [{tag, connections, uploadRate, downloadRate}]`。按 tag 的速率仅累计本次仍活跃且上次已采样的会话，新会话首次速率为 0；采样间隔超过 15 秒时重新建立基线，闲置的缓存和逐会话基线会自动释放。此接口遍历轻量投影，不生成连接明细。
 - `POST /connections/close`：关闭连接。
   请求体：`{ "ids": [1,2,3] }`
   返回：`{ "requested": 3, "closed": [1,2], "failed": [3] }`
@@ -319,8 +326,9 @@ OpenWrt 用户也可以使用仓库中的 LuCI 插件 `plugins/luci/luci-app-aco
 
 ### 路由与规则
 
-- `GET /rules`：当前路由规则（含原始 proto）、负载均衡器、防火墙触发器激活的动态规则（`dynamicRules`）和处于封禁期的触发桶（`activeTriggers`）。
-- `GET /rules/runtime`：只返回 `dynamicRules`、`activeTriggers` 和 `updatedAt`，适合高频轮询。
+- `GET /rules`：当前路由规则（含原始 proto）、负载均衡器、防火墙触发器激活的动态规则（`dynamicRules`）、正在封禁或限速的触发桶（`activeTriggers`），以及按规则汇总的带宽测量情况（`bandwidthMonitors`）。[动态规则（dynamicRules）](/config/dynamicrules.md#observability) 的实例也列在 `dynamicRules` 中（`source` 为 `"dynamicRules"`），规则族汇总在 `dynamicRuleFamilies`，超过 500 条未列出的实例数在 `dynamicRulesTruncated`；有规则族插入路由规则时，`ruleOrder` 给出静态规则与规则族合并后的实际判断顺序（`rules` 本身不变）。
+- `GET /rules/runtime`：只返回 `dynamicRules`、`dynamicRuleFamilies`、`dynamicRulesTruncated`、`activeTriggers`、`bandwidthMonitors` 和 `updatedAt`，适合高频轮询。两个触发器字段的含义见[防火墙](/config/firewall.md#带宽触发)。
+- `GET /rules/preview?target=example.com`：查询域名或 IP 在已加载路由规则引用的数据库中的归属，不进行 DNS 解析或路由操作。域名查询 GeoSite，IP 查询 GeoIP（包括目标、来源和本地 IP 字段中的引用）。返回规范化的 `target`、`kind`（`domain` / `ip`）及 `databases` 数组；每个库包含 `type`、`file`、`version`、`categories` 和 `references`。引用包含从 1 起的 `ruleIndex`、`ruleTag`、`field`、`code`、`reverse`、`member`（满足分类/属性过滤）和 `matches`（应用反向条件后的结果）。单个库或分类查询失败时，`error` 留在对应条目中，其余结果继续返回。没有引用或分类时返回空数组；输入无效返回 400。沿用 metrics 鉴权与 CORS。只接受目标，不接受客户端提供的数据库路径。用于 [Dash 规则预览悬浮窗](/config/ui.md#规则预览)，不代表最终路由命中。
 
 ### DNS
 
@@ -335,6 +343,7 @@ OpenWrt 用户也可以使用仓库中的 LuCI 插件 `plugins/luci/luci-app-aco
 
 - `GET /config/routing` / `POST /config/routing`：读写 `routing`。请求体可为 `{ "routing": { ... } }` 或直接传 routing 对象；`rules`、`balancers` 必须是数组。
 - `GET /config/firewall` / `POST /config/firewall`：读写 `firewall`。请求体可为 `{ "firewall": { ... } }` 或直接传 firewall 对象。
+- `GET /config/dynamicRules` / `POST /config/dynamicRules`：读写 [`dynamicRules`](/config/dynamicrules.md)。读取总是返回对象形式 `{ "dynamicRules": { "rules": [ ... ] }, "foundDynamicRules": true }`（配置中没有这一段时 `rules` 为空、`foundDynamicRules` 为 false）。请求体可为 `{ "dynamicRules": { "rules": [ ... ] } }`、`{ "dynamicRules": [ ... ] }` 或直接 `{ "rules": [ ... ] }`；写入时只检查结构，规则内容在热重载时校验。
 - `GET /config/outbounds` / `POST /config/outbounds`：读取 / 覆盖 `outbounds`（请求体须为 `{ "outbounds": [ ... ] }`）。
 - `GET /config/inbounds` / `POST /config/inbounds`：读取 / 覆盖 `inbounds`（请求体须为 `{ "inbounds": [ ... ] }`）。
 - `GET /config/main` / `POST /config/main`：读写主配置中的 `log`、`dns`、`metrics`、`stats`、`observatory`，请求体为 `{ "main": { ... } }`。
@@ -366,7 +375,12 @@ OpenWrt 用户也可以使用仓库中的 LuCI 插件 `plugins/luci/luci-app-aco
 - `GET /logs/config`：查询内存日志的级别覆盖。
 - `POST /logs/config`：设置内存日志级别，请求体 `{ "level": "debug" }`（可选 `default`、`error`、`warning`、`info`、`debug`）或 `{ "debug": true }`。只影响内存缓冲区记录的级别，不改变 [log](/config/log.md) 配置的文件和 stdout 输出。
 
-- `POST /core/hotreload`：重新读取启动配置文件，在不重启内核的情况下应用指定部分。请求体 `{ "targets": ["routing"] }`，可选目标：`routing`（默认）、`outbounds`、`inbounds`、`firewall`、`subscription`、`dns`、`observatory`、`main`（`dns` + `observatory` + `log`）、`all`（以上全部）。配置先完整校验，校验失败直接返回错误；校验通过后接口立即返回任务 `id`，在后台应用，结果用 `/core/restart/status` 查询。`outbounds` / `inbounds` 会按新配置重建处理器，替换失败时回滚到原有处理器；`routing` 等其他目标通常只影响新连接（防火墙重载会按新规则重新检查活跃连接，见 [防火墙](/config/firewall.md)）。
+- `POST /core/hotreload`：默认重新读取启动配置文件，在不重启内核的情况下应用指定部分。请求体 `{ "targets": ["routing"] }`，可选目标：`routing`（默认）、`outbounds`、`inbounds`、`firewall`、[`dynamicRules`](/config/dynamicrules.md#hot-reload)、`subscription`、`dns`、`observatory`、`main`（`dns` + `observatory` + `log`）、`all`（以上全部）。配置先完整校验，校验失败直接返回错误；校验通过后接口立即返回任务 `id`，在后台应用，结果用 `/core/restart/status` 查询。`outbounds` / `inbounds` 会按新配置重建处理器，替换失败时回滚到原有处理器；`routing` 等其他目标通常只影响新连接（防火墙重载会按新规则重新检查活跃连接，见 [防火墙](/config/firewall.md)）。
+  - 请求体可以直接带配置：`config` 是 JSON 对象时按 JSON 解析；是字符串时按 `format`（`json`、`yaml`、`toml`，默认 `json`）解析。带了 `config` 就不读启动配置文件。启动时从标准输入读配置的内核只能这样热重载，不带 `config` 时直接报错，不会改读工作目录里的其他配置文件。gRPC 的 `HotReload` 用 `config`（字节）和 `format` 两个字段，格式另外支持 `protobuf`。
+  - 带 `config` 的 HTTP 请求要求 metrics 设置了 `access_key`（否则返回 403），并且请求头 `Content-Type: application/json`（否则返回 415），这样别的网页不能借浏览器把配置发过来。请求体最大 8 MiB。已经有重启或热重载在进行时直接返回 409，不读请求体。
+  - 每个目标单独生效。`main`、`all` 这类包含多个部分的目标里有一部分失败时，已经换上的部分按相反顺序换回原来的配置（出站换回原来的对象和位置）；前面已经成功的目标保留，后面的目标不再执行。`/core/restart/status` 里的 `rolledBack`、`rollbackOk`、`rollbackError` 说明回滚的结果。
+  - 回滚换回的是配置，重载过程中断开的连接不会回来。有三样换不回来：防火墙换规则时清掉的 trigger 动态规则和按新规则断开的连接；`dynamicRules` 内容变化时清空的实例；`subscription` 重启过的订阅任务（重启后可能已经换了订阅出站）。回滚时遇到它们，`rollbackOk` 为 false，`rollbackError` 写明原因。
+  - `outbounds` 先建好配置变了的出站，一步换上，再关掉旧的：换的过程中按标签找出站不会找不到，没变的出站和它们上面的连接不受影响。它只管配置里的出站（上一次生效的配置和新配置里的标签）：`api`、metrics 的 `tag`、反向代理、订阅、gRPC 在运行中加的出站，新配置没写到它们的标签就不动。默认出站被换掉或删掉时，新建的第一个出站成为默认出站；没有新建的出站时，用新配置的第一个出站。`inbounds` 要先关掉旧的监听才能建新的，换的过程中这个入站会短暂不可用。
 - `POST /core/restart`：校验启动配置后在进程内重建实例（进程本身不退出）。
 - `GET /core/restart/status`：查询最近一次重启或热重载任务的状态，可选 `?id=` 指定任务。
 

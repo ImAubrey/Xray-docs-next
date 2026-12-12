@@ -40,6 +40,7 @@ export const sidebar: DefaultTheme.Config["sidebar"] = {
         { text: "Reverse Proxy", link: "/en/config/reverse.md" },
         { text: "Routing", link: "/en/config/routing.md" },
         { text: "Firewall", link: "/en/config/firewall.md" },
+        { text: "Dynamic Rules", link: "/en/config/dynamicrules.md" },
         {
           text: "Flow Export (flowExport)",
           link: "/en/config/flowexport.md"

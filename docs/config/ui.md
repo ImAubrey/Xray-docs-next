@@ -37,6 +37,14 @@ npm run dev       # 监听 0.0.0.0:5173
 
 构建产物默认把 API 地址视为与页面同源（适合用反向代理把面板和 metrics 放在同一个站点下），也可以在页面中改填任意 metrics 地址；构建时可用环境变量 `VITE_API_BASE` 指定默认的 API 地址。开发模式下，前端默认请求同源的 `/api`，Vite 把 `/api/*` 去掉前缀后代理到 `VITE_API_PROXY_TARGET`（默认 `http://localhost:5100`）。
 
+## 规则预览
+
+在 **Rules → Routing rules** 点击 **Rule preview**，打开独立悬浮窗。输入域名、IPv4 或 IPv6 后点击 **Query**，查看当前路由规则引用的各个 GeoSite / GeoIP 数据库、命中的分类及关联规则。支持 `geosite:`、`geoip:` 和 `ext:` / `ext-domain:` / `ext-ip:` 引用；同一目标可以同时命中多个库。
+
+悬浮窗可以拖动、最小化和关闭，不阻挡规则页操作。域名只查询 GeoSite，IP 只查询 GeoIP，不执行 DNS 解析。分类归属与引用条件分别显示，属性过滤（如 `@ads`）和反向引用（`!`）按各自条件计算；这不是最终路由判定，其他条件和规则顺序仍会影响实际路由。
+
+查询使用已加载规则中的数据库引用及当前数据库文件，不包含浏览器中未保存的草稿。单个文件读取失败时，其余库仍返回结果。连接的内核需要支持 `GET /rules/preview`；旧版内核会显示升级提示。
+
 ## 核心侧 UI 文件
 
 metrics 会维护一个 UI 设置文件，同时保存 UI 设置与 UI 状态：
@@ -50,6 +58,10 @@ metrics 会维护一个 UI 设置文件，同时保存 UI 设置与 UI 状态：
 2. 使用 `-confdir` 启动时，放在该目录中；
 3. 否则放在主配置文件所在目录；
 4. 再否则放在启动工作目录。
+
+文件格式只看文件名：以 `.yaml` 或 `.yml` 结尾时按 YAML 读写，其他文件名（包括 `.toml`）一律按 JSON 读写。所以用 `SETTINGS_FILE` 指定 `.toml` 文件时，里面要写 JSON，不支持 TOML 语法。
+
+设置文件存在但解析不了时（例如 JSON 被截断、YAML 有语法错误，或者在 `.toml` 文件里写了 TOML），内核加载它时记一条警告日志，并且不会改动这个文件：之后通过 `/settings`、`/ui/state` 及对应 gRPC 接口的保存都会失败，错误信息里写明文件路径和解析错误，而不是用默认值把文件原有内容覆盖掉。把文件修好后，下一次读取设置（打开或刷新面板，或请求 `GET /settings`）会重新加载它，保存随之恢复正常；运行期间文件被改坏时，也是从下一次读取设置起拒绝保存。文件不存在不算错误，第一次保存时会创建它。
 
 加载 `-confdir` 时会跳过 `acore.ui.json` / `acore.ui.yaml` / `acore.ui.yml`，它们不会被当作配置片段合并。
 
@@ -74,6 +86,6 @@ UI 状态是面板自己的数据（如节点页的选择）。其中负载均�
 
 ## 面板使用的接口
 
-面板使用的全部是 metrics 的 HTTP 接口，包括连接（`/connections*`）、节点与负载均衡（`/nodes`、`/balancer/override`、`/observatory/probe*`）、规则（`/rules`、`/rules/runtime`）、配置读写（`/config/*`）、DNS（`/dns/*`）、设置与状态（`/settings`、`/ui/state`）、日志（`/logs*`）、控制（`/core/hotreload`、`/core/restart`）和访问历史（`/access-history/*`）。
+面板使用的全部是 metrics 的 HTTP 接口，包括连接（`/connections*`）、节点与负载均衡（`/nodes`、`/balancer/override`、`/observatory/probe*`）、规则（`/rules`、`/rules/runtime`、`/rules/preview`）、配置读写（`/config/*`）、DNS（`/dns/*`）、设置与状态（`/settings`、`/ui/state`）、日志（`/logs*`）、控制（`/core/hotreload`、`/core/restart`）和访问历史（`/access-history/*`）。
 
 接口详情请参考 [Metrics](/config/metrics.md)。

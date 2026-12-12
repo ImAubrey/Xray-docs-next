@@ -49,6 +49,7 @@ export const sidebar: DefaultTheme.Config["sidebar"] = {
         { text: "Обратный прокси", link: "/ru/config/reverse.md" },
         { text: "Маршрутизация", link: "/ru/config/routing.md" },
         { text: "Брандмауэр (Firewall)", link: "/ru/config/firewall.md" },
+        { text: "Динамические правила (Dynamic Rules)", link: "/ru/config/dynamicrules.md" },
         {
           text: "Экспорт потоков (flowExport)",
           link: "/ru/config/flowexport.md"

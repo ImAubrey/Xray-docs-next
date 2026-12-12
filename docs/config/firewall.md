@@ -14,6 +14,7 @@
   调用之前复用全局嗅探已缓存的 96 字节前缀做准入判断，不会再次读取流。
 - 某些 `flow:*` 规则会继续观察双向流量，即使连接已经开始转发，仍可在中途中断。
 - `firewall` 与 `routing` 共用已有的嗅探结果，不会为了同一个连接重复做一套独立嗅探。
+- [动态规则（dynamicRules）](/config/dynamicrules.md) 的触发检查紧接在防火墙判定之前；`target: "firewall"` 的规则族按 `position` 插在 `firewall.rules` 中，与静态规则按同一顺序求值。
 
 ::: tip TCP 首段长度（`tcp-first-length`）
 `tcp-first-length` 与路由共用首段长度匹配器，例如 `"tcp-first-length": "96-607"`。
@@ -365,6 +366,10 @@
 - 启用时会关闭命中该动态规则的现有报文类连接，使它们的下一个报文重新选路。
 - 动态规则只保存在内存中，到期、重载或关闭防火墙时移除。生效中的动态规则出现在 Metrics `GET /rules` / `GET /rules/runtime` 的 `dynamicRules` 中。
 
+::: tip
+需要按来源、目标网段等值分别生效，插入防火墙规则，或者让规则跟随触发连接存在时，请使用独立的 [动态规则（dynamicRules）](/config/dynamicrules.md) 模块，两者的区别见 [对比](/config/dynamicrules.md#vs-firewall-trigger)。
+:::
+
 下面的例子平时让 ICMP 静默（blackhole），当匹配连接持续 10 秒超过 9 个时，改为 60 秒内由带回显的 blackhole 应答：
 
 ```json
@@ -418,7 +423,7 @@
 
 连接触发器生效时，命中桶内的连接会被中断，并以强制结束原因立即从实时连接表终结。Dispatcher 的取消信号会传递到尚未完成的出站拨号，因此已接受的关闭不会作为 `SYN-SENT` 或仅 conntrack 可见的僵尸记录继续留存。
 
-热重载防火墙配置时，现有活跃连接会按照新的终止型 `allow` / `block` 顺序重新检查。已经产生 `flow:*` 结果的连接若命中新加载的阻断规则，会在不等待新数据包的情况下关闭；排在其前面的终止型 `allow` 仍然优先。
+热重载防火墙配置时，现有活跃连接会按照新的终止型 `allow` / `block` 顺序重新检查。已经产生 `flow:*` 结果的连接若命中新加载的阻断规则，会在不等待新数据包的情况下关闭；排在其前面的终止型 `allow` 仍然优先。按 `position` 插入的 [dynamicRules](/config/dynamicrules.md) 规则族在这次检查里只能保留连接、不会让连接被关闭：只有静态规则本身就阻断的连接才会关闭，规则族的 `allow` 实例排在静态阻断之前时照样保护命中的连接。
 
 重载使用连接准入时保存的匹配快照，包含属性、路由标签和标记、TTL、TCP 首段长度、VLESS route、关联域名以及已解析的目标 IP。保存快照不会额外发起 DNS 查询，每次规则求值的属性与标签写入互相隔离。如果外部或旧连接记录缺少前置规则所需的上下文，会停止对该连接的重载重判，不把“未知”当作“不匹配”而继续执行后面的阻断。
 
@@ -426,13 +431,35 @@
 
 强制关闭会在取消转发之前确定最终结束原因；普通清理不会将其覆盖。实际连接关闭与回调均在防火墙和检测器锁外执行，已取消的拨号即使稍后返回连接，也会立即关闭该连接。
 
-`GET /rules` 会把当前仍在封禁期的防火墙桶放入独立的 `activeTriggers` 数组，内容包括来源规则、规范化分桶字段、触发时计数/阈值、触发时间、解封时间和剩余毫秒数。面板将它们显示在 Connections 页与 Live、Closed 同级的 **Blocked Rules** 视图；普通防火墙封禁不会出现在 **Dynamic Rules** 中。
+`GET /rules` 会把**正在生效**的防火墙触发桶放入独立的 `activeTriggers` 数组：连接数触发器处于封禁期的桶，以及带宽触发器正在限速或封禁的桶。内容包括来源规则、规范化分桶字段、触发时的计数/阈值或速率/阈值、触发时间、解除时间和剩余毫秒数。普通防火墙封禁不会出现在 **Dynamic Rules** 中。
 
-面板轮询轻量的 `GET /rules/runtime`，该接口只返回 `dynamicRules`、`activeTriggers` 和 `updatedAt`，不会每两秒重复克隆、序列化 `GET /rules` 中可能很大的静态规则集。
+带宽触发器还在测量、尚未触发的桶不会出现在 `activeTriggers` 里。一条带宽规则会测量它命中的每一条连接，按 `flow` 或四元组分桶时每条连接就是一个桶；把这些桶逐条列出，列表就等于全部连接。它们改为在 `bandwidthMonitors` 中按规则汇总，每条带宽规则一项：
+
+| 字段 | 含义 |
+| --- | --- |
+| `ruleId`、`ruleTag`、`key` | 规则 ID、标签和分桶方式 |
+| `buckets` | 这条规则当前的桶数，含正在生效的桶 |
+| `flows` | 正在被测量的连接数 |
+| `active` | 其中正在限速或封禁的桶数，与 `activeTriggers` 中这条规则的条目数相同 |
+| `sampleIntervalMs` | 采样周期 |
+| `degraded`、`degradedReason` | 达到容量上限或出现采样中断时为真，并给出原因 |
+
+面板把 `activeTriggers` 显示在 Connections 页与 Live、Closed 同级的 **Blocked Rules** 视图，只列出真正在封禁或限速的桶。
+
+面板轮询轻量的 `GET /rules/runtime`，该接口只返回 `dynamicRules`、`activeTriggers`、`bandwidthMonitors`、`updatedAt`，以及 [动态规则](/config/dynamicrules.md#observability) 的 `dynamicRuleFamilies`、`dynamicRulesTruncated`，不会每两秒重复克隆、序列化 `GET /rules` 中可能很大的静态规则集。`activeTriggers` 的长度随正在生效的桶数变化，`bandwidthMonitors` 随带宽规则数变化，都不随被测量的连接数增长。
 
 ### 带宽触发
 
-带宽触发器按固定采样窗口读取现有连接累计字节数。它只遍历已经命中带宽规则的连接，并在连接关闭事件中结算最后一段流量。普通和 splice 转发路径使用同一份连接字节计数。没有带宽规则时不会启动采样器；相同周期的桶会对齐后批量处理，同一连接即使命中多条规则，每轮也只读取一次原子字节计数。
+带宽触发器按固定采样窗口读取现有连接累计字节数。它只测量已经命中带宽规则的连接，并在连接关闭事件中结算最后一段流量。普通和 splice 转发路径使用同一份连接字节计数，转发路径上不为测量额外做任何事。没有带宽规则时不会启动采样器。
+
+采样的做法如下：
+
+- 采样周期相同的桶挂在同一个时钟上。时钟走到周期边界时，把这些桶依次读一遍：读每条连接已有的原子字节计数，算出这个窗口的速率，与阈值比较。一轮不分配内存，也不为每个桶单独排定时器。
+- 同一连接即使命中多条带宽规则，每轮也只读取一次字节计数。
+- 桶触发后离开时钟，进入一个只存放生效中桶的到期队列，生效期间不再采样；到期后清空连续进度，回到时钟，从下一个窗口重新观察。没有成员的桶到期后直接删除。
+- 采样线程醒来的时间取各时钟的下一个边界和到期队列的队首中较早的一个。时钟数等于配置里不同采样周期的个数，与连接数无关。
+
+所以测量的开销是每个采样周期把被测量的连接读一遍，与连接数成正比；查询生效中的桶只看到期队列，与连接数无关。
 
 顶层 `bandwidthMonitor.sampleInterval` 设置默认采样周期，默认为 `"1s"`：
 
@@ -652,7 +679,7 @@ BitTorrent 判定。防火墙重载会清空候选窗口和 2 分钟提升状态
 
 - `GET /config/firewall`
 - `POST /config/firewall`（写入后用 `POST /core/hotreload` 的 `firewall` 目标生效）
-- `GET /rules`、`GET /rules/runtime`：查看 `activeTriggers` 与 `dynamicRules`
+- `GET /rules`、`GET /rules/runtime`：查看 `activeTriggers` 与 `dynamicRules`；`dynamicRules` 中 `source` 为 `"dynamicRules"` 的条目来自 [动态规则](/config/dynamicrules.md#observability) 模块
 - `GET /connections/counters?type=srcIp&mode=active`
 - `GET /connections/counters?type=srcIp&mode=new&windowSeconds=30`
 - `GET /connections/counters?type=srcPrefix&mode=active&sourcePrefix=192.168.10.0/24`

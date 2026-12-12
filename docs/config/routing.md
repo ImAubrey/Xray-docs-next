@@ -84,7 +84,7 @@ Acore 的路由模块按规则把每条入站连接交给指定的出站或负�
 求值顺序：
 
 1. 先求值防火墙触发器激活的动态路由规则（[`firewall` 触发器的 `dynamicRule`](/config/firewall.md#connectiontrigger)），按激活顺序；
-2. 再按配置顺序求值静态规则。
+2. 再按配置顺序求值静态规则。[动态规则（dynamicRules）](/config/dynamicrules.md) 中 `target: "routing"` 的规则族按各自的 `position` 插在静态规则之间（默认在全部静态规则之前），走到时，当前连接有对应的实例就执行，否则跳过。实际顺序可以从 Metrics `GET /rules` 的 `ruleOrder` 查看。
 
 核心会按 `inboundTag` 与 `network` 为规则建立候选索引，以减少大规则集的开销；索引不会改变上述顺序，也不缓存选路结果。
 
@@ -234,7 +234,7 @@ Acore 的路由模块按规则把每条入站连接交给指定的出站或负�
 
 > `ttl`: number | string
 
-匹配入站首包观察到的 IPv4 TTL 或 IPv6 Hop Limit。支持单值、范围和逗号组合，例如 `64`、`"1-32"`、`"1,32,64-128"`；所有值必须在 1 到 255 之间。`hopLimit` 是等价别名，但同一规则不能同时配置两个字段。该条件同样适用于 firewall 与 trigger 的 `dynamicRule`。存在 TTL 规则时会自动启用 UDP/ICMP 入站 TTL 接收，但不会自动启用出站 TTL 继承；若显式配置顶层 [`packetTTL.enabled: false`](/config/packetttl.md)，启动时会拒绝 TTL 规则。TCP TTL 仅在入站/eBPF 数据路径能提供该元数据时可匹配。无法获得 TTL 元数据时该条件不会匹配。
+匹配入站首包观察到的 IPv4 TTL 或 IPv6 Hop Limit。支持单值、范围和逗号组合，例如 `64`、`"1-32"`、`"1,32,64-128"`；所有值必须在 1 到 255 之间。`hopLimit` 是等价别名，但同一规则不能同时配置两个字段。该条件同样适用于 firewall、trigger 的 `dynamicRule`，以及 [dynamicRules](/config/dynamicrules.md) 的 `trigger` 和 `rule`。存在 TTL 规则时会自动启用 UDP/ICMP 入站 TTL 接收，但不会自动启用出站 TTL 继承；若显式配置顶层 [`packetTTL.enabled: false`](/config/packetttl.md)，启动时会拒绝 TTL 规则。TCP TTL 仅在入站/eBPF 数据路径能提供该元数据时可匹配。无法获得 TTL 元数据时该条件不会匹配。
 
 > `sourceIP`: \[string\]
 

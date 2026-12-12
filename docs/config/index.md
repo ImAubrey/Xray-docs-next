@@ -18,6 +18,7 @@ Acore 支持以下配置格式（`acore run -format auto|json|yaml|toml|protobuf
 {
   "log": {},
   "firewall": {},
+  "dynamicRules": {},
   "flowExport": {},
   "accessHistory": {},
   "sniffer": {},
@@ -83,6 +84,10 @@ Acore 支持以下配置格式（`acore run -format auto|json|yaml|toml|protobuf
 > `firewall`: [FirewallObject](/config/firewall.md)
 
 本地防火墙。语法接近 `routing.rules`，在路由完成后执行，可按实时连接数、新建连接数、速率或双向流特征放行、阻断或限速。
+
+> `dynamicRules`: [DynamicRulesObject](/config/dynamicrules.md)
+
+动态规则。连接满足触发条件时，按这条连接的来源、目标等值插入一条路由或防火墙规则，定时失效或跟随触发连接失效。
 
 > `flowExport`: [FlowExportObject](/config/flowexport.md)
 

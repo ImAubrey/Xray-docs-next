@@ -54,7 +54,7 @@ The old forms are still accepted, but must not conflict with an explicit `mode`:
 
 ## Relationship with TTL Routing Rules
 
-The `ttl` (`hopLimit`) condition of [routing](/en/config/routing.md) and [firewall](/en/config/firewall.md) rules matches the TTL observed by the inbound. As long as such rules exist in the configuration (including the `dynamicRule` of firewall triggers), Acore automatically enables UDP / ICMP TTL reception for `dokodemo-door` inbounds, even when `packetTTL` is in `system` mode; this does not enable outbound TTL copying.
+The `ttl` (`hopLimit`) condition of [routing](/en/config/routing.md) and [firewall](/en/config/firewall.md) rules matches the TTL observed by the inbound. As long as such rules exist in the configuration (including the `dynamicRule` of firewall triggers, and the `trigger` and `rule` of [dynamicRules](/en/config/dynamicrules.md)), Acore automatically enables UDP / ICMP TTL reception for `dokodemo-door` inbounds, even when `packetTTL` is in `system` mode; this does not enable outbound TTL copying.
 
 If `packetTTL.enabled: false` is written explicitly while TTL rules are configured, startup fails with an error instead of silently ignoring those rules.
 

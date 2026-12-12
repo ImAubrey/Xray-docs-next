@@ -54,7 +54,7 @@
 
 ## 与 TTL 路由规则的关系
 
-[路由](/config/routing.md) 和 [防火墙](/config/firewall.md) 规则的 `ttl`（`hopLimit`）条件匹配入站观察到的 TTL。只要配置里存在这类规则（包括防火墙触发器的 `dynamicRule`），Acore 就会自动为 `dokodemo-door` 入站开启 UDP / ICMP 的 TTL 接收，即使 `packetTTL` 是 `system` 模式；但这不会开启出站 TTL 复制。
+[路由](/config/routing.md) 和 [防火墙](/config/firewall.md) 规则的 `ttl`（`hopLimit`）条件匹配入站观察到的 TTL。只要配置里存在这类规则（包括防火墙触发器的 `dynamicRule`，以及 [dynamicRules](/config/dynamicrules.md) 的 `trigger` 和 `rule`），Acore 就会自动为 `dokodemo-door` 入站开启 UDP / ICMP 的 TTL 接收，即使 `packetTTL` 是 `system` 模式；但这不会开启出站 TTL 复制。
 
 若显式写了 `packetTTL.enabled: false` 又配置了 TTL 规则，启动时会报错，而不是静默忽略这些规则。
 

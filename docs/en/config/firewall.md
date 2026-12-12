@@ -13,6 +13,7 @@ Even when the configuration has no `firewall`, the core installs an empty firewa
 - When the eBPF first-segment metadata conditions are met, `flow:bittorrent-mse` makes its admission decision before the outbound handler is called, reusing the 96-byte prefix already cached by global sniffing; the stream is not read again.
 - Some `flow:*` rules keep observing traffic in both directions, so a connection can still be interrupted midway even after forwarding has started.
 - `firewall` and `routing` share the existing sniffing results; a separate round of sniffing is not performed for the same connection.
+- The trigger check of [Dynamic Rules (dynamicRules)](/en/config/dynamicrules.md) runs right before the firewall decision; families with `target: "firewall"` are spliced into `firewall.rules` at their `position` and evaluated in the same order as static rules.
 
 ::: tip TCP first-segment length (`tcp-first-length`)
 `tcp-first-length` shares the first-segment length matcher with routing, for example `"tcp-first-length": "96-607"`.
@@ -363,6 +364,10 @@ Instead of blocking traffic, a connection-count trigger can temporarily enable a
 - When the rule is enabled, existing packet-type connections that match the dynamic rule are closed so that their next packet is routed again.
 - Dynamic rules are kept only in memory and are removed when they expire, when the firewall is reloaded, or when it is turned off. Active dynamic rules appear in `dynamicRules` of Metrics `GET /rules` / `GET /rules/runtime`.
 
+::: tip
+To apply a rule per source, per destination network or other value, to insert a firewall rule, or to keep a rule only while the triggering connection lives, use the separate [Dynamic Rules (dynamicRules)](/en/config/dynamicrules.md) module; see [the comparison](/en/config/dynamicrules.md#vs-firewall-trigger).
+:::
+
 In the following example, ICMP is normally silenced (blackhole). When more than 9 matching connections persist for 10 seconds, ICMP is answered for 60 seconds by a blackhole that sends echo replies:
 
 ```json
@@ -416,7 +421,7 @@ Rules with `sustain*` use a shared deadline queue; the runtime timer sleeps unti
 
 When a connection trigger takes effect, the connections in the matched bucket are interrupted and immediately finalized in the live connection table with a forced-termination reason. The Dispatcher's cancellation signal propagates to outbound dials that have not completed yet, so an accepted close does not linger as a `SYN-SENT` record or as a zombie entry visible only in conntrack.
 
-When the firewall configuration is hot-reloaded, existing active connections are re-checked against the new order of terminating `allow` / `block` rules. A connection that already has a `flow:*` result and matches a newly loaded block rule is closed without waiting for new packets; a terminating `allow` placed before it still takes precedence.
+When the firewall configuration is hot-reloaded, existing active connections are re-checked against the new order of terminating `allow` / `block` rules. A connection that already has a `flow:*` result and matches a newly loaded block rule is closed without waiting for new packets; a terminating `allow` placed before it still takes precedence. Families of [dynamicRules](/en/config/dynamicrules.md) spliced in by `position` can only keep a connection open in this re-check, never close it: a connection is closed only when the static rules themselves block it, and a family `allow` instance ahead of a static block still protects the connections it matches.
 
 The reload uses the match snapshot saved when the connection was admitted, which includes attributes, route tags and marks, TTL, the TCP first-segment length, the VLESS route, the associated domain and the resolved destination IP. Saving the snapshot does not issue extra DNS queries, and the attribute and tag writes of each rule evaluation are isolated from each other. If an external or old connection record lacks the context required by an earlier rule, re-evaluation of that connection stops; "unknown" is not treated as "no match" to continue to the later block rules.
 
@@ -424,13 +429,35 @@ Unfinished flow detectors that still apply after the reload keep the handshake p
 
 A forced close determines the final termination reason before forwarding is cancelled, and normal cleanup does not overwrite it. The actual connection close and the callbacks run outside the firewall and detector locks; if a cancelled dial returns a connection later, that connection is closed immediately.
 
-`GET /rules` puts the firewall buckets that are still in their block period into a separate `activeTriggers` array, containing the source rule, the normalized bucket fields, the count/threshold at trigger time, the trigger time, the unblock time and the remaining milliseconds. The dashboard shows them in the **Blocked Rules** view on the Connections page, alongside Live and Closed; ordinary firewall blocks do not appear in **Dynamic Rules**.
+`GET /rules` puts the firewall trigger buckets whose effect **is in force** into a separate `activeTriggers` array: connection-trigger buckets in their block period, and bandwidth-trigger buckets that are limiting or blocking traffic. Each entry contains the source rule, the normalized bucket fields, the count/threshold or rate/threshold at trigger time, the trigger time, the end time and the remaining milliseconds. Ordinary firewall blocks do not appear in **Dynamic Rules**.
 
-The dashboard polls the lightweight `GET /rules/runtime`, which returns only `dynamicRules`, `activeTriggers` and `updatedAt`, so it does not clone and serialize the potentially large static rule set of `GET /rules` every two seconds.
+Bandwidth-trigger buckets that are still measuring and have not fired are not listed in `activeTriggers`. A bandwidth rule measures every connection it matches, and with a `flow` or four-tuple key every connection is its own bucket; listing those buckets one by one would list every connection. They are summarized per rule in `bandwidthMonitors` instead, one entry per bandwidth rule:
+
+| Field | Meaning |
+| --- | --- |
+| `ruleId`, `ruleTag`, `key` | Rule ID, tag and bucket key |
+| `buckets` | Number of buckets the rule holds, including those in force |
+| `flows` | Number of connections being measured |
+| `active` | Buckets currently limiting or blocking; equals this rule's entries in `activeTriggers` |
+| `sampleIntervalMs` | Sampling period |
+| `degraded`, `degradedReason` | True, with a reason, when a capacity limit was reached or sampling fell behind |
+
+The dashboard shows `activeTriggers` in the **Blocked Rules** view on the Connections page, alongside Live and Closed, so only buckets that actually block or limit traffic appear there.
+
+The dashboard polls the lightweight `GET /rules/runtime`, which returns only `dynamicRules`, `activeTriggers`, `bandwidthMonitors`, `updatedAt`, and the `dynamicRuleFamilies` and `dynamicRulesTruncated` of [Dynamic Rules](/en/config/dynamicrules.md#observability), so it does not clone and serialize the potentially large static rule set of `GET /rules` every two seconds. The length of `activeTriggers` follows the number of buckets in force and `bandwidthMonitors` follows the number of bandwidth rules; neither grows with the number of measured connections.
 
 ### Bandwidth Triggers
 
-A bandwidth trigger reads the accumulated byte counts of existing connections in fixed sampling windows. It only walks the connections that have matched a bandwidth rule, and settles the last segment of traffic on the connection close event. The regular and splice forwarding paths use the same connection byte counters. When there are no bandwidth rules, the sampler is not started; buckets with the same period are aligned and processed in batches, and a connection that matches several rules has its atomic byte counter read only once per round.
+A bandwidth trigger reads the accumulated byte counts of existing connections in fixed sampling windows. It only measures connections that have matched a bandwidth rule, and settles the last segment of traffic on the connection close event. The regular and splice forwarding paths use the same connection byte counters, and the forwarding path does no extra work for the measurement. When there are no bandwidth rules, the sampler is not started.
+
+Sampling works like this:
+
+- Buckets with the same sampling period share one clock. When the clock reaches a period boundary, it walks those buckets in turn: it reads each connection's existing atomic byte counter, computes the rate over the window and compares it with the threshold. A round allocates no memory and does not keep a timer per bucket.
+- A connection that matches several bandwidth rules has its byte counter read only once per round.
+- When a bucket fires, it leaves the clock and enters an expiry queue that holds only buckets in force; it is not sampled while the effect lasts. When the effect ends, its sustain progress is cleared and it goes back on the clock, observing again from the next window. A bucket with no members is deleted when its effect ends.
+- The sampler wakes at the earlier of the clocks' next boundaries and the head of the expiry queue. There is one clock per distinct sampling period in the configuration, regardless of the number of connections.
+
+Measuring therefore costs one read of every measured connection per sampling period, proportional to the number of connections; listing the buckets in force only looks at the expiry queue and does not depend on the number of connections.
 
 The top-level `bandwidthMonitor.sampleInterval` sets the default sampling period, which defaults to `"1s"`:
 
@@ -631,7 +658,7 @@ With [Metrics](/en/config/metrics.md), you can read or update the `firewall` con
 
 - `GET /config/firewall`
 - `POST /config/firewall` (after writing, apply it with the `firewall` target of `POST /core/hotreload`)
-- `GET /rules`, `GET /rules/runtime`: View `activeTriggers` and `dynamicRules`
+- `GET /rules`, `GET /rules/runtime`: View `activeTriggers` and `dynamicRules`; entries of `dynamicRules` with `source: "dynamicRules"` come from the [Dynamic Rules](/en/config/dynamicrules.md#observability) module
 - `GET /connections/counters?type=srcIp&mode=active`
 - `GET /connections/counters?type=srcIp&mode=new&windowSeconds=30`
 - `GET /connections/counters?type=srcPrefix&mode=active&sourcePrefix=192.168.10.0/24`
