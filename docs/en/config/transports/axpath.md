@@ -135,6 +135,7 @@ The following mechanisms belong to the old AXPath and were removed in v3/v4; the
   "keepGroups": 2,
   "sparePercent": 50,
   "excludeLowQuality": true,
+  "splitDirection": false,
   "paths": [
     { "name": "wan-a", "direct": true, "interface": "eth0", "sourceAddress": "192.0.2.10", "mark": 100 },
     { "name": "vless-a", "outboundTag": "vless-child-a" },
@@ -235,6 +236,10 @@ Client only. The proportion (a percentage, rounded up) of extra subflows dialed 
 > `excludeLowQuality`: true | false
 
 Client only. Whether to close low-quality paths and exclude their entry addresses. Default `true`. See [Spare Subflows and Low-Quality Ingress Exclusion](#spare-subflows-and-low-quality-ingress-exclusion) for the rules.
+
+> `splitDirection`: true | false
+
+Client only. Split-direction mode, default `false`. When enabled, each subflow carries the session's frames in one direction only: even slots are uplinks (the client's data, parity, and its acknowledgment/credit frames for downloads) and odd slots are downlinks (frames sent by the server). When an address family has at least 2 server entry addresses, uplink and downlink subflows dial disjoint halves of those addresses (falling back to the other half only when every address of their own half fails), so no single entry IP carries interleaved two-way traffic. Requires at least 2 `subflows` (setting `1` fails configuration validation), disables `sparePercent` extra subflows, and keeps at least one subflow per direction while parked idle. The server requires no setting (and installs TCP Brutal only on downlinks); older servers automatically fall back to bidirectional subflows.
 
 > `paths`: array
 

@@ -135,6 +135,7 @@ low 记的是连续周期数，一个周期正常就清零。一个入口地址�
   "keepGroups": 2,
   "sparePercent": 50,
   "excludeLowQuality": true,
+  "splitDirection": false,
   "paths": [
     { "name": "wan-a", "direct": true, "interface": "eth0", "sourceAddress": "192.0.2.10", "mark": 100 },
     { "name": "vless-a", "outboundTag": "vless-child-a" },
@@ -235,6 +236,10 @@ low 记的是连续周期数，一个周期正常就清零。一个入口地址�
 > `excludeLowQuality`: true | false
 
 仅客户端。是否关闭低质量路径并排除其入口地址，默认 `true`。规则见[冗余子流与低质量入口排除](#冗余子流与低质量入口排除)。
+
+> `splitDirection`: true | false
+
+仅客户端。上下行分离模式，默认 `false`。开启后每条子流只单向承载会话帧：偶数槽位为上行（客户端的数据、校验帧及对下行的确认与额度帧），奇数槽位为下行（服务端发出的帧）；当同一地址族存在至少 2 个服务端入口地址时，上行与下行子流分别拨号互不重叠的两半地址（本方向地址全部不可达时才回退到另一半），避免同一入口 IP 同时出现双向往返特征。至少需要 2 条 `subflows`（设为 1 时配置报错），开启后不再多拨 `sparePercent` 冗余子流，空闲收缩至少保留上行与下行各 1 条子流。服务端无需额外配置（且仅在下行子流上启用 TCP Brutal）；遇到旧版服务端时自动回退为双向子流。
 
 > `paths`: array
 
