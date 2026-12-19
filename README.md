@@ -11,7 +11,7 @@
 ## 帮助我们改进文档
 
 - 请参照 [改进文档步骤](./CODE_OF_CONDUCT.md)。
-- 发现问题可以提交 [Issue](https://github.com/ImAubrey/Xray-docs-next/issues)。
+- 发现问题可以提交 [Issue](https://github.com/ImAubrey/acore-docs/issues)。
 
 ## 本地开发
 

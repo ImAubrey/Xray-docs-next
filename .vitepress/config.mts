@@ -115,12 +115,12 @@ export default defineConfig({
     sidebar: sidebar,
 
     socialLinks: [
-      { icon: "github", link: "https://github.com/ImAubrey/Xray-docs-next" }
+      { icon: "github", link: "https://github.com/ImAubrey/acore-docs" }
     ],
 
     editLink: {
       pattern:
-        "https://github.com/ImAubrey/Xray-docs-next/edit/main/docs/:path",
+        "https://github.com/ImAubrey/acore-docs/edit/main/docs/:path",
       text: "帮助我们改善此页面！"
     },
 

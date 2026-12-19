@@ -42,7 +42,7 @@
 
 ### 写代码之前
 
-文档问题可在 [文档问题跟踪](https://github.com/ImAubrey/Xray-docs-next/issues) 中讨论。内核变更请通过软件交付渠道和维护方协调。
+文档问题可在 [文档问题跟踪](https://github.com/ImAubrey/acore-docs/issues) 中讨论。内核变更请通过软件交付渠道和维护方协调。
 
 ### 修改代码
 

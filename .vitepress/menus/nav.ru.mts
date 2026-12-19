@@ -34,7 +34,7 @@ export const nav: DefaultTheme.Config["nav"] = [
       { text: "Выпуски", link: "/ru/about/news.md" },
       {
         text: "Сообщить о проблеме",
-        link: "https://github.com/ImAubrey/Xray-docs-next/issues"
+        link: "https://github.com/ImAubrey/acore-docs/issues"
       }
     ]
   }

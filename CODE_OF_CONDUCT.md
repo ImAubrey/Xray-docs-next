@@ -4,18 +4,18 @@
 
 ## 改进文档
 
-Acore 的文档位于 [ImAubrey/Xray-docs-next](https://github.com/ImAubrey/Xray-docs-next) 仓库，页面源文件在 `docs/`（简体中文为准，`en/`、`ru/` 为翻译）。
+Acore 的文档位于 [ImAubrey/acore-docs](https://github.com/ImAubrey/acore-docs) 仓库，页面源文件在 `docs/`（简体中文为准，`en/`、`ru/` 为翻译）。
 
 您可以通过以下步骤, 提交您对文档的改动：
 
-1. 打开 [文档仓库](https://github.com/ImAubrey/Xray-docs-next)，点击右上角的 fork, fork 一份仓库的镜像到您自己的 GitHub 账号。
+1. 打开 [文档仓库](https://github.com/ImAubrey/acore-docs)，点击右上角的 fork, fork 一份仓库的镜像到您自己的 GitHub 账号。
 
 2. 对于简单的编辑您可直接在 GitHub 网页上完成（每个页面底部的“帮助我们改善此页面！”链接会打开对应文件）；<br>
    但复杂的编辑请一定使用 VSCode, 从您克隆的仓库获得文档的克隆，如：
 
    ```bash
-   git clone https://github.com/你的GitHub用户名/Xray-docs-next.git
-   cd Xray-docs-next
+   git clone https://github.com/你的GitHub用户名/acore-docs.git
+   cd acore-docs
    ```
 
 3. 基于 main 分支创建新的分支，如：
@@ -41,7 +41,7 @@ Acore 的文档位于 [ImAubrey/Xray-docs-next](https://github.com/ImAubrey/Xray
    git push -u origin your-branch
    ```
 
-7. 打开 GitHub, 点击 'Pull request' 向 [文档仓库](https://github.com/ImAubrey/Xray-docs-next) 的 main 分支提交 PR。
+7. 打开 GitHub, 点击 'Pull request' 向 [文档仓库](https://github.com/ImAubrey/acore-docs) 的 main 分支提交 PR。
 
 8. 请在 PR 的标题和正文中，概述此次 PR 新增/修改的内容等；
 
@@ -60,4 +60,4 @@ Acore 的文档位于 [ImAubrey/Xray-docs-next](https://github.com/ImAubrey/Xray
 
 ## 发现问题？
 
-如果您发现文档出错，可以改进文档或提交一个 [Issue](https://github.com/ImAubrey/Xray-docs-next/issues)。
+如果您发现文档出错，可以改进文档或提交一个 [Issue](https://github.com/ImAubrey/acore-docs/issues)。

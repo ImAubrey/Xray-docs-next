@@ -5,7 +5,7 @@
 Acore is a network proxy core: it accepts connections on inbounds, processes them according to routing rules and firewall policy, and forwards them through outbounds. It ships as a single executable, `acore`, and its configuration can be written in JSON/JSONC, YAML, TOML (or protobuf).
 
 - See the [release notes](/en/about/news.md) for version changes.
-- Send documentation feedback to the [documentation issue tracker](https://github.com/ImAubrey/Xray-docs-next/issues).
+- Send documentation feedback to the [documentation issue tracker](https://github.com/ImAubrey/acore-docs/issues).
 - Contributing: see [Contributing and Feedback](/en/about/sponsor.md)
 
 ## Relationship with upstream Xray-core

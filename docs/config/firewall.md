@@ -551,6 +551,8 @@
 - `alpn`
 - `alpn:h2`
 
+也可以填写已启用的[自定义协议名称](/config/protocol-definitions.md)。匹配沿用路由的前缀和反选规则；`custom` 是嗅探器的分组选择名，不是所有自定义协议的通配匹配。协议定义不包含 `block` 等动作，动作仍写在防火墙规则中。
+
 还支持 routing 共用的 [`unknown` / `!unknown`](/config/routing.md#protocol-unknown) 保留条件，
 分别匹配本次判定时协议字段为空 / 非空。它们不是 `flow:` 检测器，不启动嗅探或双向观察，
 也不会改写原始协议字段。嗅探关闭、超时或载荷不足也可能满足 `unknown`；

@@ -334,7 +334,7 @@ For more information, you can find it here:
 
 1. [Configuration File](/en/config/) - The complete configuration reference on this site, with the meaning and default value of every field
 2. [Beginner Skills](/en/document/level-1/) - Detailed explanations of fallbacks, routing, and other features
-3. [Acore release notes](/en/about/news.md) and [documentation issue tracker](https://github.com/ImAubrey/Xray-docs-next/issues).
+3. [Acore release notes](/en/about/news.md) and [documentation issue tracker](https://github.com/ImAubrey/acore-docs/issues).
 
 ![TO INFINITY AND BEYOND!](./ch08-img02-buzz.png)
 

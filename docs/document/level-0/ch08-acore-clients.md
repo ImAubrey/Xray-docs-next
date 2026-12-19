@@ -336,7 +336,7 @@ Acore 是一个强大而丰富的网络工具集合，平台化的提供了众�
 
 1. [配置文件](/config/) - 本站的完整配置说明，每个字段的含义和默认值都在这里
 2. [进阶文档](/document/level-1/) - 回落、路由等功能的详细讲解
-3. [Acore 发布记录](/about/news.md)和[文档问题反馈](https://github.com/ImAubrey/Xray-docs-next/issues)。
+3. [Acore 发布记录](/about/news.md)和[文档问题反馈](https://github.com/ImAubrey/acore-docs/issues)。
 
 ![TO INFINITY AND BEYOND!](./ch08-img02-buzz.png)
 

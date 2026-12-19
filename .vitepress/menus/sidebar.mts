@@ -28,6 +28,7 @@ export const sidebar: DefaultTheme.Config["sidebar"] = {
         { text: "FakeDNS", link: "/config/fakedns.md" },
         { text: "入站代理", link: "/config/inbound.md" },
         { text: "流量探测（Sniffing）", link: "/config/sniffing.md" },
+        { text: "自定义协议识别", link: "/config/protocol-definitions.md" },
         { text: "出站代理（Mux、XUDP）", link: "/config/outbound.md" },
         { text: "订阅", link: "/config/subscription.md" },
         { text: "本地策略", link: "/config/policy.md" },

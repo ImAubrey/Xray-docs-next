@@ -302,6 +302,8 @@ vlessRoute 的另一个来源：Hysteria 入站在用户 `auth` 是 UUID 格式�
 
 支持的协议值、启用条件以及各协议的嗅探过程与代码执行逻辑，见 [流量探测（Sniffing）](/config/sniffing.md)。
 
+启用[自定义协议识别](/config/protocol-definitions.md)后，可在这里使用定义的 `protocol` 名称；定义本身只描述识别特征，不创建路由动作。与内置名称一样，匹配使用下述前缀规则。已有 `sniffer.protocols` 白名单时还需加入 `custom` 分组。
+
 额外语法：
 
 - 匹配采用前缀策略（区分大小写），例如 `http` 会匹配 `http1` / `http2`，`postgres` 会匹配 `postgres+ssl`；

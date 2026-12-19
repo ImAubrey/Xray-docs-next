@@ -5,9 +5,9 @@
   "license": "CC-BY-SA-4.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ImAubrey/Xray-docs-next.git"
+    "url": "git+https://github.com/ImAubrey/acore-docs.git"
   },
-  "homepage": "https://github.com/ImAubrey/Xray-docs-next#readme",
+  "homepage": "https://github.com/ImAubrey/acore-docs#readme",
   "packageManager": "pnpm@10.26.2",
   "devDependencies": {
     "medium-zoom": "^1.1.0",

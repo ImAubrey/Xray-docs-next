@@ -5,7 +5,7 @@
 Acore 是一个网络代理内核：从入站接收连接，按路由规则和防火墙策略处理，再经出站转发。它是单个可执行文件 `acore`，配置可用 JSON/JSONC、YAML、TOML（以及 protobuf）编写。
 
 - 版本变更见 [发布记录](/about/news.md)。
-- 文档反馈见 [文档问题跟踪](https://github.com/ImAubrey/Xray-docs-next/issues)。
+- 文档反馈见 [文档问题跟踪](https://github.com/ImAubrey/acore-docs/issues)。
 - 参与开发：见 [参与与反馈](/about/sponsor.md)
 
 ## 与上游 Xray-core 的关系

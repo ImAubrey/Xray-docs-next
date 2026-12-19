@@ -339,6 +339,18 @@ OpenWrt 用户也可以使用仓库中的 LuCI 插件 `plugins/luci/luci-app-aco
 
 ### 配置读写（JSON/JSONC）
 
+#### 自定义协议定义
+
+以下接口读写独立的协议定义集，沿用 Metrics 的认证和跨域设置：
+
+- `GET /config/protocols`：读取磁盘定义、内置目录和运行状态；外部修改不会自动生效。
+- `POST /config/protocols/validate`：提交 `{ "version": "<GET 返回的 version>", "definitions": [...] }` 校验整组，不保存也不切换；返回的 `active` 是预计生效的名称。
+- `PUT /config/protocols`：使用相同请求体整体校验、替换并热切换。`version` 是乐观锁令牌，磁盘版本改变时返回 `409`，需重新读取并合并草稿后再提交。`definitions: []` 清空所有自定义定义。
+
+成功响应包含 `version`、`builtins`、`builtinDefinitions`、`definitions`、`enabled`、`active` 和 `writable`；磁盘内容与运行中版本不一致时额外返回 `pending: true`。这些字段、存储路径、只读情况和操作示例见[自定义协议识别](/config/protocol-definitions.md)。
+
+#### 主配置
+
 以下接口读写启动时使用的配置文件（JSON、JSONC 或 YAML）。`GET` 可带 `?path=` 指定文件，`POST` 请求体可带 `"path"` 字段；省略时自动选择含有对应配置段的文件。
 
 - `GET /config/routing` / `POST /config/routing`：读写 `routing`。请求体可为 `{ "routing": { ... } }` 或直接传 routing 对象；`rules`、`balancers` 必须是数组。
@@ -354,7 +366,7 @@ OpenWrt 用户也可以使用仓库中的 LuCI 插件 `plugins/luci/luci-app-aco
 - `GET /config/access-history` / `POST /config/access-history`：读写独立的访问历史配置文件，见 [访问历史](/config/accesshistory.md)。
 
 ::: tip
-上述 `/config/*` 写接口只负责落盘，不会立即改变运行中的实例。修改后请再调用 `/core/hotreload` 或 `/core/restart` 使配置生效。
+上述主配置写接口只负责落盘，不会立即改变运行中的实例。修改后请再调用 `/core/hotreload` 或 `/core/restart` 使配置生效。自定义协议的 `PUT /config/protocols` 是例外：成功后立即切换识别计划。
 :::
 
 ### 启动信息

@@ -36,27 +36,62 @@
 
 > `protocols`: \[string\]
 
-启用的协议识别器。缺省时启用所有已注册协议；字段存在时只启用数组中的协议；`[]` 表示不启用协议。
+启用的协议识别器。缺省时启用所有已注册协议及自定义协议组；字段存在时只启用数组中的协议；`[]` 表示不启用协议。
+显式白名单中需要包含 `"custom"` 才会启用所有自定义定义，不要把单个自定义协议名写入此数组。
 
 > `excludeProtocols`: \[string\]
 
 最后执行并优先于 `protocols`，从选中集合中移除。
+`"excludeProtocols": ["custom"]` 会关闭整个自定义协议组，不删除已保存的定义。
 
 > `attributes` / `excludeAttributes`: \[string\]
 
 附加属性计算，使用与 `protocols` / `excludeProtocols` 相同的缺省、空数组和排除规则。当前可选属性只有 `ja4`
 （TLS / QUIC ClientHello 的 JA4 指纹），缺省即开启。
 
-名称不区分大小写。未知名称和同一数组内的重复名称会使配置加载失败。多个配置文件都写了 `sniffer` 时，后加载的整体覆盖先加载的。
+选择器名称不区分大小写。未知名称和同一数组内的重复名称会使配置加载失败。多个配置文件都写了 `sniffer` 时，后加载的整体覆盖先加载的。
 
 可配置协议名为：`bittorrent`、`dns`、`dot`、`dtls`、`ech`、`fakedns`、
 `gquic`、`http`、`ikev2`、`libp2p`、`mmtls`、`mqtt`、`mtproto`、`ntp`、
+`pcdn`、`pcdn-xyp`、`pcdn-baidu`、`pcdn-tencent`、`pcdn-bilibili`、`pcdn-ali`、`pcdn-iqiyi`、
 `postgres`、`quic`、`rdp`、`redis`、`socks`、`ssh`、`stun`、`tls`、
-`wireguard`、`zerotier`。输出中的 `http1/http2` 和 `socks4/socks5` 由
+`wireguard`、`wps-msgcenter`、`zerotier`。输出中的 `http1/http2` 和 `socks4/socks5` 由
 对应的 `http`、`socks` 协议组控制。
+
+`custom` 是选择自定义识别器的分组名，不是识别结果；定义、启用示例和限制见
+[自定义协议识别](/config/protocol-definitions.md)。
 
 其中 `ech` 不是识别器，只为旧配置保留：ECH 嗅探已停用，写在 `protocols` 或 `excludeProtocols` 中都能加载，但编译时总是被移除，
 不会启用任何解析，也不再产出 `attrs.ech` / `tls_outer_sni`，见 [`ech`](#ech)。
+
+### PCDN 识别
+
+默认识别，不会自动创建拦截规则。路由和防火墙的 `protocol` 使用前缀匹配。`["pcdn"]` 匹配六个分类，`["pcdn", "!pcdn-baidu"]` 排除百度。保留当前全部嗅探器时，不需要新增 `sniffer.protocols`。已有协议白名单的配置可追加 `pcdn` 或单项名称。`excludeProtocols` 中的 `pcdn` 关闭整个组，单项名称只关闭对应分类。
+
+| 分类 | 识别依据 |
+| --- | --- |
+| `pcdn-xyp` | 网心 XYVodSDK 的 XYP 数据报，校验头字段、长度、类型、填充与校验和。也检查专用调度、NAT 主机以及可见的配置或调度路径。该 SDK 可供多个应用使用。 |
+| `pcdn-baidu` | 百度网盘两个种子服务主机，能看到 HTTP 时仅匹配 `/seed`、`/pop/query_pop`。 |
+| `pcdn-tencent` | 腾讯视频专用 PeerLogin、NAT 主机。普通视频 CDN、统计和通用 STUN 不据此标记。 |
+| `pcdn-bilibili` | B 站播放器 Tracker 主机、`mcdn.bilivideo.cn` 及其子域。共享 API 主机还必须匹配明文调度路径，聊天服务不在内。 |
+| `pcdn-ali` | 优酷 PCDN NG 专用预推主机 `prepush-youku.com`。HTTP 还必须匹配 `/prepush/pull`。不按整个阿里 CDN、夸克或优酷主机归类。 |
+| `pcdn-iqiyi` | 共享主机 `policy.video.iqiyi.com` 加明文路径 `/policy.hcdnlivenet.json.blf` 或 `/vodservercfg.blf`，分别为 HCDN 直播策略和点播 Tracker 策略。仅凭该主机的 TLS/QUIC SNI 或已知目标不匹配。 |
+
+爱奇艺样本使用 HTTPS 取得上述策略；网关看不到加密路径时不命中 `pcdn-iqiyi`，这不是完整 HCDN 检测。抖音国内版的 `X-PCDN-FRange-Size`、`X-PCDN-FRange-Sec` 是播放器参数，不能证明 PCDN 或唯一厂商；缺少专用可见证据，暂不注册 `pcdn-bytedance`。这些参数、上传量及共享 CDN 均不会触发现有 `pcdn` 阻断规则。
+
+识别发生在路由前，不等待服务器回包。PCDN 复用 HTTP Host、TLS 和 QUIC SNI 解析。显式排除某个载体会停用对应解析入口。专用服务名也可来自未能识别其他协议的显式目标或 FakeDNS。不会用共享 IP 的反查结果、固定端口、连接数量或普通 uTP、STUN、KCP 推断厂商。没有可用服务名时，百度、腾讯、哔哩哔哩、阿里、爱奇艺的私有 UDP 包不做猜测。命中只表示协议或服务线索，不证明上传或应用身份。
+
+属性 `:pcdn_evidence` 标识证据来源。HTTP 为 `http`，TLS 或 QUIC 为 `sni`，已知目标为 `target`。XYP 首包可识别为 `xyp-nat`、`xyp-handshake`、`xyp-control` 或 `xyp-transfer`。一个会话只按嗅探时取得的样本分类。`:pcdn_transport` 记录原 HTTP、TLS 或 QUIC 协议，原有载体协议匹配和域名改写仍可用。规则按既有顺序判定，需优先区分 PCDN 时把对应规则放在宽泛的放行规则前。
+
+下例仅演示路由匹配，使用时将 `destination` 换成已有出站。不要给调度识别统一加上 `network: udp`，否则会遗漏 TCP 控制请求。
+
+```json
+{
+  "type": "field",
+  "protocol": ["pcdn-xyp", "pcdn-baidu", "pcdn-tencent", "pcdn-bilibili", "pcdn-ali", "pcdn-iqiyi"],
+  "destination": "my-outbound"
+}
+```
 
 ### 协议为空（`unknown`）与连接展示
 
@@ -80,7 +115,7 @@
 嗅探发生在路由前，主路径如下：
 
 - 入口：`app/dispatcher/default_dispatch.go`
-- 全局配置编译：`app/dispatcher/sniffer_config.go`（`sniffer` 在启动时编译成一份共享的识别计划）
+- 全局配置编译：`app/dispatcher/sniffer_config.go`（启动时编译共享识别计划；自定义定义保存后切换计划）
 - 结果发布与目标改写：`app/dispatcher/default_dispatch_sniff.go`
 - 读取缓存：`app/dispatcher/default_cached_reader.go`、`app/dispatcher/sniffer_reader.go`
 - sniffer 组装：`app/dispatcher/sniffer.go`
@@ -185,8 +220,12 @@ flowchart LR
 
   N -- TCP --> TG
   N -- UDP --> U0
-  TFAIL --> FERRT
-  UFAIL --> FERRU
+  TFAIL --> CT{"custom TCP match?"}
+  UFAIL --> CU{"custom UDP match / sequence?"}
+  CT -- match --> RC["result: custom protocol"]
+  CU -- match --> RC
+  CT -- no match / need more --> FERRT
+  CU -- no match / next datagram --> FERRU
 
   RT1 --> PSTART["Post-processing (parallel conditional branches)"]
   RTM0 --> PSTART
@@ -196,6 +235,7 @@ flowchart LR
   RU1 --> PSTART
   RU0 --> PSTART
   RU7 --> PSTART
+  RC --> PSTART
 
   PSTART --> PALPN{"ALPN branch: ALPN provider and non-empty value?"}
   PALPN -- yes --> PAW["write attrs.alpn"]
@@ -222,7 +262,7 @@ flowchart LR
 
 ```
 
-说明：`opt` 表示该 detector 可由顶层协议数组选择。后处理分支是并列条件判断，不是串行依赖链。ALPN 从提供该属性的结果中提取。ECH 嗅探已停用，TLS 解析把 `0xfe0d` 扩展视为普通扩展（仍计入 JA4），不再有 ECH 分支。`T-xx/U-xx` 仅为映射编号。
+说明：图中列出内置识别路径；没有内置已判定结果时，还会尝试启用的自定义定义。自定义定义使用独立索引，内置已判定的载体和 PCDN 结果优先，部分 QUIC 载体结果也不会被自定义结果覆盖。`opt` 表示该 detector 可由顶层协议数组选择。后处理分支是并列条件判断，不是串行依赖链。ALPN 从提供该属性的结果中提取。ECH 嗅探已停用，TLS 解析把 `0xfe0d` 扩展视为普通扩展（仍计入 JA4），不再有 ECH 分支。`T-xx/U-xx` 仅为映射编号。
 
 ## 2. 启用条件（结构化）
 
@@ -230,6 +270,7 @@ flowchart LR
 | --- | --- | --- |
 | 全局协议嗅探 | `sniffer.enabled` | 缺省开启；关闭后规则不能重新开启 |
 | 单个协议 detector | `protocols` / `excludeProtocols` | 实例启动时编译，连接期间不扫描 routing/firewall 规则 |
+| 自定义协议 | `custom` 分组及独立定义集 | 白名单需显式选择 `custom`；定义更新后新嗅探使用新计划 |
 | DNS/MTProto 等选择项 | 对应全局协议名 | 与其他项使用同一启用规则 |
 | `ech` | 仅名称兼容 | 嗅探已停用，写入数组也不会启用任何解析 |
 | JA4 计算 | `attributes` / `excludeAttributes` | 默认开启，可显式排除 `ja4`；与规则是否引用 `attrs.ja4` 无关 |
@@ -239,14 +280,17 @@ flowchart LR
 
 | 分支 | 已注册协议 |
 | --- | --- |
-| TCP 常规 | `http` `socks4` `socks5` `ssh` `dns` `rdp` `mqtt` `postgres` `bittorrent` `stun` |
+| TCP 常规 | `http` `socks4` `socks5` `ssh` `dns` `rdp` `mqtt` `postgres` `bittorrent` `stun` `wps-msgcenter` |
 | TCP 快速门控 | `mmtls`（固定 record 前缀、长度及类型结构校验） `redis`（仅非 TLS、RESP `*` 前缀、首个命令校验通过） `mtproto`（固定传输标记） `libp2p`（multistream-select 前导） |
 | TCP TLS-only | `tls` `dot`（命中看 ALPN `dot`/`dns` 或 853 端口） |
 | UDP | `dns` `zerotier` `wireguard` `ntp` `ikev2` `dtls` `quic`（含 QUIC 上的 `libp2p`） `stun` `bittorrent`（uTP / Mainline DHT） |
-| UDP 快速门控 | `gquic`（单数据报完整 CHLO、标签表及 FNV 校验） |
+| UDP 快速门控 | `pcdn-xyp`（完整数据报的结构和校验和） `gquic`（单数据报完整 CHLO、标签表及 FNV 校验） |
 | Metadata | `fakedns`（可用时） |
+| 自定义 | 按定义中的 TCP 字节特征或 UDP 数据报、序列识别；仅输出自定义协议名 |
 
 `dns`（TCP/UDP）和 `mtproto`（TCP）也由全局数组直接选择，不再由路由规则动态加入。
+
+`wps-msgcenter` 校验首个 TCP 帧的固定头和长度，并在帧内识别 WPS Office 消息中心标记。识别结果可用于 `protocol` 匹配，域名仍由 DNS 缓存等来源单独恢复。
 
 ### 3.1 Protocol Sniffer 与 Firewall Flow 的边界
 
@@ -298,14 +342,16 @@ observer 不会触发新配置规则。
 
 | 项目 | 当前行为 |
 | --- | --- |
-| 基础预算 | 从开始嗅探起 200ms |
+| 基础预算 | 通常从开始嗅探起 200ms |
+| TCP 目标端口为 80 或 443，尚无首字节 | 最多等待 5s；首字节到达后重新按基础预算计时 |
 | TCP：首字节像 TLS 握手（`16 03`） | 总预算延长到 2s |
 | UDP：数据报像 QUIC Initial 且 ClientHello 未收齐 | 总预算延长到 500ms |
+| UDP：自定义序列首步命中 | 在当前基础预算内继续等待同流后续数据报；遇到不匹配或超时不判定 |
 | UDP：其他未命中的数据报 | 立即结束，不等待后续数据报 |
 | 首次读取为空 | 允许再读一次 |
 | TCP `ErrNoClue` / `ErrProtoNeedMoreData` | 在预算内继续读取，只有读到新字节才重新判定 |
 | `NeedMoreDataLen` | 读到至少 N 字节再判定 |
-| 采样上限 | 32767 字节，超出即按未识别结束 |
+| 采样上限 | 32767 字节；UDP 序列累计计算，达到上限仍未识别则结束 |
 | 上下文截止时间更早时 | 以截止时间为准 |
 
 预算用完或连接结束仍未识别时，协议留空（规则中可用 [`unknown`](/config/routing.md#protocol-unknown) 匹配），已读取的数据原样交给出站。
@@ -733,11 +779,15 @@ observer 不会触发新配置规则。
 
 #### `ntp`
 
+已知 UDP/123 目标时可识别只填写首字节的简化请求。嗅探负责分类，授时由 NTP 出站处理。
+
 - 用途：匹配 NTP
 - 规则：
 
 ```json
 {
+  "network": "udp",
+  "port": 123,
   "protocol": ["ntp"],
   "destination": "ntp-out"
 }

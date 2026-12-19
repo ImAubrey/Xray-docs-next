@@ -4,9 +4,9 @@ You are welcome to contribute to the Acore documentation, and we appreciate ever
 
 ## Improve the Documentation
 
-The Acore documentation sources are in the `docs/` directory of [ImAubrey/Xray-docs-next](https://github.com/ImAubrey/Xray-docs-next). Chinese pages are at the root, and English and Russian pages in `en/` and `ru/` respectively.
+The Acore documentation sources are in the `docs/` directory of [ImAubrey/acore-docs](https://github.com/ImAubrey/acore-docs). Chinese pages are at the root, and English and Russian pages in `en/` and `ru/` respectively.
 
-If you find a mistake in the documentation, or something that does not match the code's behavior, you can submit a change directly or [open an Issue](https://github.com/ImAubrey/Xray-docs-next/issues). Configuration fields, default values, and commands in the documentation follow the code under `go-main/` in a local core checkout; please verify against the code when you make changes.
+If you find a mistake in the documentation, or something that does not match the code's behavior, you can submit a change directly or [open an Issue](https://github.com/ImAubrey/acore-docs/issues). Configuration fields, default values, and commands in the documentation follow the code under `go-main/` in a local core checkout; please verify against the code when you make changes.
 
 ## Run the Documentation Site Locally
 
@@ -30,14 +30,14 @@ The build output is written to `.vitepress/dist`. This project does not define a
 
 You can submit your changes to the documentation by following these steps:
 
-1. Open [ImAubrey/Xray-docs-next](https://github.com/ImAubrey/Xray-docs-next) and click **Fork** in the top right corner to fork the repository to your own GitHub account.
+1. Open [ImAubrey/acore-docs](https://github.com/ImAubrey/acore-docs) and click **Fork** in the top right corner to fork the repository to your own GitHub account.
 
 2. Simple edits can be made directly on the GitHub website.<br>
    For more complex edits, work locally: first clone your fork:
 
    ```bash
-   git clone https://github.com/your-github-username/Xray-docs-next.git
-   cd Xray-docs-next
+   git clone https://github.com/your-github-username/acore-docs.git
+   cd acore-docs
    ```
 
 3. Create a new branch based on the `main` branch, for example:
@@ -60,7 +60,7 @@ You can submit your changes to the documentation by following these steps:
    git push -u origin your-branch
    ```
 
-7. On GitHub, open a Pull Request against [ImAubrey/Xray-docs-next](https://github.com/ImAubrey/Xray-docs-next).
+7. On GitHub, open a Pull Request against [ImAubrey/acore-docs](https://github.com/ImAubrey/acore-docs).
 
 8. Please summarize what this PR adds or changes in its title and body.
 
@@ -68,4 +68,4 @@ You can submit your changes to the documentation by following these steps:
 
 ## Found an Issue?
 
-If you find errors in the documentation, you can improve the documentation or [open an Issue](https://github.com/ImAubrey/Xray-docs-next/issues).
+If you find errors in the documentation, you can improve the documentation or [open an Issue](https://github.com/ImAubrey/acore-docs/issues).

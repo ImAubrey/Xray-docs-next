@@ -59,7 +59,7 @@ Acore is a network proxy core derived from [XTLS/Xray-core](https://github.com/X
 - Beginner tutorial: [Absolute Beginner's Plain Guide](/en/document/level-0/)
 - Development and building: [Developer Guide](/en/development/)
 - Releases: [Release notes](/en/about/news.md)
-- Documentation feedback: [GitHub Issues](https://github.com/ImAubrey/Xray-docs-next/issues)
+- Documentation feedback: [GitHub Issues](https://github.com/ImAubrey/acore-docs/issues)
 
 ## License
 

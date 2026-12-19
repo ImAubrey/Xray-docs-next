@@ -59,7 +59,7 @@ Acore 是一个网络代理内核，派生自 [XTLS/Xray-core](https://github.co
 - 新手教程：[小小白白话文](/document/level-0/)
 - 开发与编译：[开发指南](/development/)
 - 发布：[发布记录](/about/news.md)
-- 文档反馈：[GitHub Issues](https://github.com/ImAubrey/Xray-docs-next/issues)
+- 文档反馈：[GitHub Issues](https://github.com/ImAubrey/acore-docs/issues)
 
 ## 许可
 

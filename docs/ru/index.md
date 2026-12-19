@@ -58,7 +58,7 @@ Acore — сетевое прокси-ядро, производное от [XTL
 - Руководство для новичков: [Простые разговоры о сложном](/ru/document/level-0/)
 - Разработка и сборка: [Руководство по разработке](/ru/development/)
 - Релизы: [Выпуски](/ru/about/news.md)
-- Отзывы о документации: [GitHub Issues](https://github.com/ImAubrey/Xray-docs-next/issues)
+- Отзывы о документации: [GitHub Issues](https://github.com/ImAubrey/acore-docs/issues)
 
 ## Лицензия
 

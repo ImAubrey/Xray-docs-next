@@ -42,7 +42,7 @@ You can use [Git](https://git-scm.com/) to fetch the code.
 
 ### Before Writing Code
 
-Discuss documentation problems in the [documentation issue tracker](https://github.com/ImAubrey/Xray-docs-next/issues). Coordinate core changes with the maintainer through your software distribution channel.
+Discuss documentation problems in the [documentation issue tracker](https://github.com/ImAubrey/acore-docs/issues). Coordinate core changes with the maintainer through your software distribution channel.
 
 ### Modifying Code
 
