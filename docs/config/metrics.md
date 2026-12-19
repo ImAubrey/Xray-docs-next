@@ -306,6 +306,7 @@ OpenWrt 用户也可以使用仓库中的 LuCI 插件 `plugins/luci/luci-app-aco
 连接元数据（`metadata`）的常用字段：
 
 - `network`、`type`（协议，未识别时为 `unknown`）、`inboundName`
+- TCP 的可选字段 `sniffStatus` 区分 `pending`（正在识别）、`no-data`（首次判定时尚无载荷）、`incomplete`（报头不完整）、`unmatched`（未命中）和 `late`（开始转发后才识别）。一组内状态不同时可显示 `mixed`。后续补出的协议只用于观测，原路由和防火墙仍按首次选路时的结果执行。零速率不代表从未传输过数据。
 - `sourceIP`、`sourcePort`
 - `localIP`、`localPort`
 - `acoreSrcIP`、`acoreSrcPort`（Acore 出站连接实际使用的本地地址）

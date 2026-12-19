@@ -55,7 +55,7 @@
 `gquic`、`http`、`ikev2`、`libp2p`、`mmtls`、`mqtt`、`mtproto`、`ntp`、
 `pcdn`、`pcdn-xyp`、`pcdn-baidu`、`pcdn-tencent`、`pcdn-bilibili`、`pcdn-ali`、`pcdn-iqiyi`、
 `postgres`、`quic`、`rdp`、`redis`、`socks`、`ssh`、`stun`、`tls`、
-`wireguard`、`wps-msgcenter`、`zerotier`。输出中的 `http1/http2` 和 `socks4/socks5` 由
+`wireguard`、`wps-msgcenter`、`wps-office`、`zerotier`。输出中的 `http1/http2` 和 `socks4/socks5` 由
 对应的 `http`、`socks` 协议组控制。
 
 `custom` 是选择自定义识别器的分组名，不是识别结果；定义、启用示例和限制见
@@ -280,7 +280,7 @@ flowchart LR
 
 | 分支 | 已注册协议 |
 | --- | --- |
-| TCP 常规 | `http` `socks4` `socks5` `ssh` `dns` `rdp` `mqtt` `postgres` `bittorrent` `stun` `wps-msgcenter` |
+| TCP 常规 | `http` `socks4` `socks5` `ssh` `dns` `rdp` `mqtt` `postgres` `bittorrent` `stun` `wps-msgcenter` `wps-office` |
 | TCP 快速门控 | `mmtls`（固定 record 前缀、长度及类型结构校验） `redis`（仅非 TLS、RESP `*` 前缀、首个命令校验通过） `mtproto`（固定传输标记） `libp2p`（multistream-select 前导） |
 | TCP TLS-only | `tls` `dot`（命中看 ALPN `dot`/`dns` 或 853 端口） |
 | UDP | `dns` `zerotier` `wireguard` `ntp` `ikev2` `dtls` `quic`（含 QUIC 上的 `libp2p`） `stun` `bittorrent`（uTP / Mainline DHT） |
@@ -290,7 +290,7 @@ flowchart LR
 
 `dns`（TCP/UDP）和 `mtproto`（TCP）也由全局数组直接选择，不再由路由规则动态加入。
 
-`wps-msgcenter` 校验首个 TCP 帧的固定头和长度，并在帧内识别 WPS Office 消息中心标记。识别结果可用于 `protocol` 匹配，域名仍由 DNS 缓存等来源单独恢复。
+`wps-msgcenter` 与 `wps-office` 均校验首个 TCP 帧的固定头和长度，只在该帧体内查找带长度的完整标记。前者匹配消息中心，后者匹配通用 Office 标记。IP 和端口都不能单独触发这两个标签。识别结果可用于 `protocol` 匹配，域名仍由 DNS 缓存等来源单独恢复。
 
 ### 3.1 Protocol Sniffer 与 Firewall Flow 的边界
 
@@ -343,7 +343,10 @@ observer 不会触发新配置规则。
 | 项目 | 当前行为 |
 | --- | --- |
 | 基础预算 | 通常从开始嗅探起 200ms |
-| TCP 目标端口为 80 或 443，尚无首字节 | 最多等待 5s；首字节到达后重新按基础预算计时 |
+| TCP 80、443 的首字节 | 最多等 5 秒，适用于网页预连接 |
+| TCP 21、22、23、25、110、119、143、220、587、873、3306 和 5900–5999 的首字节 | 保留 200 毫秒，避免常见服务端问候延迟 |
+| 其余 TCP 端口的首字节 | 最多等 1 秒，收到数据就开始判断 |
+| TCP 已有部分报头且候选需要更多数据 | 预算最多延至 1 秒，TLS 使用下一行的预算 |
 | TCP：首字节像 TLS 握手（`16 03`） | 总预算延长到 2s |
 | UDP：数据报像 QUIC Initial 且 ClientHello 未收齐 | 总预算延长到 500ms |
 | UDP：自定义序列首步命中 | 在当前基础预算内继续等待同流后续数据报；遇到不匹配或超时不判定 |
@@ -354,7 +357,11 @@ observer 不会触发新配置规则。
 | 采样上限 | 32767 字节；UDP 序列累计计算，达到上限仍未识别则结束 |
 | 上下文截止时间更早时 | 以截止时间为准 |
 
-预算用完或连接结束仍未识别时，协议留空（规则中可用 [`unknown`](/config/routing.md#protocol-unknown) 匹配），已读取的数据原样交给出站。
+首字节长等待结束后，从第一批有效数据重新计算解析时间。延长首字节等待可能让运行在非常规端口、由服务端先发数据的服务稍晚建立出口。
+
+对于嗅探超时且仍无协议的受跟踪 TCP 连接，出站转发时可以追加一次有界的识别过程，适用于所有端口。只观察正常转发已有的上行数据，最多 32 次读取、32767 字节。首段之后最多在 2 秒内继续判断，不额外阻塞转发。后续识别结果在连接面板标为 `late`，不会重新选路、改变已执行的防火墙决定或改写既有目标地址。完全没有应用数据时无法判断具体协议。
+
+首次选路前预算用完或连接结束仍未识别时，协议留空（规则中可用 [`unknown`](/config/routing.md#protocol-unknown) 匹配），已读取的数据原样交给出站。
 
 ## 5. 输出与路由影响
 
